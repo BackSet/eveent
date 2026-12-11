@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { isAnalyticsEnabled, trackPageView } from './lib/analytics'
-import { AuthProvider } from './hooks/useAuth'
+import { AuthProvider, useAuth } from './hooks/useAuth'
 import ProtectedRoute from './components/ProtectedRoute'
 import { Layout } from './components/Layout'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -46,10 +46,18 @@ function AnalyticsListener() {
 
 function AppWithApiSetup() {
   const navigate = useNavigate()
+  const { logout } = useAuth()
 
   useEffect(() => {
-    setOnUnauthorized(() => navigate('/login', { replace: true }))
-  }, [navigate])
+    // Sesión caducada o token inválido: limpiar el estado de React (no solo localStorage)
+    // para que /login no vuelva a redirigir al panel y se forme un bucle.
+    setOnUnauthorized(() => {
+      logout()
+      const { pathname, search } = window.location
+      const from = pathname.startsWith('/login') ? undefined : pathname + search
+      navigate('/login', { replace: true, state: { from, sessionExpired: true } })
+    })
+  }, [navigate, logout])
 
   return (
     <ErrorBoundary>

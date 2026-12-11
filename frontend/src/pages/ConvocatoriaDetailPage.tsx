@@ -636,6 +636,24 @@ export default function ConvocatoriaDetailPage() {
 
   const slotsRemaining = (convocatoria?.cupoMaximo || 0) - playerLists.confirmadosTotales.length;
 
+  // Barra de respuesta fija en móvil: aparece cuando el bloque de asistencia sale de la pantalla.
+  const [rsvpBlockInView, setRsvpBlockInView] = useState(true);
+  const rsvpObserverRef = useRef<IntersectionObserver | null>(null);
+  const rsvpBlockRef = useCallback((node: HTMLDivElement | null) => {
+    rsvpObserverRef.current?.disconnect();
+    rsvpObserverRef.current = null;
+    if (!node) {
+      setRsvpBlockInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setRsvpBlockInView(entry.isIntersecting), {
+      threshold: 0,
+    });
+    observer.observe(node);
+    rsvpObserverRef.current = observer;
+  }, []);
+  useEffect(() => () => rsvpObserverRef.current?.disconnect(), []);
+
   if (loading) {
     return <ConvocatoriaDetailSkeleton />;
   }
@@ -896,7 +914,7 @@ export default function ConvocatoriaDetailPage() {
             </p>
           </div>
         ) : (
-          <div className="notion-callout bg-muted/30 border-border mb-8 items-center justify-between flex flex-col sm:flex-row gap-4">
+          <div ref={rsvpBlockRef} className="notion-callout bg-muted/30 border-border mb-8 items-center justify-between flex flex-col sm:flex-row gap-4">
             <div className="flex items-center gap-3">
               <div className="notion-callout-icon">📝</div>
               <div className="space-y-0.5">
@@ -913,11 +931,11 @@ export default function ConvocatoriaDetailPage() {
             !isInProgressOrDone &&
             convocatoria.puedeInscribirse !== false &&
             caps.canRespondSelf ? (
-              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+              <div className="grid grid-cols-2 sm:flex sm:flex-row gap-2 w-full sm:w-auto">
                 <Button 
                   disabled={responderLoading}
                   onClick={() => handleRespondedAsistencia("ASISTIRE")}
-                  className={`w-full sm:w-auto flex-1 sm:flex-initial h-9 sm:h-8 px-4 text-xs font-semibold rounded border transition-all ${
+                  className={`w-full sm:w-auto flex-1 sm:flex-initial h-11 sm:h-8 px-4 text-sm sm:text-xs font-semibold rounded border transition-all ${
                     miAsistencia?.estado === "ASISTIRE" 
                       ? "bg-success hover:bg-success/90 text-white border-success"
                       : miAsistencia?.estado === "LISTA_ESPERA"
@@ -936,7 +954,7 @@ export default function ConvocatoriaDetailPage() {
                 <Button 
                   disabled={responderLoading}
                   onClick={() => handleRespondedAsistencia("NO_ASISTIRE")}
-                  className={`w-full sm:w-auto flex-1 sm:flex-initial h-9 sm:h-8 px-4 text-xs font-semibold rounded border transition-all ${
+                  className={`w-full sm:w-auto flex-1 sm:flex-initial h-11 sm:h-8 px-4 text-sm sm:text-xs font-semibold rounded border transition-all ${
                     miAsistencia?.estado === "NO_ASISTIRE" 
                       ? "bg-destructive hover:bg-destructive/90 text-white border-destructive" 
                       : "bg-background text-foreground hover:bg-muted border-border"
@@ -951,6 +969,7 @@ export default function ConvocatoriaDetailPage() {
                 </Button>
 
                 {caps.canInviteGuests && (
+                  <div className="col-span-2 sm:col-auto [&>span]:w-full">
                   <Tooltip
                     content={
                       <span>
@@ -962,12 +981,13 @@ export default function ConvocatoriaDetailPage() {
                   >
                     <Button
                       onClick={openInvitadoDialog}
-                      className="w-full sm:w-auto flex-1 sm:flex-initial h-9 sm:h-8 px-4 text-xs font-semibold rounded border transition-all bg-background text-foreground hover:bg-muted border-border"
+                      className="w-full sm:w-auto flex-1 sm:flex-initial h-11 sm:h-8 px-4 text-sm sm:text-xs font-semibold rounded border transition-all bg-background text-foreground hover:bg-muted border-border"
                     >
                       <Plus size={13} className="mr-1.5" />
                       Llevar un invitado
                     </Button>
                   </Tooltip>
+                  </div>
                 )}
               </div>
             ) : (
@@ -1992,6 +2012,56 @@ export default function ConvocatoriaDetailPage() {
             </form>
           </DialogContent>
         </Dialog>
+
+        {/* Respuesta rápida en móvil cuando el bloque de asistencia no está en pantalla */}
+        {!rsvpBlockInView &&
+          !isUserSuspended &&
+          convocatoria.estado === "ABIERTA" &&
+          !isInProgressOrDone &&
+          convocatoria.puedeInscribirse !== false &&
+          caps.canRespondSelf && (
+            <div
+              role="group"
+              aria-label="Tu respuesta a la convocatoria"
+              className="sticky bottom-0 z-20 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden"
+            >
+              <div className="flex items-center gap-2">
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                  <span className="block truncate font-semibold text-foreground">{convocatoria.titulo}</span>
+                  {miAsistencia?.estado === "ASISTIRE"
+                    ? "Confirmaste que vas"
+                    : miAsistencia?.estado === "NO_ASISTIRE"
+                      ? "Dijiste que no vas"
+                      : miAsistencia?.estado === "LISTA_ESPERA"
+                        ? "Estás en lista de espera"
+                        : "¿Vas a ir?"}
+                </p>
+                <Button
+                  disabled={responderLoading}
+                  onClick={() => handleRespondedAsistencia("ASISTIRE")}
+                  aria-pressed={miAsistencia?.estado === "ASISTIRE" || miAsistencia?.estado === "LISTA_ESPERA"}
+                  variant={miAsistencia?.estado === "ASISTIRE" ? "default" : "outline"}
+                  className="h-11 gap-1.5 px-4 text-sm font-semibold"
+                >
+                  <CheckCircle2 size={16} aria-hidden />
+                  Voy
+                </Button>
+                <Button
+                  disabled={responderLoading}
+                  onClick={() => handleRespondedAsistencia("NO_ASISTIRE")}
+                  aria-pressed={miAsistencia?.estado === "NO_ASISTIRE"}
+                  variant="outline"
+                  className={cn(
+                    "h-11 gap-1.5 px-4 text-sm font-semibold",
+                    miAsistencia?.estado === "NO_ASISTIRE" && "border-destructive/40 bg-destructive/10 text-destructive"
+                  )}
+                >
+                  <XCircle size={16} aria-hidden />
+                  No voy
+                </Button>
+              </div>
+            </div>
+          )}
       </div>
   );
 }

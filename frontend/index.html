@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- CSS crítico: evita destello sin estilo antes de que cargue el bundle -->
     <style id="critical-css">
       html { color-scheme: dark; }
@@ -28,6 +28,12 @@
     <title>__SEO_APP_NAME__ - Gestión Deportiva</title>
     <meta name="description" content="__SEO_APP_DESCRIPTION__" />
     <meta name="theme-color" content="#09090b" />
+    <!-- App instalable en teléfonos y escritorio -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Event" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="canonical" href="__SEO_SITE_URL__/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
 

@@ -349,7 +349,7 @@ export default function ConvocatoriasPage() {
             <DeporteIcon nombre={conv.deporteNombre} size={18} className="text-foreground/80" />
           </span>
           <div className="space-y-0.5 min-w-0">
-            <div className="text-sm font-semibold text-foreground group-hover:text-primary group-hover:underline decoration-1 underline-offset-2 transition-colors truncate">
+            <div className="text-sm font-semibold text-foreground group-hover:text-primary group-hover:underline decoration-1 underline-offset-2 transition-colors line-clamp-2 lg:line-clamp-1 break-words">
               {conv.titulo}
             </div>
             {conv.descripcion && (
@@ -487,7 +487,8 @@ export default function ConvocatoriasPage() {
 
       {/* Notion Database Toolbar & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-        {/* Database tabs */}
+        {/* Database tabs (la ayuda va fuera del tab: un botón no puede contener otro botón) */}
+        <div className="flex min-w-0 items-center gap-1">
         <div className="flex notion-db-header border-none m-0 p-0 overflow-x-auto" role="tablist" aria-label="Vista">
           <button
             type="button"
@@ -513,16 +514,22 @@ export default function ConvocatoriasPage() {
               title="Reglas que generan convocatorias automáticamente cada cierto tiempo"
             >
               <Repeat size={13} className="opacity-70" />
-              <span>Reglas recurrentes</span>
-              <InfoHint side="bottom" maxWidth={260}>
-                Una <strong>regla recurrente</strong> genera convocatorias automáticamente según
-                un calendario (ej. todos los lunes a las 8pm). Útil para encuentros fijos.
-              </InfoHint>
+              <span className="sm:hidden">Recurrentes</span>
+              <span className="hidden sm:inline">Reglas recurrentes</span>
               <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.2 rounded-full font-medium ml-1">
                 {recurrentes.length}
               </span>
             </button>
           )}
+        </div>
+        {canCreate && (
+          <span className="hidden sm:inline-flex -ml-2 self-center">
+            <InfoHint side="bottom" maxWidth={260}>
+              Una <strong>regla recurrente</strong> genera convocatorias automáticamente según
+              un calendario (ej. todos los lunes a las 8pm). Útil para encuentros fijos.
+            </InfoHint>
+          </span>
+        )}
         </div>
 
         {/* Database filters / search & actions */}

@@ -60,7 +60,7 @@ export function PageHeader({
             )}
           </h1>
           {description && (
-            <p className="text-muted-foreground text-xs mt-0.5">{description}</p>
+            <p className="text-muted-foreground text-xs mt-0.5 line-clamp-2 sm:line-clamp-none">{description}</p>
           )}
         </div>
       </div>

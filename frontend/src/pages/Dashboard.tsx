@@ -288,7 +288,7 @@ export default function Dashboard() {
             </div>
 
             {nextEvent.estado === "ABIERTA" ? (
-              <div className="flex shrink-0 flex-col gap-2 sm:flex-row" role="group" aria-label="Tu respuesta">
+              <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex" role="group" aria-label="Tu respuesta">
                 <Button
                   onClick={() => handleQuickRsvp(nextEvent.id, "ASISTIRE")}
                   disabled={!!isSuspended || nextRsvpBusy}
@@ -324,44 +324,37 @@ export default function Dashboard() {
         </section>
       )}
 
-        {/* Flat Stat Properties Panel */}
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-3 border-t border-b border-border py-4 text-sm font-medium">
-          <div className="flex items-center gap-3 px-2">
-            <div className="stat-tile-icon stat-tile-icon--info">
-              <Calendar size={16} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">Abiertas</p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{openConvocatorias.length} {openConvocatorias.length === 1 ? "convocatoria" : "convocatorias"}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 px-2 border-t sm:border-t-0 sm:border-l border-border pt-3 sm:pt-0 sm:pl-4">
-            <div className="stat-tile-icon stat-tile-icon--success">
-              <Users size={16} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">Confirmado</p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{answeredMisAsistencias.length} {answeredMisAsistencias.length === 1 ? "evento" : "eventos"}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 px-2 border-t sm:border-t-0 sm:border-l border-border pt-3 sm:pt-0 sm:pl-4">
-            <div className="stat-tile-icon stat-tile-icon--warning">
-              <Trophy size={16} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">Disciplinas</p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{deportes.length} {deportes.length === 1 ? "deporte activo" : "deportes activos"}</p>
-            </div>
-          </div>
-        </div>
+        {/* Resumen: tres cifras compactas, cada una lleva a su sección */}
+        <nav aria-label="Resumen" className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-card/40 text-sm">
+          {[
+            { to: "/convocatorias", tone: "info", icon: <Calendar size={16} aria-hidden />, label: "Abiertas", value: openConvocatorias.length, unit: openConvocatorias.length === 1 ? "convocatoria" : "convocatorias" },
+            { to: "/mis-asistencias", tone: "success", icon: <Users size={16} aria-hidden />, label: "Respondidas", value: answeredMisAsistencias.length, unit: answeredMisAsistencias.length === 1 ? "evento" : "eventos" },
+            { to: "/convocatorias", tone: "warning", icon: <Trophy size={16} aria-hidden />, label: "Disciplinas", value: deportes.length, unit: deportes.length === 1 ? "deporte activo" : "deportes activos" },
+          ].map((stat) => (
+            <Link
+              key={stat.label}
+              to={stat.to}
+              className="flex min-w-0 flex-col items-start gap-2 p-3 transition-colors first:rounded-l-xl last:rounded-r-xl hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:flex-row sm:items-center sm:gap-3 sm:p-4"
+            >
+              <span className="hidden sm:block">
+                <span className={`stat-tile-icon stat-tile-icon--${stat.tone}`}>{stat.icon}</span>
+              </span>
+              <span className="min-w-0">
+                <span className="block text-2xl font-extrabold leading-none text-foreground sm:text-base">
+                  {stat.value}
+                  <span className="hidden sm:inline"> {stat.unit}</span>
+                </span>
+                <span className="mt-1 block truncate text-xs font-semibold text-muted-foreground">{stat.label}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
 
         {/* Split Grid Layout */}
-        <div className="grid gap-8 grid-cols-1 lg:grid-cols-3 items-start">
+        <div className="grid gap-8 grid-cols-1 2xl:grid-cols-3 items-start">
           
           {/* LEFT: Convocatorias Notion Database (2/3 width) */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="2xl:col-span-2 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-foreground tracking-tight flex items-center gap-2">
                 Convocatorias activas
@@ -560,8 +553,8 @@ export default function Dashboard() {
             </DataListShell>
           </div>
 
-          {/* RIGHT: Notion Player Ficha & Properties (1/3 width) */}
-          <div className="space-y-6">
+          {/* Ficha del jugador: columna lateral en pantallas muy anchas, debajo en el resto */}
+          <div className="w-full max-w-2xl space-y-6 2xl:max-w-none">
             <h2 className="text-lg font-bold text-foreground tracking-tight border-b pb-2 border-border">Tu ficha</h2>
             
             <Card className="border-border bg-card/60 backdrop-blur-md rounded-lg shadow-none">

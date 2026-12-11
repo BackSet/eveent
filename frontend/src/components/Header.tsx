@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Moon, Sun, Laptop, ChevronRight, Trophy, Menu } from "lucide-react";
+import { Moon, Sun, Laptop, ChevronRight, Trophy } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 import { Button } from "@/components/ui/button";
 import { getBreadcrumbIcon } from "@/lib/iconography";
@@ -8,12 +8,7 @@ import { NavIcon } from "@/components/ui/page-icon";
 
 type CrumbSegment = { label: string; path: string; icon?: typeof Trophy | null };
 
-interface HeaderProps {
-  onOpenMenu: () => void;
-  menuOpen: boolean;
-}
-
-export const Header = memo(function Header({ onOpenMenu, menuOpen }: HeaderProps) {
+export const Header = memo(function Header() {
   const { theme, setTheme } = useTheme();
   const location = useLocation();
 
@@ -72,8 +67,8 @@ export const Header = memo(function Header({ onOpenMenu, menuOpen }: HeaderProps
   type RenderCrumb = CrumbSegment | null;
 
   const mobileCrumbs = useMemo((): RenderCrumb[] => {
-    if (breadcrumbs.length <= 2) return breadcrumbs;
-    return [breadcrumbs[0], null, breadcrumbs[breadcrumbs.length - 1]];
+    // En móvil el logo ya lleva al inicio: se muestran solo la sección y la página actual.
+    return breadcrumbs.slice(1).slice(-2);
   }, [breadcrumbs]);
 
   const renderCrumbs = (crumbs: RenderCrumb[]) =>
@@ -112,17 +107,16 @@ export const Header = memo(function Header({ onOpenMenu, menuOpen }: HeaderProps
     });
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-background/80 px-2 backdrop-blur-md select-none sm:px-6 lg:min-h-12">
-      <button
-        type="button"
-        onClick={onOpenMenu}
-        aria-label="Abrir menú"
-        aria-expanded={menuOpen}
-        aria-controls="mobile-nav"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-md text-foreground hover:bg-secondary lg:hidden"
+    <header className="app-header sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-background/80 px-2 backdrop-blur-md select-none sm:px-6 lg:min-h-12">
+      <Link
+        to="/dashboard"
+        aria-label="Event, ir al inicio"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-md lg:hidden"
       >
-        <Menu size={20} aria-hidden />
-      </button>
+        <span className="grid h-7 w-7 place-items-center rounded-md bg-primary text-sm font-black text-primary-foreground shadow-sm">
+          E
+        </span>
+      </Link>
       <nav aria-label="Ruta de navegación" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-sm font-medium">
         <span className="lg:hidden flex items-center gap-1.5 min-w-0 overflow-hidden">
           {renderCrumbs(mobileCrumbs)}

@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { MobileNavDrawer, Sidebar, type MobileNavDrawerHandle } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
 import { SeoHead } from "@/components/SeoHead";
+import { MobileTabBar } from "@/components/MobileTabBar";
 
 export const Layout = memo(function Layout() {
   const { pathname } = useLocation();
@@ -19,14 +20,15 @@ export const Layout = memo(function Layout() {
       <Sidebar />
       <MobileNavDrawer ref={drawerRef} onOpenChange={setMenuOpen} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header onOpenMenu={openMenu} menuOpen={menuOpen} />
+        <Header />
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 overflow-x-hidden overflow-y-auto p-4 outline-none sm:p-6 lg:p-8"
+          className="app-main flex-1 overflow-x-hidden overflow-y-auto py-4 outline-none sm:py-6 lg:p-8"
         >
           <Outlet />
         </main>
+        <MobileTabBar onOpenMenu={openMenu} menuOpen={menuOpen} />
       </div>
     </div>
   );

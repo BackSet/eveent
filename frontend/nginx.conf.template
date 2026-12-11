@@ -21,7 +21,7 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
-    location ~* \.(svg|png|ico|xml|txt)$ {
+    location ~* \.(svg|png|ico|xml|txt|webmanifest)$ {
         try_files $uri =404;
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=86400";

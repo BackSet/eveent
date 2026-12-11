@@ -45,7 +45,9 @@ export default function Login() {
   const confirm = useConfirm();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const from = (location.state as { from?: string } | null)?.from;
+  const navState = location.state as { from?: string; sessionExpired?: boolean } | null;
+  const from = navState?.from;
+  const sessionExpired = !!navState?.sessionExpired;
   const isRegister = mode === "register";
 
   useEffect(() => {
@@ -370,6 +372,13 @@ export default function Login() {
                   organizer={registerAsOrganizador}
                   errors={{ username: fieldErrors.username, numeroCamiseta: fieldErrors.numeroCamiseta }}
                 />
+              </div>
+            )}
+
+            {sessionExpired && !formError && !isRegister && (
+              <div role="status" className="flex gap-2.5 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
+                <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+                <span>Tu sesión expiró. Vuelve a iniciar sesión para continuar donde estabas.</span>
               </div>
             )}
 

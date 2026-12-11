@@ -55,12 +55,32 @@ interface AuthContextType extends AuthState {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [authState, setAuthState] = useState<AuthState>({
-    token: localStorage.getItem("token"),
+/** Lee la sesión guardada y descarta un JWT ya caducado para no mostrar pantallas que fallarán con 401. */
+function readStoredSession(): AuthState {
+  const token = localStorage.getItem("token");
+  if (token && isJwtExpired(token)) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    return { token: null, user: null, isAuthenticated: false };
+  }
+  return {
+    token,
     user: safeJsonParse<User | null>(localStorage.getItem("user"), null),
-    isAuthenticated: !!localStorage.getItem("token"),
-  });
+    isAuthenticated: !!token,
+  };
+}
+
+function isJwtExpired(token: string): boolean {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp === "number" && payload.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [authState, setAuthState] = useState<AuthState>(readStoredSession);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
