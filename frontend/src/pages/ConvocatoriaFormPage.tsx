@@ -26,6 +26,7 @@ import {
   UserPlus,
   Users,
   X,
+  Zap,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageIconKind } from "@/lib/iconography";
@@ -142,6 +143,8 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
     rruleExpression: "FREQ=WEEKLY;BYDAY=MO", horariosPorDia: { MO: { ...DEFAULT_HORARIO } } as Record<string, HorarioDia>,
     grupoDestinoId: "0", estado: "ABIERTA",
     modoFormacion: "BALANCEADO",
+    horasLimiteAntes: null as number | null,
+    publicarAutomaticamente: true,
   });
 
   const [invitationMode, setInvitationMode] = useState<"NONE" | "GROUP" | "MANUAL">("NONE");
@@ -179,6 +182,8 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               horariosPorDia: horarios,
               grupoDestinoId: data.grupoDestinoId || "", estado: data.activo ? "ABIERTA" : "BORRADOR",
               modoFormacion: data.modoFormacion || "BALANCEADO",
+              horasLimiteAntes: data.horasLimiteAntes ?? null,
+              publicarAutomaticamente: data.publicarAutomaticamente !== false,
             });
             setSelectedGrupoEquipoIds(data.grupoEquipoIds || []);
             setIsRecurrent(true);
@@ -514,21 +519,57 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
       />
 
       {!isEditing && (
-        <div className="mt-5 rounded-lg border border-border bg-card/70 p-1.5 shadow-sm">
-          <div className="grid grid-cols-2 gap-1">
-            <button type="button" onClick={() => setIsRecurrent(false)} className={`rounded-md px-3 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${!isRecurrent ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted"}`}>
-              <Calendar size={14} /> Convocatoria única
-            </button>
-            <button type="button" onClick={() => setIsRecurrent(true)} className={`rounded-md px-3 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${isRecurrent ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted"}`}>
-              <Repeat size={14} /> Ciclo recurrente
-            </button>
+        <fieldset className="mt-5">
+          <legend className="sr-only">Tipo de convocatoria</legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {[
+              {
+                key: "rapido",
+                icon: Zap,
+                title: "Partido rápido",
+                text: "Hoy o mañana: 4 datos, se publica al instante y compartes el QR.",
+                active: false,
+                onClick: () => navigate("/convocatorias/rapido"),
+              },
+              {
+                key: "unica",
+                icon: Calendar,
+                title: "Convocatoria completa",
+                text: "Un evento con todas las opciones: acceso, equipos y fecha límite.",
+                active: !isRecurrent,
+                onClick: () => setIsRecurrent(false),
+              },
+              {
+                key: "recurrente",
+                icon: Repeat,
+                title: "Partido recurrente",
+                text: "Se repite solo: cada martes y jueves a las 20:00, por ejemplo.",
+                active: isRecurrent,
+                onClick: () => setIsRecurrent(true),
+              },
+            ].map(({ key, icon: Icon, title, text, active, onClick }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={onClick}
+                aria-pressed={key === "rapido" ? undefined : active}
+                className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors min-h-11 ${
+                  active
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
+                    : "border-border bg-card hover:border-primary/40 hover:bg-muted/40"
+                }`}
+              >
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${active ? "bg-primary text-primary-foreground" : "bg-muted text-primary"}`}>
+                  <Icon size={16} aria-hidden />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-foreground">{title}</span>
+                  <span className="block text-xs leading-snug text-muted-foreground">{text}</span>
+                </span>
+              </button>
+            ))}
           </div>
-          <p className="px-2 pb-1 pt-2 text-xs leading-relaxed text-muted-foreground">
-            {isRecurrent
-              ? "Un ciclo recurrente genera convocatorias automáticamente según un calendario (ej. cada martes y jueves a las 8pm)."
-              : "Una convocatoria única es un solo evento con fecha y hora específica."}
-          </p>
-        </div>
+        </fieldset>
       )}
 
       <form onSubmit={handleSubmit} className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -743,6 +784,62 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
             </CardHeader>
             <CardContent className="space-y-4">
               <RRuleBuilder value={recurrenteData.rruleExpression} horariosPorDia={recurrenteData.horariosPorDia} onRruleChange={handleRruleChange} onHorariosChange={handleHorariosChange} />
+
+              <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-primary shrink-0" aria-hidden />
+                  <Label className="text-xs font-semibold">Fecha límite para confirmar</Label>
+                </div>
+                <PresetChips
+                  options={[
+                    { id: "none", label: "Sin límite", onClick: () => setRecurrenteData({ ...recurrenteData, horasLimiteAntes: null }) },
+                    { id: "1", label: "1 h antes", onClick: () => setRecurrenteData({ ...recurrenteData, horasLimiteAntes: 1 }) },
+                    { id: "3", label: "3 h antes", onClick: () => setRecurrenteData({ ...recurrenteData, horasLimiteAntes: 3 }) },
+                    { id: "24", label: "1 día antes", onClick: () => setRecurrenteData({ ...recurrenteData, horasLimiteAntes: 24 }) },
+                  ]}
+                  activeId={recurrenteData.horasLimiteAntes == null ? "none" : String(recurrenteData.horasLimiteAntes)}
+                />
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Cerrar</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={168}
+                    inputMode="numeric"
+                    aria-label="Horas antes del partido"
+                    value={recurrenteData.horasLimiteAntes ?? ""}
+                    placeholder="—"
+                    onChange={(e) => {
+                      const v = e.target.value === "" ? null : Math.min(168, Math.max(0, parseInt(e.target.value) || 0));
+                      setRecurrenteData({ ...recurrenteData, horasLimiteAntes: v });
+                    }}
+                    className="h-9 w-20 text-sm"
+                  />
+                  <span>horas antes de cada partido</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {recurrenteData.horasLimiteAntes
+                    ? `Cada partido dejará de aceptar confirmaciones ${recurrenteData.horasLimiteAntes} h antes de empezar.`
+                    : "Se podrá confirmar hasta la hora del partido."}
+                </p>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input
+                  type="checkbox"
+                  checked={recurrenteData.publicarAutomaticamente}
+                  onChange={(e) => setRecurrenteData({ ...recurrenteData, publicarAutomaticamente: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                />
+                <span className="text-xs">
+                  <span className="block font-semibold text-foreground">Publicar cada partido automáticamente</span>
+                  <span className="block text-muted-foreground">
+                    {recurrenteData.publicarAutomaticamente
+                      ? "Se abre a confirmaciones a la hora de apertura de cada día, sin que tengas que hacer nada."
+                      : "Cada partido se crea como borrador y lo publicas tú desde la lista."}
+                  </span>
+                </span>
+              </label>
             </CardContent>
           </Card>
         )}

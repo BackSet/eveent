@@ -34,4 +34,8 @@ public class AsistenciaResponse {
     private Integer numeroCamiseta;
     private LocalDateTime fechaRespuesta;
     private Boolean autoAceptada;
+    /** Solo visible para quien organiza o quien invitó al externo. */
+    private String telefonoExterno;
+    /** True si se apuntó desde un enlace o QR de invitación. */
+    private Boolean viaEnlace;
 }

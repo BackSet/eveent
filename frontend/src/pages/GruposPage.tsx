@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { MasterDetailSkeleton, PageHeaderSkeleton } from "@/components/ui/page-skeletons";
 import { PageHeader } from "@/components/ui/page-header";
+import { SolicitudesGrupoPanel } from "@/components/grupos/SolicitudesGrupoPanel";
 import { PageIconKind } from "@/lib/iconography";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -294,6 +295,8 @@ export default function GruposPage() {
           }
         />
       )}
+
+      {!loading && <SolicitudesGrupoPanel onResolved={() => fetchData()} />}
 
       {!loading && error && (
         <div className="notion-callout border-destructive/20 bg-destructive/5 text-destructive p-3 animate-fadeIn">

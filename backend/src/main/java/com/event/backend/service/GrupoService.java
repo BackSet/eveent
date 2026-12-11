@@ -3,6 +3,11 @@ package com.event.backend.service;
 import com.event.backend.dto.grupo.GrupoMiembroResponse;
 import com.event.backend.dto.grupo.GrupoRequest;
 import com.event.backend.dto.grupo.GrupoResponse;
+import com.event.backend.dto.grupo.SolicitudGrupoResponse;
+import com.event.backend.exception.BusinessException;
+import com.event.backend.model.EstadoSolicitudGrupo;
+import com.event.backend.model.SolicitudGrupo;
+import com.event.backend.repository.SolicitudGrupoRepository;
 import com.event.backend.dto.usuario.UsuarioPosicionDto;
 import com.event.backend.exception.ForbiddenException;
 import com.event.backend.exception.NotFoundException;
@@ -38,6 +43,7 @@ public class GrupoService {
     private final SecurityService securityService;
     private final UsuarioPosicionRepository usuarioPosicionRepository;
     private final GrupoJugadorRepository grupoJugadorRepository;
+    private final SolicitudGrupoRepository solicitudGrupoRepository;
 
     @Transactional(readOnly = true)
     public List<GrupoResponse> findAll() {
@@ -184,6 +190,103 @@ public class GrupoService {
 
         convocatoriaRepository.nullifyGrupo(id);
         grupoRepository.delete(grupo);
+    }
+
+    // ── Incorporaciones desde invitaciones ──────────────────────────────
+
+    /** True si el usuario actual puede añadir o quitar miembros del grupo. */
+    @Transactional(readOnly = true)
+    public boolean puedeGestionarMiembros(Grupo grupo) {
+        return grupo != null
+                && (isGroupOrganizerOrCreator(grupo) || securityService.isSuperAdmin() || securityService.hasAuthority("editar_grupos"));
+    }
+
+    public boolean esMiembro(Grupo grupo, Long usuarioId) {
+        return grupo.getMiembros().stream().anyMatch(u -> u.getId().equals(usuarioId));
+    }
+
+    /** Une al jugador como miembro (invitación del organizador). No cambia el rol de quien ya es miembro. */
+    public void unirPorInvitacion(Grupo grupo, Usuario usuario, Usuario asignadoPor) {
+        if (esMiembro(grupo, usuario.getId())) return;
+        grupo.getMiembros().add(usuario);
+        grupoRepository.save(grupo);
+        GrupoJugador membresia = grupoJugadorRepository.findByIdGrupoIdAndIdUsuarioId(grupo.getId(), usuario.getId())
+                .orElse(GrupoJugador.builder()
+                        .id(new GrupoJugadorId(grupo.getId(), usuario.getId()))
+                        .grupo(grupo)
+                        .usuario(usuario)
+                        .rolGrupo(RolGrupo.JUGADOR)
+                        .build());
+        membresia.setAsignadoPor(asignadoPor);
+        grupoJugadorRepository.save(membresia);
+    }
+
+    /** Registra una solicitud para unirse (invitación de un jugador). Devuelve false si ya es miembro o ya la pidió. */
+    public boolean solicitarUnion(Grupo grupo, Usuario usuario, Usuario invitadoPor) {
+        if (esMiembro(grupo, usuario.getId())) return false;
+        if (solicitudGrupoRepository.existsByGrupoIdAndUsuarioIdAndEstado(grupo.getId(), usuario.getId(), EstadoSolicitudGrupo.PENDIENTE)) {
+            return false;
+        }
+        solicitudGrupoRepository.save(SolicitudGrupo.builder()
+                .grupo(grupo)
+                .usuario(usuario)
+                .invitadoPor(invitadoPor)
+                .build());
+        return true;
+    }
+
+    @Transactional(readOnly = true)
+    public List<SolicitudGrupoResponse> findSolicitudes(Long grupoId) {
+        Grupo grupo = grupoRepository.findById(grupoId)
+                .orElseThrow(() -> new NotFoundException("Grupo no encontrado con id: " + grupoId));
+        assertCanManageMembers(grupo);
+        return solicitudGrupoRepository.findByGrupoIdAndEstadoOrderByFechaCreacionAsc(grupoId, EstadoSolicitudGrupo.PENDIENTE)
+                .stream().map(this::toSolicitudResponse).toList();
+    }
+
+    /** Solicitudes pendientes de todos los grupos que el usuario actual gestiona. */
+    @Transactional(readOnly = true)
+    public List<SolicitudGrupoResponse> findSolicitudesPendientesGestionadas() {
+        List<Grupo> grupos = canManageAnyGroup()
+                ? grupoRepository.findAll()
+                : grupoRepository.findByCreadoPorIdOrMiembroId(securityService.getCurrentUserId()).stream()
+                        .filter(this::isGroupOrganizerOrCreator)
+                        .toList();
+        if (grupos.isEmpty()) return List.of();
+        return solicitudGrupoRepository.findByGrupoIdInAndEstadoOrderByFechaCreacionAsc(
+                        grupos.stream().map(Grupo::getId).toList(), EstadoSolicitudGrupo.PENDIENTE)
+                .stream().map(this::toSolicitudResponse).toList();
+    }
+
+    public SolicitudGrupoResponse resolverSolicitud(Long solicitudId, boolean aprobar) {
+        SolicitudGrupo solicitud = solicitudGrupoRepository.findById(solicitudId)
+                .orElseThrow(() -> new NotFoundException("Solicitud no encontrada"));
+        assertCanManageMembers(solicitud.getGrupo());
+        if (solicitud.getEstado() != EstadoSolicitudGrupo.PENDIENTE) {
+            throw new BusinessException("Esta solicitud ya fue resuelta.");
+        }
+        Usuario actual = securityService.getCurrentUser();
+        if (aprobar) {
+            unirPorInvitacion(solicitud.getGrupo(), solicitud.getUsuario(), actual);
+        }
+        solicitud.setEstado(aprobar ? EstadoSolicitudGrupo.APROBADA : EstadoSolicitudGrupo.RECHAZADA);
+        solicitud.setFechaResolucion(java.time.LocalDateTime.now());
+        solicitud.setResueltaPor(actual);
+        return toSolicitudResponse(solicitudGrupoRepository.save(solicitud));
+    }
+
+    private SolicitudGrupoResponse toSolicitudResponse(SolicitudGrupo s) {
+        return SolicitudGrupoResponse.builder()
+                .id(s.getId())
+                .grupoId(s.getGrupo().getId())
+                .grupoNombre(s.getGrupo().getNombre())
+                .usuarioId(s.getUsuario().getId())
+                .usuarioNombre(s.getUsuario().getNombre())
+                .usuarioUsername(s.getUsuario().getUsername())
+                .invitadoPorNombre(s.getInvitadoPor() != null ? s.getInvitadoPor().getNombre() : null)
+                .estado(s.getEstado())
+                .fechaCreacion(s.getFechaCreacion())
+                .build();
     }
 
     private boolean canManageAnyGroup() {

@@ -8,6 +8,14 @@ import { toDateTimeLocalValue } from "@/lib/dateUtils";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Clock } from "lucide-react";
 
+function formatDeadline(value: string): string {
+  const d = new Date(value.length === 16 ? value + ":00" : value);
+  if (Number.isNaN(d.getTime())) return value;
+  const day = d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+  const time = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day} a las ${time}`;
+}
+
 interface InscripcionDeadlinePickerProps {
   value: string;
   onChange: (value: string) => void;
@@ -77,6 +85,11 @@ export function InscripcionDeadlinePicker({
                 onClick: () => applyPreset(60 * 60 * 1000),
               },
               {
+                id: "3h",
+                label: "3 h antes",
+                onClick: () => applyPreset(3 * 60 * 60 * 1000),
+              },
+              {
                 id: "24h",
                 label: "24 h antes",
                 onClick: () => applyPreset(24 * 60 * 60 * 1000),
@@ -96,8 +109,8 @@ export function InscripcionDeadlinePicker({
           />
           <FieldError message={validationError} />
           {!validationError && value && (
-            <p className="text-xs text-tone-success font-medium">
-              ✓ Cierre programado
+            <p role="status" className="text-xs text-tone-success font-medium">
+              ✓ Las confirmaciones cierran el {formatDeadline(value)}. Después solo se podrá avisar de que no vas.
             </p>
           )}
         </>

@@ -23,6 +23,8 @@ public class ConfiguracionRecurrenteResponse {
     private ModoFormacion modoFormacion;
     private List<Long> grupoEquipoIds;
     private Boolean activo;
+    private Integer horasLimiteAntes;
+    private Boolean publicarAutomaticamente;
     private Long creadoPorId;
     private LocalDateTime fechaCreacion;
 

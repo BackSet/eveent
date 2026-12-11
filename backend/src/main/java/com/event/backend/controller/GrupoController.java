@@ -3,6 +3,7 @@ package com.event.backend.controller;
 import com.event.backend.dto.grupo.GrupoRequest;
 import com.event.backend.dto.grupo.GrupoResponse;
 import com.event.backend.dto.grupo.GrupoMiembroResponse;
+import com.event.backend.dto.grupo.SolicitudGrupoResponse;
 import com.event.backend.service.GrupoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +50,25 @@ public class GrupoController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         grupoService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/solicitudes/pendientes")
+    @PreAuthorize("hasAuthority('ver_grupos')")
+    public ResponseEntity<List<SolicitudGrupoResponse>> findSolicitudesPendientes() {
+        return ResponseEntity.ok(grupoService.findSolicitudesPendientesGestionadas());
+    }
+
+    @GetMapping("/{grupoId}/solicitudes")
+    @PreAuthorize("hasAuthority('ver_grupos')")
+    public ResponseEntity<List<SolicitudGrupoResponse>> findSolicitudes(@PathVariable Long grupoId) {
+        return ResponseEntity.ok(grupoService.findSolicitudes(grupoId));
+    }
+
+    @PutMapping("/solicitudes/{solicitudId}")
+    @PreAuthorize("hasAuthority('ver_grupos')")
+    public ResponseEntity<SolicitudGrupoResponse> resolverSolicitud(@PathVariable Long solicitudId,
+                                                                    @RequestParam boolean aprobar) {
+        return ResponseEntity.ok(grupoService.resolverSolicitud(solicitudId, aprobar));
     }
 
     @GetMapping("/{grupoId}/jugadores")

@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { SeoHead } from "@/components/SeoHead";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { PlayerProfileFields, type SelectedPosition } from "@/components/auth/PlayerProfileFields";
+import { takePendingInvite } from "@/lib/invite";
 
 /** Último paso de las cuentas creadas con Google: usuario, dorsal y posiciones. */
 export default function CompletarPerfilPage() {
@@ -44,7 +45,7 @@ export default function CompletarPerfilPage() {
         posicionIds: selectedPositions.map((p) => p.id),
       });
       toast.success("¡Perfil listo!", "Ya puedes confirmar asistencia a convocatorias.");
-      navigate("/dashboard", { replace: true });
+      navigate(takePendingInvite() ?? "/dashboard", { replace: true });
     } catch (err) {
       setFormError(getApiErrorMessage(err) || "No pudimos guardar tu perfil.");
     }

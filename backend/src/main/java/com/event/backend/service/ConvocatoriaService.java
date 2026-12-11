@@ -40,6 +40,7 @@ public class ConvocatoriaService {
     private final ConvocatoriaAccessService convocatoriaAccessService;
     private final ConvocatoriaGrupoEquipoService convocatoriaGrupoEquipoService;
     private final GrupoJugadorRepository grupoJugadorRepository;
+    private final com.event.backend.repository.InvitacionRepository invitacionRepository;
 
     public boolean canManageAny() {
         return convocatoriaAccessService.canManageAny();
@@ -254,6 +255,8 @@ public class ConvocatoriaService {
 
         ConvocatoriaScheduleHelper.assertConvocatoriaDeletable(convocatoria);
 
+        invitacionRepository.desvincularAsistencias(id);
+        invitacionRepository.deleteByConvocatoriaId(id);
         convocatoriaRepository.deleteById(id);
     }
 
@@ -359,7 +362,8 @@ public class ConvocatoriaService {
         LocalDateTime now = LocalDateTime.now();
         boolean fechaPasada = ConvocatoriaScheduleHelper.isDraftEventDatePassed(c, now);
         builder.fechaEventoPasada(fechaPasada)
-                .puedePublicarse(ConvocatoriaScheduleHelper.canPublishDraft(c, now));
+                .puedePublicarse(ConvocatoriaScheduleHelper.canPublishDraft(c, now))
+                .inscripcionCerrada(ConvocatoriaScheduleHelper.isInscripcionCerrada(c, now));
 
         if (includeAccess) {
             Long userId = securityService.getCurrentUserId();

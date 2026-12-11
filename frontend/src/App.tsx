@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { isAnalyticsEnabled, trackPageView } from './lib/analytics'
-import { AuthProvider } from './hooks/useAuth'
+import { AuthProvider, useAuth } from './hooks/useAuth'
 import ProtectedRoute from './components/ProtectedRoute'
 import { Layout } from './components/Layout'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -24,6 +24,8 @@ const GruposPage = lazy(() => import('./pages/GruposPage'))
 const MisGruposPage = lazy(() => import('./pages/MisGruposPage'))
 const RolesPage = lazy(() => import('./pages/RolesPage'))
 const PermisosPage = lazy(() => import('./pages/PermisosPage'))
+const InvitacionPage = lazy(() => import('./pages/InvitacionPage'))
+const PartidoRapidoPage = lazy(() => import('./pages/PartidoRapidoPage'))
 
 function PageLoader() {
   return (
@@ -46,10 +48,18 @@ function AnalyticsListener() {
 
 function AppWithApiSetup() {
   const navigate = useNavigate()
+  const { logout } = useAuth()
 
   useEffect(() => {
-    setOnUnauthorized(() => navigate('/login', { replace: true }))
-  }, [navigate])
+    // Sesión caducada o token inválido: limpiar el estado de React (no solo localStorage)
+    // para que /login no vuelva a redirigir al panel y se forme un bucle.
+    setOnUnauthorized(() => {
+      logout()
+      const { pathname, search } = window.location
+      const from = pathname.startsWith('/login') ? undefined : pathname + search
+      navigate('/login', { replace: true, state: { from, sessionExpired: true } })
+    })
+  }, [navigate, logout])
 
   return (
     <ErrorBoundary>
@@ -58,6 +68,8 @@ function AppWithApiSetup() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/completar-perfil" element={<CompletarPerfilPage />} />
+          {/* Pública: invitación por enlace o QR, con o sin cuenta */}
+          <Route path="/i/:token" element={<InvitacionPage />} />
           <Route
             element={
               <ProtectedRoute>
@@ -72,6 +84,9 @@ function AppWithApiSetup() {
             <Route path="/convocatorias" element={<ConvocatoriasPage />} />
             <Route path="/convocatorias/new" element={
               <ProtectedRoute requiredPermission="crear_convocatorias"><ConvocatoriaFormPage /></ProtectedRoute>
+            } />
+            <Route path="/convocatorias/rapido" element={
+              <ProtectedRoute requiredPermission="crear_convocatorias"><PartidoRapidoPage /></ProtectedRoute>
             } />
             <Route path="/convocatorias/recurrentes/new" element={
               <ProtectedRoute requiredPermission="crear_convocatorias"><ConvocatoriaFormPage recurrente /></ProtectedRoute>

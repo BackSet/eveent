@@ -77,7 +77,16 @@ export function AsistenciaTableRow({
       <DataListCell label="Invitado por" span={ASISTENCIA_TABLE_COLUMNS.invitado} priority="detail">
         <span className="text-xs text-muted-foreground truncate block">
           {asis.invitadoPorNombre ?? (asis.nombreExterno ? "Externo" : "—")}
+          {asis.viaEnlace && <span className="ml-1 text-primary">· vía enlace</span>}
         </span>
+        {asis.telefonoExterno && (
+          <a
+            href={`tel:${asis.telefonoExterno.replace(/[^+0-9]/g, "")}`}
+            className="text-xs font-medium text-primary hover:underline truncate block"
+          >
+            {asis.telefonoExterno}
+          </a>
+        )}
       </DataListCell>
 
       <DataListCell label="Estado" span={ASISTENCIA_TABLE_COLUMNS.estado} align="right" priority="primary">

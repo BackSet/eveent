@@ -96,6 +96,8 @@ export interface Convocatoria {
   fechaEventoPasada?: boolean;
   /** Si el borrador puede publicarse (PUT /abrir) */
   puedePublicarse?: boolean;
+  /** La fecha límite para confirmar ya pasó */
+  inscripcionCerrada?: boolean;
 }
 
 export interface ConvocatoriaGrupoEquipo {
@@ -152,6 +154,10 @@ export interface Asistencia {
   posicionesPreferidasIds?: number[];
   posicionesPreferidasNombres?: string[];
   autoAceptada?: boolean;
+  /** Solo visible para quien organiza o invitó */
+  telefonoExterno?: string | null;
+  /** Se apuntó desde un enlace o QR */
+  viaEnlace?: boolean;
 }
 
 export interface AuthState {
@@ -211,8 +217,84 @@ export interface ConfiguracionRecurrente {
   modoFormacion?: ModoFormacion;
   grupoEquipoIds?: number[];
   activo: boolean;
+  /** Cerrar confirmaciones X horas antes de cada partido */
+  horasLimiteAntes?: number | null;
+  /** Publicar cada partido solo a su hora de apertura */
+  publicarAutomaticamente?: boolean;
   creadoPorId?: number;
   fechaCreacion?: string;
+}
+
+// ── Invitaciones por enlace/QR ──────────────────────────────────────
+
+export interface InvitacionLink {
+  token: string;
+  path: string;
+  convocatoriaId: number;
+  grupoId?: number | null;
+  grupoNombre?: string | null;
+  unionDirecta: boolean;
+  usos: number;
+  expiraEn?: string | null;
+  permiteSinRegistro: boolean;
+}
+
+export type EstadoInvitacion =
+  | "VALIDA"
+  | "COMPLETA"
+  | "CERRADA"
+  | "CADUCADA"
+  | "CANCELADA"
+  | "NO_PUBLICADA"
+  | "INACTIVA";
+
+export interface InvitacionPublica {
+  token: string;
+  estado: EstadoInvitacion;
+  convocatoriaId: number;
+  titulo: string;
+  descripcion?: string | null;
+  deporteNombre?: string | null;
+  fechaHora?: string | null;
+  duracionMinutos?: number | null;
+  lugar?: string | null;
+  cupoMaximo?: number | null;
+  confirmados: number;
+  listaEspera: boolean;
+  fechaLimiteInscripcion?: string | null;
+  invitadoPorNombre: string;
+  grupoId?: number | null;
+  grupoNombre?: string | null;
+  unionDirecta: boolean;
+  permiteSinRegistro: boolean;
+  yaConfirmado?: boolean | null;
+  yaMiembroGrupo?: boolean | null;
+}
+
+export interface InvitadoExternoResult {
+  asistenciaId: number;
+  codigoCancelacion: string;
+  estado: EstadoAsistencia;
+}
+
+export interface AceptarInvitacionResult {
+  convocatoriaId: number;
+  asistenciaId: number;
+  estado: EstadoAsistencia;
+  grupo: "UNIDO" | "SOLICITUD_ENVIADA" | "YA_MIEMBRO" | "SIN_GRUPO";
+  grupoNombre?: string | null;
+}
+
+export interface SolicitudGrupo {
+  id: number;
+  grupoId: number;
+  grupoNombre: string;
+  usuarioId: number;
+  usuarioNombre: string;
+  usuarioUsername?: string;
+  invitadoPorNombre?: string | null;
+  estado: "PENDIENTE" | "APROBADA" | "RECHAZADA";
+  fechaCreacion: string;
 }
 
 export interface UsuarioPosicionDto {

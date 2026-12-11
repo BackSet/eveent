@@ -46,6 +46,7 @@ import {
   KanbanSquare,
   Search,
   Eye,
+  Zap,
 } from "lucide-react";
 import {
   buildConvocatoriaSections,
@@ -349,7 +350,7 @@ export default function ConvocatoriasPage() {
             <DeporteIcon nombre={conv.deporteNombre} size={18} className="text-foreground/80" />
           </span>
           <div className="space-y-0.5 min-w-0">
-            <div className="text-sm font-semibold text-foreground group-hover:text-primary group-hover:underline decoration-1 underline-offset-2 transition-colors truncate">
+            <div className="text-sm font-semibold text-foreground group-hover:text-primary group-hover:underline decoration-1 underline-offset-2 transition-colors line-clamp-2 lg:line-clamp-1 break-words">
               {conv.titulo}
             </div>
             {conv.descripcion && (
@@ -487,7 +488,8 @@ export default function ConvocatoriasPage() {
 
       {/* Notion Database Toolbar & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-        {/* Database tabs */}
+        {/* Database tabs (la ayuda va fuera del tab: un botón no puede contener otro botón) */}
+        <div className="flex min-w-0 items-center gap-1">
         <div className="flex notion-db-header border-none m-0 p-0 overflow-x-auto" role="tablist" aria-label="Vista">
           <button
             type="button"
@@ -513,16 +515,22 @@ export default function ConvocatoriasPage() {
               title="Reglas que generan convocatorias automáticamente cada cierto tiempo"
             >
               <Repeat size={13} className="opacity-70" />
-              <span>Reglas recurrentes</span>
-              <InfoHint side="bottom" maxWidth={260}>
-                Una <strong>regla recurrente</strong> genera convocatorias automáticamente según
-                un calendario (ej. todos los lunes a las 8pm). Útil para encuentros fijos.
-              </InfoHint>
+              <span className="sm:hidden">Recurrentes</span>
+              <span className="hidden sm:inline">Reglas recurrentes</span>
               <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.2 rounded-full font-medium ml-1">
                 {recurrentes.length}
               </span>
             </button>
           )}
+        </div>
+        {canCreate && (
+          <span className="hidden sm:inline-flex -ml-2 self-center">
+            <InfoHint side="bottom" maxWidth={260}>
+              Una <strong>regla recurrente</strong> genera convocatorias automáticamente según
+              un calendario (ej. todos los lunes a las 8pm). Útil para encuentros fijos.
+            </InfoHint>
+          </span>
+        )}
         </div>
 
         {/* Database filters / search & actions */}
@@ -542,6 +550,14 @@ export default function ConvocatoriasPage() {
             />
           </div>
 
+          {user && canCreate && activeTab !== "PLANTILLAS" && (
+            <Link to="/convocatorias/rapido" className="w-full sm:w-auto">
+              <Button variant="outline" className="h-10 w-full sm:w-auto px-4 gap-1.5 font-semibold text-sm rounded-md">
+                <Zap size={16} aria-hidden className="text-primary" />
+                <span>Partido rápido</span>
+              </Button>
+            </Link>
+          )}
           {user && canCreate && (
             <Link to={activeTab === "PLANTILLAS" ? "/convocatorias/recurrentes/new" : "/convocatorias/new"} className="w-full sm:w-auto">
               <Button className="h-10 w-full sm:w-auto px-4 gap-1.5 font-semibold text-sm rounded-md shadow-none bg-primary text-primary-foreground hover:bg-primary/90">
