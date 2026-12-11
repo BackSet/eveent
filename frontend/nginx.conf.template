@@ -21,10 +21,18 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
-    location ~* \.(svg|png|ico|xml|txt|webmanifest)$ {
+    location ~* \.(svg|png|ico|xml|txt)$ {
         try_files $uri =404;
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=86400";
+    }
+
+    # Manifest de la app instalable (nginx no trae este tipo MIME por defecto).
+    location = /manifest.webmanifest {
+        default_type application/manifest+json;
+        types { }
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=3600";
     }
 
     location = /index.html {
