@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { PasswordInput } from "@/components/ui/password-input";
+import { useAuth } from "@/hooks/useAuth";
 import { ProfileSectionCard } from "@/components/perfil/ProfileSectionCard";
 
 /**
@@ -17,6 +18,9 @@ import { ProfileSectionCard } from "@/components/perfil/ProfileSectionCard";
  */
 export function PasswordChangeCard() {
   const toast = useToast();
+  const { user, updateUser } = useAuth();
+  // Cuentas creadas con Google no tienen contraseña: pueden crear una sin la actual.
+  const hasPassword = user?.tienePassword !== false;
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -30,7 +34,7 @@ export function PasswordChangeCard() {
     e.preventDefault();
     const passErr = validatePassword(passwordForm.newPassword);
     const matchErr = validatePasswordMatch(passwordForm.newPassword, passwordForm.confirmPassword);
-    if (!passwordForm.currentPassword) {
+    if (hasPassword && !passwordForm.currentPassword) {
       setPasswordError("La contraseña actual es obligatoria.");
       return;
     }
@@ -43,11 +47,12 @@ export function PasswordChangeCard() {
     setPasswordSuccess("");
     try {
       await api.post("/api/usuarios/me/password", {
-        currentPassword: passwordForm.currentPassword,
+        currentPassword: hasPassword ? passwordForm.currentPassword : undefined,
         newPassword: passwordForm.newPassword,
       });
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setPasswordSuccess("Contraseña actualizada correctamente.");
+      setPasswordSuccess(hasPassword ? "Contraseña actualizada correctamente." : "Contraseña creada. Ya puedes entrar también con tu correo.");
+      if (!hasPassword) updateUser({ tienePassword: true });
       toast.success("Contraseña actualizada", "Usa la nueva contraseña en tu próximo inicio de sesión.");
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al cambiar la contraseña";
@@ -61,7 +66,9 @@ export function PasswordChangeCard() {
   return (
     <ProfileSectionCard
       title="Seguridad"
-      description="Actualiza tu contraseña de acceso al workspace."
+      description={hasPassword
+        ? "Actualiza tu contraseña de acceso al workspace."
+        : "Entras con Google. Crea una contraseña si también quieres entrar con tu correo."}
       icon={Lock}
     >
       {passwordError && (
@@ -75,7 +82,7 @@ export function PasswordChangeCard() {
         </div>
       )}
       <form onSubmit={handleSubmitPassword} className="space-y-4">
-        <div className="space-y-1.5">
+        {hasPassword && <div className="space-y-1.5">
           <Label htmlFor="currentPassword" className="text-xs font-semibold text-muted-foreground">
             Contraseña actual
           </Label>
@@ -87,7 +94,7 @@ export function PasswordChangeCard() {
             className="h-9 text-xs"
             required
           />
-        </div>
+        </div>}
         <div className="space-y-1.5">
           <Label htmlFor="newPassword" className="text-xs font-semibold text-muted-foreground">
             Nueva contraseña
@@ -117,7 +124,7 @@ export function PasswordChangeCard() {
         </div>
         <div className="flex justify-end pt-1 border-t border-border/60">
           <Button type="submit" disabled={savingPassword} className="mt-4 h-9 px-5 text-xs font-semibold shadow-none">
-            {savingPassword ? <Spinner size="sm" /> : "Actualizar contraseña"}
+            {savingPassword ? <Spinner size="sm" /> : hasPassword ? "Actualizar contraseña" : "Crear contraseña"}
           </Button>
         </div>
       </form>

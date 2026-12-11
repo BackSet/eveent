@@ -96,7 +96,7 @@ export function InscripcionDeadlinePicker({
           />
           <FieldError message={validationError} />
           {!validationError && value && (
-            <p className="text-[10px] text-tone-success font-medium">
+            <p className="text-xs text-tone-success font-medium">
               ✓ Cierre programado
             </p>
           )}

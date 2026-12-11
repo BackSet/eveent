@@ -1,5 +1,9 @@
 package com.event.backend.controller;
 
+import com.event.backend.dto.JwtResponse;
+import com.event.backend.dto.auth.CompleteProfileRequest;
+import com.event.backend.service.AuthService;
+
 import com.event.backend.dto.usuario.AutoAceptacionRequest;
 import com.event.backend.dto.usuario.AutoAceptacionResponse;
 import com.event.backend.dto.usuario.PasswordChangeRequest;
@@ -27,6 +31,7 @@ public class UsuarioController {
 
     private final UsuarioService usuarioService;
     private final RolesSistemaRepository rolesSistemaRepository;
+    private final AuthService authService;
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('ver_usuarios', 'crear_usuarios', 'editar_usuarios', 'dar_baja_usuarios')")
@@ -48,6 +53,12 @@ public class UsuarioController {
     @PutMapping("/me")
     public ResponseEntity<UsuarioResponse> updateProfile(@Valid @RequestBody UsuarioProfileRequest request) {
         return ResponseEntity.ok(usuarioService.updateProfile(request));
+    }
+
+    /** Paso final de las cuentas creadas con Google: usuario, dorsal y posiciones. */
+    @PostMapping("/me/completar-perfil")
+    public ResponseEntity<JwtResponse> completeProfile(@Valid @RequestBody CompleteProfileRequest request) {
+        return ResponseEntity.ok(authService.completeProfile(request));
     }
 
     @PostMapping("/me/password")

@@ -12,6 +12,9 @@ public class JwtResponse {
     private Long id;
     private String email;
     private String nombre;
+    private String username;
     private List<String> roles;
     private List<String> permissions;
+    /** False si la cuenta (creada con Google) aún debe elegir usuario y dorsal. */
+    private Boolean perfilCompleto;
 }

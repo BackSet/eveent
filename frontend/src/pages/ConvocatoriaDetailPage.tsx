@@ -769,7 +769,7 @@ export default function ConvocatoriaDetailPage() {
             <span className="font-semibold text-sm">{convocatoria.deporteNombre}</span>
             {convocatoria.categoria && (
               <Tooltip content={categoriaTooltip(convocatoria.categoria)} maxWidth={260}>
-                <Badge variant="outline" className="text-[9px] uppercase font-extrabold py-0 cursor-help">
+                <Badge variant="outline" className="text-xs uppercase font-extrabold py-0 cursor-help">
                   <Tag size={9} className="mr-0.5" />
                   {convocatoria.categoria}
                 </Badge>
@@ -820,7 +820,7 @@ export default function ConvocatoriaDetailPage() {
               </div>
               <div className="notion-property-value text-sm font-semibold flex items-center gap-2">
                 <span>{playerLists.confirmadosTotales.length} / {convocatoria.cupoMaximo}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                <span className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                   slotsRemaining <= 3 && slotsRemaining > 0 
                     ? "pulse-soft-amber px-1.5 py-0.2 rounded" 
                     : "bg-muted text-muted-foreground px-1.5 py-0.2 rounded"
@@ -842,7 +842,7 @@ export default function ConvocatoriaDetailPage() {
             <Users size={13} /> Acceso
           </div>
           <div className="notion-property-value">
-            <Badge variant="outline" className="text-[10px] font-semibold">
+            <Badge variant="outline" className="text-xs font-semibold">
               {convocatoria.tipoInvitacion === "GRUPO"
                 ? `Grupo${convocatoria.grupoNombre ? `: ${convocatoria.grupoNombre}` : ""}`
                 : convocatoria.tipoInvitacion === "MANUAL"
@@ -879,7 +879,7 @@ export default function ConvocatoriaDetailPage() {
                   {user!.motivoSuspension}
                 </span>
               </p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 No tienes permitido confirmar asistencia ni registrar reservas en las convocatorias del sistema durante este período.
               </p>
             </div>
@@ -945,7 +945,7 @@ export default function ConvocatoriaDetailPage() {
                   {responderLoading && miAsistencia?.estado !== "NO_ASISTIRE" ? (
                     <Spinner size="sm" className="mr-1.5" />
                   ) : (
-                    <XCircle size={13} className="mr-1.5" />
+                    <XCircle size={16} className="mr-1.5" />
                   )}
                   No asistiré
                 </Button>
@@ -991,7 +991,7 @@ export default function ConvocatoriaDetailPage() {
                 {matchmakerRun && bandos.length > 0 && (
                   <div className="flex items-center gap-2">
                     {shareSuccess && (
-                      <span className="status-pill status-pill--success text-[10px] font-bold animate-fadeIn">
+                      <span className="status-pill status-pill--success text-xs font-bold animate-fadeIn">
                         <Check size={10} />
                         Copiado
                       </span>
@@ -1001,7 +1001,7 @@ export default function ConvocatoriaDetailPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 text-[10px] font-bold gap-1 px-2.5 rounded border border-border bg-background text-foreground hover:bg-muted"
+                          className="h-7 text-xs font-bold gap-1 px-2.5 rounded border border-border bg-background text-foreground hover:bg-muted"
                         >
                           <Share2 size={11} />
                           Compartir
@@ -1089,7 +1089,7 @@ export default function ConvocatoriaDetailPage() {
                     <>
                       <Tooltip content="Cantidad de bandos que se formarán al autobalancear">
                         <div className="flex items-center gap-1.5 bg-background border border-border rounded px-2.5 py-1 h-8">
-                          <span className="text-[10px] text-muted-foreground font-black uppercase shrink-0 select-none">Equipos:</span>
+                          <span className="text-xs text-muted-foreground font-black uppercase shrink-0 select-none">Equipos:</span>
                           <select
                             value={numEquipos}
                             onChange={(e) => setNumEquipos(Number(e.target.value))}
@@ -1154,7 +1154,7 @@ export default function ConvocatoriaDetailPage() {
                     automáticamente si un titular cancela.
                   </InfoHint>
                 </div>
-                <div className="flex items-center gap-2 pt-3 pb-1 text-[10px] font-semibold">
+                <div className="flex items-center gap-2 pt-3 pb-1 text-xs font-semibold">
                   <Badge variant="success" className="px-1.5 py-0">
                     {convocatoria.cupoMaximo && convocatoria.cupoMaximo > 0 ? `${convocatoria.cupoMaximo} titulares/equipo` : "Titulares ilimitados"}
                   </Badge>
@@ -1192,7 +1192,7 @@ export default function ConvocatoriaDetailPage() {
                           size="sm"
                           onClick={() => handleUpdateBulkEstado("ASISTIRE")}
                           disabled={bulkDeleting}
-                          className="h-7 px-2.5 text-[10px] font-black uppercase rounded border-[hsl(var(--success)/0.25)] hover:bg-[hsl(var(--success)/0.1)] text-tone-success flex items-center gap-1 shrink-0"
+                          className="h-7 px-2.5 text-xs font-black uppercase rounded border-[hsl(var(--success)/0.25)] hover:bg-[hsl(var(--success)/0.1)] text-tone-success flex items-center gap-1 shrink-0"
                         >
                           <CheckCircle2 size={11} />
                           Confirmar ({selectedInvitados.length})
@@ -1202,7 +1202,7 @@ export default function ConvocatoriaDetailPage() {
                           size="sm"
                           onClick={() => handleUpdateBulkEstado("NO_ASISTIRE")}
                           disabled={bulkDeleting}
-                          className="h-7 px-2.5 text-[10px] font-black uppercase rounded border-destructive/20 hover:bg-destructive/10 text-destructive flex items-center gap-1 shrink-0"
+                          className="h-7 px-2.5 text-xs font-black uppercase rounded border-destructive/20 hover:bg-destructive/10 text-destructive flex items-center gap-1 shrink-0"
                         >
                           <XCircle size={11} />
                           Desconfirmar ({selectedInvitados.length})
@@ -1212,7 +1212,7 @@ export default function ConvocatoriaDetailPage() {
                           size="sm"
                           onClick={handleDeleteBulk}
                           disabled={bulkDeleting}
-                          className="h-7 px-2.5 text-[10px] font-black uppercase rounded border-destructive/20 hover:bg-destructive/10 text-destructive flex items-center gap-1 shrink-0"
+                          className="h-7 px-2.5 text-xs font-black uppercase rounded border-destructive/20 hover:bg-destructive/10 text-destructive flex items-center gap-1 shrink-0"
                         >
                           {bulkDeleting ? <Spinner className="w-3 h-3" /> : <Trash2 size={11} />}
                           Eliminar ({selectedInvitados.length})
@@ -1261,10 +1261,10 @@ export default function ConvocatoriaDetailPage() {
 
                           {/* Action badges based on state */}
                           <div className="flex items-center gap-1 shrink-0">
-                            {asis.estado === 'ASISTIRE' && <Badge variant="success" className="text-[8px] font-black uppercase px-1.5 py-0.2">Confirmado</Badge>}
-                            {asis.estado === 'NO_ASISTIRE' && <Badge variant="destructive" className="text-[8px] font-black uppercase px-1.5 py-0.2">No Asiste</Badge>}
-                            {asis.estado === 'LISTA_ESPERA' && <Badge variant="info" className="text-[8px] font-black uppercase px-1.5 py-0.2">En Espera</Badge>}
-                            {asis.estado === 'PENDIENTE' && <Badge variant="warning" className="text-[8px] font-black uppercase px-1.5 py-0.2">Pendiente</Badge>}
+                            {asis.estado === 'ASISTIRE' && <Badge variant="success" className="text-xs font-black uppercase px-1.5 py-0.2">Confirmado</Badge>}
+                            {asis.estado === 'NO_ASISTIRE' && <Badge variant="destructive" className="text-xs font-black uppercase px-1.5 py-0.2">No Asiste</Badge>}
+                            {asis.estado === 'LISTA_ESPERA' && <Badge variant="info" className="text-xs font-black uppercase px-1.5 py-0.2">En Espera</Badge>}
+                            {asis.estado === 'PENDIENTE' && <Badge variant="warning" className="text-xs font-black uppercase px-1.5 py-0.2">Pendiente</Badge>}
                           </div>
                         </div>
 
@@ -1273,20 +1273,20 @@ export default function ConvocatoriaDetailPage() {
                           {asis.posicionesPreferidasNombres && asis.posicionesPreferidasNombres.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {asis.posicionesPreferidasNombres.map((name: string) => (
-                                <span key={name} className="text-[9px] font-bold text-primary bg-primary/10 uppercase tracking-widest px-1.5 py-0.5 rounded">
+                                <span key={name} className="text-xs font-bold text-primary bg-primary/10 uppercase tracking-widest px-1.5 py-0.5 rounded">
                                   {name}
                                 </span>
                               ))}
                             </div>
                           ) : asis.posicionPreferidaNombre ? (
                             <div className="flex">
-                              <span className="text-[9px] font-bold text-primary bg-primary/10 uppercase tracking-widest px-1.5 py-0.5 rounded">
+                              <span className="text-xs font-bold text-primary bg-primary/10 uppercase tracking-widest px-1.5 py-0.5 rounded">
                                 {asis.posicionPreferidaNombre}
                               </span>
                             </div>
                           ) : (
                             <div className="flex mt-1">
-                              <span className="text-[9px] font-bold text-muted-foreground/45 bg-muted/40 uppercase tracking-widest px-1.5 py-0.5 rounded border border-dashed border-border">
+                              <span className="text-xs font-bold text-muted-foreground/45 bg-muted/40 uppercase tracking-widest px-1.5 py-0.5 rounded border border-dashed border-border">
                                 Sin Posición
                               </span>
                             </div>
@@ -1303,7 +1303,7 @@ export default function ConvocatoriaDetailPage() {
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => handleUpdateInvitadoEstado(asis.id, 'ASISTIRE')}
-                                  className="h-6 w-6 rounded bg-[hsl(var(--success)/0.12)] text-tone-success hover:bg-[hsl(var(--success))] hover:text-primary-foreground"
+                                  className="h-9 w-9 sm:h-7 sm:w-7 rounded-md bg-[hsl(var(--success)/0.12)] text-tone-success hover:bg-[hsl(var(--success))] hover:text-primary-foreground"
                                   title="Confirmar Asistencia"
                                 >
                                   <CheckCircle2 size={11} />
@@ -1313,7 +1313,7 @@ export default function ConvocatoriaDetailPage() {
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => handleUpdateInvitadoEstado(asis.id, 'NO_ASISTIRE')}
-                                  className="h-6 w-6 rounded bg-[hsl(var(--warning)/0.12)] text-tone-warning hover:bg-[hsl(var(--warning))] hover:text-primary-foreground"
+                                  className="h-9 w-9 sm:h-7 sm:w-7 rounded-md bg-[hsl(var(--warning)/0.12)] text-tone-warning hover:bg-[hsl(var(--warning))] hover:text-primary-foreground"
                                   title="Marcar No Asistencia"
                                 >
                                   <XCircle size={11} />
@@ -1326,7 +1326,7 @@ export default function ConvocatoriaDetailPage() {
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => handleUpdateInvitadoEstado(asis.id, 'NO_ASISTIRE')}
-                                  className="h-6 w-6 rounded bg-[hsl(var(--warning)/0.12)] text-tone-warning hover:bg-[hsl(var(--warning))] hover:text-primary-foreground"
+                                  className="h-9 w-9 sm:h-7 sm:w-7 rounded-md bg-[hsl(var(--warning)/0.12)] text-tone-warning hover:bg-[hsl(var(--warning))] hover:text-primary-foreground"
                                   title="Retirar de Espera"
                                 >
                                   <XCircle size={11} />
@@ -1338,7 +1338,7 @@ export default function ConvocatoriaDetailPage() {
                                 size="icon"
                                 variant="ghost"
                                 onClick={() => handleEditInvitadoClick(asis)}
-                                className="h-6 w-6 rounded bg-primary/10 text-primary hover:bg-primary hover:text-white"
+                                className="h-9 w-9 sm:h-7 sm:w-7 rounded-md bg-primary/10 text-primary hover:bg-primary hover:text-white"
                                 title="Editar Datos"
                               >
                                 <Edit size={11} />
@@ -1350,7 +1350,7 @@ export default function ConvocatoriaDetailPage() {
                                 size="icon"
                                 variant="ghost"
                                 onClick={() => handleDeleteInvitado(asis.id, asis.usuarioNombre || asis.nombreExterno || "este jugador")}
-                                className="h-6 w-6 rounded bg-destructive/10 text-destructive hover:bg-destructive hover:text-white opacity-40 group-hover:opacity-100 transition-opacity"
+                                className="h-9 w-9 sm:h-7 sm:w-7 rounded-md bg-destructive/10 text-destructive hover:bg-destructive hover:text-white sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                                 aria-label="Quitar invitado"
                               >
                                 <Trash2 size={11} />
@@ -1396,7 +1396,7 @@ export default function ConvocatoriaDetailPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 border-t border-border pt-6">
                         {playerLists.pendientes.length > 0 && (
                           <div className="space-y-2">
-                            <span className="text-[10px] font-black text-warning uppercase tracking-widest flex items-center gap-1">
+                            <span className="text-xs font-black text-warning uppercase tracking-widest flex items-center gap-1">
                               <Clock size={11} />
                               <span>Sin Confirmar ({playerLists.pendientes.length})</span>
                             </span>
@@ -1416,7 +1416,7 @@ export default function ConvocatoriaDetailPage() {
 
                         {playerLists.noAsistiran.length > 0 && (
                           <div className="space-y-2">
-                            <span className="text-[10px] font-black text-destructive uppercase tracking-widest flex items-center gap-1">
+                            <span className="text-xs font-black text-destructive uppercase tracking-widest flex items-center gap-1">
                               <XCircle size={11} />
                               <span>No Asistirán ({playerLists.noAsistiran.length})</span>
                             </span>
@@ -1453,7 +1453,7 @@ export default function ConvocatoriaDetailPage() {
                               onClick={() => openBandoDialog()} 
                               size="sm" 
                               variant="outline" 
-                              className="h-6 gap-1 font-bold text-[10px] uppercase rounded border border-border hover:bg-muted bg-background text-foreground"
+                              className="h-6 gap-1 font-bold text-xs uppercase rounded border border-border hover:bg-muted bg-background text-foreground"
                             >
                               <Plus size={11} /> Nuevo Bando
                             </Button>
@@ -1507,7 +1507,7 @@ export default function ConvocatoriaDetailPage() {
                       <div className="text-center py-6 border border-dashed rounded-lg bg-muted/5">
                         <Trophy size={20} className="mx-auto text-muted-foreground/40 mb-1" />
                         <p className="text-xs text-muted-foreground font-semibold">No hay bandos configurados</p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5 mb-2.5">Crea bandos para poder distribuir a los jugadores en la alineación.</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 mb-2.5">Crea bandos para poder distribuir a los jugadores en la alineación.</p>
                         <Button 
                           onClick={() => openBandoDialog()} 
                           size="sm" 
@@ -1692,7 +1692,7 @@ export default function ConvocatoriaDetailPage() {
                     }}
                     className="h-8 px-3 font-semibold text-xs rounded border border-destructive/20 hover:bg-destructive/10 bg-background text-destructive cursor-pointer"
                   >
-                    <XCircle size={13} className="mr-1.5" />
+                    <XCircle size={16} className="mr-1.5" />
                     Cancelar Convocatoria
                   </Button>
                 )}
@@ -1703,7 +1703,7 @@ export default function ConvocatoriaDetailPage() {
                     onClick={() => navigate(`/convocatorias/${id}/edit`)}
                     className="h-8 px-3 font-semibold text-xs rounded border border-border hover:bg-muted text-foreground bg-background cursor-pointer"
                   >
-                    <Edit size={13} className="mr-1.5" />
+                    <Edit size={16} className="mr-1.5" />
                     Editar Detalles
                   </Button>
                 )}
@@ -1746,7 +1746,7 @@ export default function ConvocatoriaDetailPage() {
                     }}
                     className="h-8 px-3 font-semibold text-xs rounded border border-destructive/20 hover:bg-destructive/10 bg-background text-destructive cursor-pointer"
                   >
-                    <Trash2 size={13} className="mr-1.5" />
+                    <Trash2 size={16} className="mr-1.5" />
                     {convocatoria.estado === "BORRADOR"
                       ? "Eliminar Borrador"
                       : "Eliminar Convocatoria"}
@@ -1832,7 +1832,7 @@ export default function ConvocatoriaDetailPage() {
                   {deportePosiciones.length > 0 && (
                     <button
                       type="button"
-                      className="text-[10px] font-semibold text-primary hover:underline"
+                      className="text-xs font-semibold text-primary hover:underline"
                       onClick={() => {
                         const sorted = [...deportePosiciones].sort((a, b) =>
                           a.nombre.localeCompare(b.nombre)
@@ -1882,7 +1882,7 @@ export default function ConvocatoriaDetailPage() {
                         >
                           <span>{pos.nombre} {pos.abreviatura ? `(${pos.abreviatura})` : ''}</span>
                           {isSelected && (
-                            <span className="h-4 w-4 rounded-full bg-primary-foreground text-primary text-[9px] flex items-center justify-center font-extrabold shadow-sm shrink-0">
+                            <span className="h-4 w-4 rounded-full bg-primary-foreground text-primary text-xs flex items-center justify-center font-extrabold shadow-sm shrink-0">
                               {priorityIndex + 1}
                             </span>
                           )}

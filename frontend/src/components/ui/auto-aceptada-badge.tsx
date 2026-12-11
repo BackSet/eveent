@@ -9,7 +9,7 @@ export function AutoAceptadaBadge({ className }: { className?: string }) {
         variant="outline"
         className={
           className ??
-          "text-[8px] px-1.5 py-0 font-semibold uppercase tracking-wide gap-0.5 bg-info-muted text-info border-info/30 inline-flex items-center"
+          "text-xs px-1.5 py-0 font-semibold uppercase tracking-wide gap-0.5 bg-info-muted text-info border-info/30 inline-flex items-center"
         }
       >
         <Zap size={8} className="opacity-80" />

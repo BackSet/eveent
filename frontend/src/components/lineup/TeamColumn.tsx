@@ -85,7 +85,7 @@ export function TeamColumn({
         {players.length === 0 ? (
           <div className="lineup-team-empty">
             <p className="text-xs font-medium text-muted-foreground">Sin jugadores asignados</p>
-            <p className="text-[10px] text-muted-foreground/80 mt-1">
+            <p className="text-xs text-muted-foreground/80 mt-1">
               Asigna jugadores desde la reserva o mueve jugadores de otro equipo.
             </p>
           </div>

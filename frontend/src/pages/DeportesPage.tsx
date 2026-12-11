@@ -333,7 +333,7 @@ export default function DeportesPage() {
                             individuales o 1v1 (ej. tenis singles).
                           </InfoHint>
                         </Label>
-                        <p className="text-[10px] text-muted-foreground">¿Se forma matchmaking de equipos?</p>
+                        <p className="text-xs text-muted-foreground">¿Se forma matchmaking de equipos?</p>
                       </div>
                       <input 
                         type="checkbox" 
@@ -415,7 +415,7 @@ export default function DeportesPage() {
         <div className="lg:col-span-5 border border-border rounded-lg bg-card overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between select-none">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Disciplinas</span>
-            <span className="text-[10px] font-semibold text-muted-foreground bg-muted border border-border/80 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-semibold text-muted-foreground bg-muted border border-border/80 px-2 py-0.5 rounded-full">
               {deportes.length} registradas
             </span>
           </div>
@@ -455,11 +455,11 @@ export default function DeportesPage() {
                           <span className={`text-sm font-semibold ${isSelected ? "text-foreground font-bold" : "text-muted-foreground"}`}>
                             {deporte.nombre}
                           </span>
-                          <Badge variant={deporte.esPorEquipos ? "default" : "outline"} className="text-[8px] px-1.5 py-0 uppercase select-none font-bold tracking-wide">
+                          <Badge variant={deporte.esPorEquipos ? "default" : "outline"} className="text-xs px-1.5 py-0 uppercase select-none font-bold tracking-wide">
                             {deporte.esPorEquipos ? "Equipos" : "1 v 1"}
                           </Badge>
                         </div>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {deporte.esPorEquipos
                             ? `${deporte.minJugadoresPorBando ?? 1}–${deporte.maxJugadoresPorBando ?? 11} jugadores por bando`
                             : "Deporte individual o parejas"}
@@ -544,12 +544,12 @@ export default function DeportesPage() {
                     className="flex items-center justify-between px-4 py-3 border border-border/60 rounded-xl hover:border-border hover:bg-muted/20 transition-all shadow-sm bg-card hover:-translate-y-[1px]"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="h-7 w-12 flex items-center justify-center text-[10px] font-extrabold uppercase rounded-lg border border-primary/20 bg-primary/[0.04] text-primary shrink-0 select-none tracking-wide">
+                      <div className="h-7 w-12 flex items-center justify-center text-xs font-extrabold uppercase rounded-lg border border-primary/20 bg-primary/[0.04] text-primary shrink-0 select-none tracking-wide">
                         {pos.abreviatura || "POS"}
                       </div>
                       <div className="min-w-0">
                         <span className="text-xs font-bold text-foreground truncate block">{pos.nombre}</span>
-                        <span className="text-[9px] text-muted-foreground block">Demarcación Oficial</span>
+                        <span className="text-xs text-muted-foreground block">Demarcación Oficial</span>
                       </div>
                     </div>
                     {canManage && (

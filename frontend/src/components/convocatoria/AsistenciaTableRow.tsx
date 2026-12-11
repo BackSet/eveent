@@ -35,7 +35,7 @@ export function AsistenciaTableRow({
       <DataListCell label="Jugador" span={ASISTENCIA_TABLE_COLUMNS.jugador} priority="primary">
         <div className="flex items-start gap-2 min-w-0">
           {showWaitlistIndex != null && (
-            <span className="text-[10px] text-muted-foreground font-black shrink-0 w-5 pt-0.5 text-center">
+            <span className="text-xs text-muted-foreground font-black shrink-0 w-5 pt-0.5 text-center">
               {showWaitlistIndex + 1}
             </span>
           )}
@@ -54,17 +54,17 @@ export function AsistenciaTableRow({
         {asis.posicionesPreferidasNombres && asis.posicionesPreferidasNombres.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {asis.posicionesPreferidasNombres.map((name) => (
-              <Badge key={name} variant="outline" className="text-[9px]">
+              <Badge key={name} variant="outline" className="text-xs">
                 {name}
               </Badge>
             ))}
           </div>
         ) : asis.posicionPreferidaNombre ? (
-          <Badge variant="outline" className="text-[9px]">
+          <Badge variant="outline" className="text-xs">
             {asis.posicionPreferidaNombre}
           </Badge>
         ) : (
-          <span className="text-[10px] text-muted-foreground italic">Comodín</span>
+          <span className="text-xs text-muted-foreground italic">Comodín</span>
         )}
       </DataListCell>
 
@@ -75,7 +75,7 @@ export function AsistenciaTableRow({
       </DataListCell>
 
       <DataListCell label="Invitado por" span={ASISTENCIA_TABLE_COLUMNS.invitado} priority="detail">
-        <span className="text-[11px] text-muted-foreground truncate block">
+        <span className="text-xs text-muted-foreground truncate block">
           {asis.invitadoPorNombre ?? (asis.nombreExterno ? "Externo" : "—")}
         </span>
       </DataListCell>

@@ -11,6 +11,7 @@ import { ConfirmDialogProvider } from '@/components/ui/confirm-dialog'
 import { setOnUnauthorized } from './services/api'
 
 const Login = lazy(() => import('./pages/Login'))
+const CompletarPerfilPage = lazy(() => import('./pages/CompletarPerfilPage'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const DeportesPage = lazy(() => import('./pages/DeportesPage'))
 const ConvocatoriasPage = lazy(() => import('./pages/ConvocatoriasPage'))
@@ -56,6 +57,7 @@ function AppWithApiSetup() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/completar-perfil" element={<CompletarPerfilPage />} />
           <Route
             element={
               <ProtectedRoute>

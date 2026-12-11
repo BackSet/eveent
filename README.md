@@ -115,6 +115,7 @@ Completa `backend/.env` (o exporta las variables en tu shell). El perfil activo 
 | `ADMIN_EMAIL` | Email admin | `admin@event.com` |
 | `ADMIN_INITIAL_PASSWORD` | Contraseña inicial | *(cámbiala en producción)* |
 | `ADMIN_NOMBRE` | Nombre visible | `Super Admin` |
+| `GOOGLE_CLIENT_ID` | Client ID web de OAuth (Google Sign-In) | `xxxx.apps.googleusercontent.com` |
 
 #### Frontend
 
@@ -173,6 +174,15 @@ Con `ADMIN_BOOTSTRAP_ENABLED=true`, al iniciar el backend se sincronizan permiso
 
 Documentación de endpoints: controladores en `backend/src/main/java/com/event/backend/controller/`.
 
+### Inicio de sesión con Google
+
+- El frontend muestra el botón **Continuar con Google** (Google Identity Services) si `VITE_GOOGLE_CLIENT_ID` está definido.
+- El backend verifica el ID token en `POST /api/auth/google` con `GOOGLE_CLIENT_ID` (firma, audiencia, expiración y correo verificado).
+- Si el correo ya existe, se vincula la cuenta; si no, se crea como **Jugador** y se pide completar usuario y dorsal en `/completar-perfil`.
+- Las cuentas creadas con Google pueden crear una contraseña desde **Mi perfil → Seguridad**.
+- En Google Cloud Console añade cada URL del frontend (p. ej. `http://localhost:5173` y la de Railway) en **Orígenes autorizados de JavaScript** del Client ID.
+- Los endpoints de autenticación tienen un límite de intentos por IP (`AUTH_RATE_LIMIT_MAX_ATTEMPTS`, 10/min por defecto).
+
 ---
 
 ## Convocatorias: reglas de negocio (resumen)
@@ -214,8 +224,8 @@ Usuario → [Frontend Nginx :80]
 | Servicio | Root Directory | Dominio | Variables clave |
 |----------|----------------|---------|-----------------|
 | PostgreSQL | (plugin) | interno | inyecta `DATABASE_URL` al backend |
-| **backend** | `backend` | API pública | `DATABASE_URL`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `ADMIN_*` |
-| **frontend** | `frontend` | App pública | `VITE_API_URL` (build-time) |
+| **backend** | `backend` | API pública | `DATABASE_URL`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `ADMIN_*`, `GOOGLE_CLIENT_ID` |
+| **frontend** | `frontend` | App pública | `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID` (build-time) |
 
 El frontend llama al API con `VITE_API_URL`; el backend permite el origen del front vía CORS.
 

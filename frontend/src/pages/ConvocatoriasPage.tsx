@@ -361,11 +361,11 @@ export default function ConvocatoriasPage() {
 
       <DataListCell label="Deporte y acceso" span={CONV_LIST_COLUMNS.acceso} priority="secondary">
         <div className="flex flex-wrap gap-1.5">
-          <span className="text-[10px] font-medium text-foreground bg-secondary px-2 py-0.5 rounded border border-border uppercase">
+          <span className="text-xs font-medium text-foreground bg-secondary px-2 py-0.5 rounded border border-border uppercase">
             {conv.deporteNombre}
           </span>
           {conv.categoria && (
-            <span className="text-[10px] font-medium text-muted-foreground bg-muted/50 px-2 py-0.5 rounded border border-border">
+            <span className="text-xs font-medium text-muted-foreground bg-muted/50 px-2 py-0.5 rounded border border-border">
               {conv.categoria}
             </span>
           )}
@@ -422,10 +422,10 @@ export default function ConvocatoriasPage() {
               type="button"
               onClick={(e) => handleAbrir(e, conv.id)}
               disabled={!puedePublicarBorrador(conv)}
-              className="h-7 w-7 flex items-center justify-center rounded hover:bg-success/10 text-success hover:text-success transition-colors disabled:opacity-40 disabled:pointer-events-none disabled:hover:bg-transparent"
+              className="h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-md hover:bg-success/10 text-success hover:text-success transition-colors disabled:opacity-40 disabled:pointer-events-none disabled:hover:bg-transparent"
               aria-label="Publicar convocatoria"
             >
-              <CheckCircle size={13} />
+              <CheckCircle size={16} />
             </button>
           </Tooltip>
         )}
@@ -434,10 +434,10 @@ export default function ConvocatoriasPage() {
               <button
                 type="button"
                 onClick={(e) => handleCancelar(e, conv.id, conv.titulo)}
-                className="h-7 w-7 flex items-center justify-center rounded hover:bg-destructive/10 text-destructive transition-colors"
+                className="h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-md hover:bg-destructive/10 text-destructive transition-colors"
                 aria-label="Cancelar convocatoria"
               >
-                <XCircle size={13} />
+                <XCircle size={16} />
               </button>
             </Tooltip>
           )}
@@ -454,16 +454,16 @@ export default function ConvocatoriasPage() {
             <button
               type="button"
               onClick={(e) => handleDeleteConvocatoria(e, conv)}
-              className="h-7 w-7 flex items-center justify-center rounded hover:bg-destructive/10 text-destructive transition-colors"
+              className="h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-md hover:bg-destructive/10 text-destructive transition-colors"
               aria-label="Eliminar convocatoria"
             >
-              <Trash2 size={13} />
+              <Trash2 size={16} />
             </button>
           </Tooltip>
         )}
         <Tooltip content="Ver detalle">
-          <span className="h-7 w-7 flex items-center justify-center rounded hover:bg-muted text-muted-foreground group-hover:text-primary transition-colors">
-            <Eye size={13} />
+          <span className="h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground group-hover:text-primary transition-colors">
+            <Eye size={16} />
           </span>
         </Tooltip>
       </DataListActions>
@@ -488,31 +488,37 @@ export default function ConvocatoriasPage() {
       {/* Notion Database Toolbar & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
         {/* Database tabs */}
-        <div className="flex notion-db-header border-none m-0 p-0">
+        <div className="flex notion-db-header border-none m-0 p-0 overflow-x-auto" role="tablist" aria-label="Vista">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "CONVOCATORIAS"}
             onClick={() => { setActiveTab("CONVOCATORIAS"); setSearchQuery(""); }}
-            className={`notion-db-header-item px-3 py-1.5 text-xs font-semibold ${activeTab === "CONVOCATORIAS" ? "active" : ""}`}
+            className={`notion-db-header-item min-h-10 px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${activeTab === "CONVOCATORIAS" ? "active" : ""}`}
           >
             <Calendar size={13} className="opacity-70" />
-            <span>Todas las Convocatorias</span>
-            <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.2 rounded-full font-medium ml-1">
+            <span>Convocatorias</span>
+            <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.2 rounded-full font-medium ml-1">
               {proximasCount}
             </span>
           </button>
           
           {canCreate && (
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "PLANTILLAS"}
               onClick={() => { setActiveTab("PLANTILLAS"); setSearchQuery(""); }}
-              className={`notion-db-header-item px-3 py-1.5 text-xs font-semibold ${activeTab === "PLANTILLAS" ? "active" : ""}`}
+              className={`notion-db-header-item min-h-10 px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${activeTab === "PLANTILLAS" ? "active" : ""}`}
               title="Reglas que generan convocatorias automáticamente cada cierto tiempo"
             >
               <Repeat size={13} className="opacity-70" />
-              <span>Reglas Recurrentes</span>
+              <span>Reglas recurrentes</span>
               <InfoHint side="bottom" maxWidth={260}>
                 Una <strong>regla recurrente</strong> genera convocatorias automáticamente según
                 un calendario (ej. todos los lunes a las 8pm). Útil para encuentros fijos.
               </InfoHint>
-              <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.2 rounded-full font-medium ml-1">
+              <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.2 rounded-full font-medium ml-1">
                 {recurrentes.length}
               </span>
             </button>
@@ -521,22 +527,26 @@ export default function ConvocatoriasPage() {
 
         {/* Database filters / search & actions */}
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground/70" />
+          <div className="relative w-full sm:w-auto" role="search">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <label htmlFor="convocatorias-search" className="sr-only">Buscar convocatorias</label>
             <input
-              type="text"
-              placeholder="Buscar por nombre, lugar o deporte..."
+              id="convocatorias-search"
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              placeholder="Buscar por nombre, lugar o deporte…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-3 py-1.5 h-9 w-full sm:w-[260px] rounded-md border border-border bg-background text-xs font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="pl-9 pr-3 py-1.5 h-10 w-full sm:w-[280px] rounded-md border border-border bg-background text-sm placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
           {user && canCreate && (
             <Link to={activeTab === "PLANTILLAS" ? "/convocatorias/recurrentes/new" : "/convocatorias/new"} className="w-full sm:w-auto">
-              <Button className="h-9 w-full sm:w-auto px-3 gap-1.5 font-medium text-xs rounded-md shadow-none bg-primary text-primary-foreground hover:bg-primary/90">
-                <Plus size={14} />
-                <span>{activeTab === "PLANTILLAS" ? "Plantilla" : "Convocatoria"}</span>
+              <Button className="h-10 w-full sm:w-auto px-4 gap-1.5 font-semibold text-sm rounded-md shadow-none bg-primary text-primary-foreground hover:bg-primary/90">
+                <Plus size={16} aria-hidden />
+                <span>{activeTab === "PLANTILLAS" ? "Nueva plantilla" : "Nueva convocatoria"}</span>
               </Button>
             </Link>
           )}
@@ -546,7 +556,7 @@ export default function ConvocatoriasPage() {
       {activeTab === "CONVOCATORIAS" && (
         <div className="flex flex-col gap-2 -mt-2">
           <PresetChips activeId={quickFilter} showIcon={false} options={quickFilterOptions} />
-          <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
             <InfoHint side="right" maxWidth={300}>
               <strong>Próximas</strong> ordena por fecha del partido (hoy, mañana, esta semana).
               Incluye convocatorias abiertas, en juego y borradores con fecha futura. El{" "}
@@ -698,11 +708,11 @@ export default function ConvocatoriasPage() {
                             {rec.titulo}
                           </div>
                           {rec.modoFormacion === "EQUIPOS_POR_GRUPO" ? (
-                            <Badge variant="info" className="text-[9px] px-1.5 py-0 uppercase">
+                            <Badge variant="info" className="text-xs px-1.5 py-0 uppercase">
                               Equipos por grupo ({rec.grupoEquipoIds?.length ?? 0})
                             </Badge>
                           ) : rec.grupoDestinoNombre && (
-                            <span className="text-[10px] text-muted-foreground bg-muted/50 border border-border px-1.5 py-0.2 rounded font-semibold">
+                            <span className="text-xs text-muted-foreground bg-muted/50 border border-border px-1.5 py-0.2 rounded font-semibold">
                               Grupo: {rec.grupoDestinoNombre}
                             </span>
                           )}
@@ -710,7 +720,7 @@ export default function ConvocatoriasPage() {
                       </div>
                     </DataListCell>
                     <DataListCell label="Deporte" span={REC_LIST_COLUMNS.deporte} priority="secondary">
-                      <span className="text-[10px] font-medium text-foreground bg-secondary px-2 py-0.5 rounded border border-border uppercase">
+                      <span className="text-xs font-medium text-foreground bg-secondary px-2 py-0.5 rounded border border-border uppercase">
                         {rec.deporteNombre}
                       </span>
                     </DataListCell>
@@ -721,7 +731,7 @@ export default function ConvocatoriasPage() {
                           <span className="font-semibold">{humanizeRRule(rec.rruleExpression)}</span>
                         </div>
                         {firstHorario && (
-                          <span className="text-[10px] block">
+                          <span className="text-xs block">
                             Apertura {firstHorario.horaApertura} · Evento {firstHorario.horaEvento}
                           </span>
                         )}
@@ -736,7 +746,7 @@ export default function ConvocatoriasPage() {
                     <DataListCell label="Cupo" span={REC_LIST_COLUMNS.cupo} priority="detail">
                       <CupoLabel cupoMaximo={rec.cupoMaximo} />
                       {firstHorario?.duracionMinutos != null && (
-                        <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        <span className="text-xs text-muted-foreground block mt-0.5">
                           {firstHorario.duracionMinutos} min
                         </span>
                       )}
@@ -756,22 +766,22 @@ export default function ConvocatoriasPage() {
                           <button
                             type="button"
                             onClick={(e) => handleToggleActivoRecurrente(e, rec.id, rec.activo)}
-                            className={`h-7 w-7 flex items-center justify-center rounded transition-colors ${
+                            className={`h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-md transition-colors ${
                               rec.activo
                                 ? "hover:bg-[hsl(var(--warning)/0.12)] text-tone-warning"
                                 : "hover:bg-[hsl(var(--success)/0.12)] text-tone-success"
                             }`}
                             aria-label={rec.activo ? "Pausar regla" : "Activar regla"}
                           >
-                            {rec.activo ? <XCircle size={13} /> : <CheckCircle size={13} />}
+                            {rec.activo ? <XCircle size={16} /> : <CheckCircle size={16} />}
                           </button>
                         </Tooltip>
                       )}
                       {canManageRecurrente(rec, hasPermission, user?.id) && (
                         <Tooltip content="Editar regla">
                           <Link to={`/convocatorias/recurrentes/${rec.id}/edit`}>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 rounded hover:bg-muted" aria-label="Editar regla recurrente">
-                              <Edit size={13} className="text-muted-foreground hover:text-foreground" />
+                            <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 rounded-md hover:bg-muted" aria-label="Editar regla recurrente">
+                              <Edit size={16} className="text-muted-foreground hover:text-foreground" />
                             </Button>
                           </Link>
                         </Tooltip>
@@ -782,10 +792,10 @@ export default function ConvocatoriasPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDeleteRecurrencia(rec.id, rec.titulo)}
-                            className="h-7 w-7 rounded hover:bg-destructive/10 text-destructive"
+                            className="h-10 w-10 sm:h-8 sm:w-8 rounded-md hover:bg-destructive/10 text-destructive"
                             aria-label="Eliminar regla"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={16} />
                           </Button>
                         </Tooltip>
                       )}

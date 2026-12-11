@@ -191,7 +191,7 @@ export default function MisGruposPage() {
                         {grupo.descripcion || "Sin descripción disponible"}
                       </CardDescription>
                     </div>
-                    <Badge variant="secondary" className="px-2 py-0.5 text-[9px] font-bold tracking-wider shrink-0 bg-primary/10 text-primary border border-primary/20 rounded shadow-none uppercase">
+                    <Badge variant="secondary" className="px-2 py-0.5 text-xs font-bold tracking-wider shrink-0 bg-primary/10 text-primary border border-primary/20 rounded shadow-none uppercase">
                       {grupo.miembros?.length || 0} MIEMBROS
                     </Badge>
                   </div>
@@ -199,7 +199,7 @@ export default function MisGruposPage() {
 
                 <CardContent className="pt-4 space-y-4">
                   {/* Metadata */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] text-muted-foreground/80 font-semibold border-b border-border/30 pb-3">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground/80 font-semibold border-b border-border/30 pb-3">
                     <div className="flex items-center gap-1">
                       <Shield size={11} className="text-primary/70" />
                       <span>Creado por: <span className="text-foreground">{grupo.creadoPorNombre}</span></span>
@@ -212,7 +212,7 @@ export default function MisGruposPage() {
 
                   {/* Members Directory */}
                   <div className="space-y-2.5">
-                    <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block mb-2">Integrantes del Equipo</h4>
+                    <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-widest block mb-2">Integrantes del Equipo</h4>
                     
                     <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                       {(!grupo.miembros || grupo.miembros.length === 0) ? (
@@ -224,7 +224,7 @@ export default function MisGruposPage() {
                             className="flex flex-col gap-2 lg:grid lg:grid-cols-12 lg:gap-3 lg:items-center p-2.5 rounded-lg border border-border/60 bg-secondary/5 hover:bg-secondary/15 hover:border-border transition-colors"
                           >
                             <div className="lg:col-span-5 min-w-0 space-y-1 flex-1">
-                              <span className="lg:hidden text-[9px] font-bold uppercase text-muted-foreground block mb-1">
+                              <span className="lg:hidden text-xs font-bold uppercase text-muted-foreground block mb-1">
                                 Jugador
                               </span>
                               <PlayerIdentity
@@ -246,7 +246,7 @@ export default function MisGruposPage() {
                                 >
                                   <Badge
                                     variant="outline"
-                                    className="text-[8px] px-1 py-0.2 rounded font-bold bg-destructive/10 border-destructive/20 text-destructive w-fit cursor-help"
+                                    className="text-xs px-1 py-0.2 rounded font-bold bg-destructive/10 border-destructive/20 text-destructive w-fit cursor-help"
                                   >
                                     Suspendido
                                   </Badge>
@@ -255,7 +255,7 @@ export default function MisGruposPage() {
                             </div>
 
                             <div className="lg:col-span-4 flex items-center gap-2.5 shrink-0">
-                              <span className="lg:hidden text-[9px] font-bold uppercase text-muted-foreground block mb-1 w-full">
+                              <span className="lg:hidden text-xs font-bold uppercase text-muted-foreground block mb-1 w-full">
                                 Posiciones
                               </span>
                               <div className="hidden sm:flex flex-wrap justify-end gap-1 max-w-[120px]">
@@ -264,19 +264,19 @@ export default function MisGruposPage() {
                                     <Badge
                                       key={pos.posicionId}
                                       variant="outline"
-                                      className="px-1.5 py-0 text-[8px] font-extrabold uppercase tracking-wide bg-background border-border text-foreground/90 rounded-sm shadow-3xs"
+                                      className="px-1.5 py-0 text-xs font-extrabold uppercase tracking-wide bg-background border-border text-foreground/90 rounded-sm shadow-3xs"
                                     >
                                       {pos.posicionAbreviatura || pos.posicionNombre}
                                     </Badge>
                                   ))
                                 ) : (
-                                  <span className="text-[8px] text-muted-foreground italic font-medium">Sin posiciones</span>
+                                  <span className="text-xs text-muted-foreground italic font-medium">Sin posiciones</span>
                                 )}
                               </div>
                             </div>
 
                             <div className="lg:col-span-3 flex items-center justify-end gap-1.5 lg:border-l lg:border-border/40 lg:pl-2">
-                              <span className="lg:hidden text-[9px] font-bold uppercase text-muted-foreground block mb-1 w-full">
+                              <span className="lg:hidden text-xs font-bold uppercase text-muted-foreground block mb-1 w-full">
                                 Acciones
                               </span>
                               <div className="flex items-center gap-1.5 ml-auto">
@@ -402,16 +402,16 @@ export default function MisGruposPage() {
                 />
                 <div className="flex items-center gap-1.5 shrink-0 self-start">
                   {selectedProfile.activo ? (
-                    <Badge variant="success" className="font-bold uppercase text-[8px] py-0 px-1">Activo</Badge>
+                    <Badge variant="success" className="font-bold uppercase text-xs py-0 px-1">Activo</Badge>
                   ) : (
-                    <Badge variant="secondary" className="font-bold uppercase text-[8px] py-0 px-1">Inactivo</Badge>
+                    <Badge variant="secondary" className="font-bold uppercase text-xs py-0 px-1">Inactivo</Badge>
                   )}
                 </div>
               </div>
 
               {/* Sports and Positions section */}
               <div className="space-y-2.5">
-                <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Disciplinas y Posiciones</h4>
+                <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Disciplinas y Posiciones</h4>
                 
                 <div className="space-y-3 max-h-[240px] overflow-y-auto pr-1">
                   {(!selectedProfile.posiciones || selectedProfile.posiciones.length === 0) ? (
@@ -430,7 +430,7 @@ export default function MisGruposPage() {
                     ).map(([deporteNombre, posiciones]: [string, any]) => (
                       <div key={deporteNombre} className="p-3 rounded-lg border border-border/80 bg-background space-y-2 shadow-3xs">
                         <div className="flex items-center gap-1.5 border-b border-border/30 pb-1.5">
-                          <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
+                          <span className="text-xs font-bold text-foreground flex items-center gap-1">
                             <span className="inline-flex items-center gap-1">
                               <DeporteIcon nombre={deporteNombre} size={14} />
                               {deporteNombre}
@@ -440,10 +440,10 @@ export default function MisGruposPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                           {posiciones.map((pos: any) => (
                             <div key={pos.posicionId} className="flex items-center justify-between p-1.5 rounded border border-border/40 bg-secondary/5 gap-2">
-                              <span className="text-[10px] font-bold text-foreground truncate">
+                              <span className="text-xs font-bold text-foreground truncate">
                                 {pos.posicionNombre} ({pos.posicionAbreviatura})
                               </span>
-                              <Badge variant="outline" className={`text-[8px] font-extrabold uppercase shrink-0 py-0.2 rounded-sm ${
+                              <Badge variant="outline" className={`text-xs font-extrabold uppercase shrink-0 py-0.2 rounded-sm ${
                                 pos.prioridad === 1
                                   ? "bg-primary/10 text-primary border-primary/20"
                                   : "bg-muted text-muted-foreground"

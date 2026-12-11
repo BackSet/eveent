@@ -70,7 +70,7 @@ function AssignSelect({
           if (v) onMove(asistencia.id, Number(v));
         }}
       >
-        <SelectTrigger className="lineup-assign-select h-7 text-[10px] font-semibold border-border bg-background shadow-none focus:ring-1 focus:ring-ring/30">
+        <SelectTrigger className="lineup-assign-select h-7 text-xs font-semibold border-border bg-background shadow-none focus:ring-1 focus:ring-ring/30">
           <SelectValue placeholder="Asignar a…" />
         </SelectTrigger>
         <SelectContent>
@@ -94,7 +94,7 @@ function AssignSelect({
         onMove(asistencia.id, v === "unassigned" ? -1 : Number(v));
       }}
     >
-      <SelectTrigger className="lineup-assign-select h-7 text-[10px] font-semibold border-border bg-background shadow-none focus:ring-1 focus:ring-ring/30">
+      <SelectTrigger className="lineup-assign-select h-7 text-xs font-semibold border-border bg-background shadow-none focus:ring-1 focus:ring-ring/30">
         <SelectValue placeholder="Asignar a…" />
       </SelectTrigger>
       <SelectContent>

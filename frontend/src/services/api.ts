@@ -21,7 +21,7 @@ export function setOnUnauthorized(cb: () => void) {
 
 function isPublicAuthPath(url: string): boolean {
   const path = url.startsWith("http") ? new URL(url).pathname : url;
-  return path.startsWith("/api/auth/login") || path.startsWith("/api/auth/register");
+  return path.startsWith("/api/auth/");
 }
 
 function buildHeaders(url: string, extra?: Record<string, string>): Record<string, string> {
@@ -49,7 +49,8 @@ async function request<T = any>(
     signal,
   });
 
-  if (res.status === 401) {
+  // En login/registro un 401 significa credenciales inválidas, no sesión expirada.
+  if (res.status === 401 && !isPublicAuthPath(fullUrl)) {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     onUnauthorized?.();

@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PasswordChangeRequest {
 
-    @NotBlank(message = "La contraseña actual es obligatoria")
+    /** Obligatoria salvo en cuentas creadas con Google que aún no tienen contraseña. */
     private String currentPassword;
 
     @NotBlank(message = "La nueva contraseña es obligatoria")

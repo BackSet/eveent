@@ -173,7 +173,7 @@ export default function PermisosPage() {
         }
       />
 
-      <div className="notion-callout tone-info p-3 rounded-lg text-[11px] leading-relaxed">
+      <div className="notion-callout tone-info p-3 rounded-lg text-xs leading-relaxed">
         <div className="notion-callout-icon">
           <Key size={14} className="shrink-0" />
         </div>
@@ -183,7 +183,7 @@ export default function PermisosPage() {
         </div>
       </div>
 
-      <div className="notion-callout p-3 rounded-lg text-[11px] leading-relaxed">
+      <div className="notion-callout p-3 rounded-lg text-xs leading-relaxed">
         <div className="notion-callout-icon">
           <Shield size={14} className="shrink-0" />
         </div>
@@ -212,7 +212,7 @@ export default function PermisosPage() {
                 <div className="notion-callout-icon">
                   <Shield size={14} className="shrink-0" />
                 </div>
-                <div className="text-[11px] font-medium leading-normal">{error}</div>
+                <div className="text-xs font-medium leading-normal">{error}</div>
               </div>
             )}
 
@@ -281,7 +281,7 @@ export default function PermisosPage() {
             className="pl-8 h-9 text-xs border-border bg-background shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-border"
           />
         </div>
-        <div className="flex gap-3 items-center border border-border bg-card px-3 py-1.5 rounded-lg text-[10px] font-semibold text-muted-foreground select-none">
+        <div className="flex gap-3 items-center border border-border bg-card px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground select-none">
           <span>
             Total: <strong className="text-foreground">{permisos.length}</strong>
           </span>
@@ -325,7 +325,7 @@ export default function PermisosPage() {
                 <div className="flex items-center gap-2 border-b border-border pb-2 pt-2 select-none">
                   <ModuleIcon icon={meta.icon} size={14} className="p-0.5" />
                   <span className="font-bold text-xs text-foreground tracking-wide uppercase">{meta.label}</span>
-                  <span className="text-[10px] text-muted-foreground">({permisosModulo.length})</span>
+                  <span className="text-xs text-muted-foreground">({permisosModulo.length})</span>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -347,7 +347,7 @@ export default function PermisosPage() {
                           </div>
                         </div>
 
-                        <p className="text-[11px] text-muted-foreground leading-normal line-clamp-3">
+                        <p className="text-xs text-muted-foreground leading-normal line-clamp-3">
                           {permiso.descripcion}
                         </p>
                       </div>
@@ -359,7 +359,7 @@ export default function PermisosPage() {
                               variant="outline"
                               size="sm"
                               onClick={() => openEditDialog(permiso)}
-                              className="h-6 px-2 text-[10px] font-semibold rounded border-border hover:bg-secondary gap-1"
+                              className="h-6 px-2 text-xs font-semibold rounded border-border hover:bg-secondary gap-1"
                             >
                               <Pencil size={10} /> Editar nombre
                             </Button>

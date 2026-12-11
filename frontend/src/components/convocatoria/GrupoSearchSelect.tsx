@@ -48,7 +48,7 @@ export function GrupoSearchSelect({
           {selectedGrupos.map((g) => (
             <span
               key={g.id}
-              className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/[0.06] pl-2 pr-1 py-0.5 text-[11px] font-semibold text-foreground"
+              className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/[0.06] pl-2 pr-1 py-0.5 text-xs font-semibold text-foreground"
             >
               {g.nombre}
               <button
@@ -65,7 +65,7 @@ export function GrupoSearchSelect({
             <button
               type="button"
               onClick={onClear}
-              className="text-[10px] font-medium text-muted-foreground hover:text-foreground ml-0.5"
+              className="text-xs font-medium text-muted-foreground hover:text-foreground ml-0.5"
             >
               Limpiar
             </button>
@@ -108,7 +108,7 @@ export function GrupoSearchSelect({
                   <Users size={13} className="shrink-0 text-muted-foreground" />
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-bold text-foreground">{grupo.nombre}</span>
-                    <span className="block text-[10px] text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       {grupo.miembroIds?.length || 0} jugadores
                     </span>
                   </span>

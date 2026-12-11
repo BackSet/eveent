@@ -72,7 +72,7 @@ function SectionTitle({
 }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
         {number}
       </span>
       <div className="min-w-0">
@@ -92,7 +92,7 @@ function SummaryRow({
 }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-border/60 py-2.5 last:border-b-0">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
       <span className="max-w-[60%] text-right text-xs font-semibold leading-relaxed text-foreground">{value}</span>
     </div>
   );
@@ -523,7 +523,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               <Repeat size={14} /> Ciclo recurrente
             </button>
           </div>
-          <p className="px-2 pb-1 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="px-2 pb-1 pt-2 text-xs leading-relaxed text-muted-foreground">
             {isRecurrent
               ? "Un ciclo recurrente genera convocatorias automáticamente según un calendario (ej. cada martes y jueves a las 8pm)."
               : "Una convocatoria única es un solo evento con fecha y hora específica."}
@@ -647,7 +647,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                     <SelectItem value="ABIERTA">Activo (Publicado)</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-[10px] text-muted-foreground mt-1 leading-relaxed">
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                   {formData.estado === "BORRADOR"
                     ? "Borrador: La convocatoria se guarda como borrador de forma privada. No es visible en la lista pública, no permite inscripciones y no se notificará a los jugadores."
                     : "Activo: La convocatoria se publica inmediatamente con inscripciones abiertas. Los jugadores invitados podrán verla en la lista de convocatorias."}
@@ -665,7 +665,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                     <SelectItem value="ABIERTA">Activo (Programado)</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-[10px] text-muted-foreground mt-1 leading-relaxed">
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                   {recurrenteData.estado === "BORRADOR"
                     ? "Borrador (Inactivo): El ciclo recurrente se guarda como borrador. No se generarán convocatorias de forma automática hasta que decidas activar la programación."
                     : "Activo (Programado): El ciclo recurrente está activo e iniciará la generación automática de convocatorias en las fechas del calendario definidas."}
@@ -711,7 +711,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                         <SelectItem value="COMODIN">Comodín Neutral</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[10px] text-muted-foreground mt-1 leading-relaxed">
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                       {formData.manejoExcedente === "LISTA_ESPERA"
                         ? "Lista de espera: los excedentes entran en una cola ordenada por orden de llegada. Si alguien cancela, el primero de la cola entra automáticamente."
                         : "Comodín neutral: los excedentes quedan como reservas sin equipo asignado, listos para entrar en cualquier bando el día del juego."}
@@ -809,12 +809,12 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               <div className="grid grid-cols-3 gap-1.5">
                 {(["NONE", "GROUP", "MANUAL"] as const).map((mode) => (
                   <button key={mode} type="button" onClick={() => setInvitationMode(mode)}
-                    className={`py-1.5 rounded-md text-[10px] font-medium uppercase tracking-wider transition-colors border ${invitationMode === mode ? "bg-primary border-primary text-primary-foreground" : "bg-card border-border hover:bg-muted text-muted-foreground"}`}>
+                    className={`py-1.5 rounded-md text-xs font-medium uppercase tracking-wider transition-colors border ${invitationMode === mode ? "bg-primary border-primary text-primary-foreground" : "bg-card border-border hover:bg-muted text-muted-foreground"}`}>
                     {mode === "NONE" && "Abierto"}{mode === "GROUP" && "Grupo"}{mode === "MANUAL" && "Manual"}
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-muted-foreground leading-relaxed">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 {invitationMode === "NONE" &&
                   "Abierto: cualquier jugador que tenga posiciones del deporte seleccionado puede ver la convocatoria e inscribirse."}
                 {invitationMode === "GROUP" &&
@@ -841,7 +841,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                     <Label className="text-xs font-medium text-muted-foreground">Jugadores ({selectedUserIds.length})</Label>
                     <div className="relative">
                       <span className="absolute inset-y-0 left-0 flex items-center pl-2.5 pointer-events-none text-muted-foreground/50"><Search size={12} /></span>
-                      <Input placeholder="Buscar..." value={userSearchQuery} onChange={(e) => setUserSearchQuery(e.target.value)} className="max-w-[180px] h-7 text-[11px] pl-7" />
+                      <Input placeholder="Buscar..." value={userSearchQuery} onChange={(e) => setUserSearchQuery(e.target.value)} className="max-w-[180px] h-7 text-xs pl-7" />
                     </div>
                   </div>
 
@@ -918,19 +918,19 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               <div className="grid grid-cols-3 gap-2">
                 <div className="rounded-md border border-border bg-muted/30 p-2">
                   <Dumbbell size={14} className="mb-1 text-muted-foreground" />
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Modo</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Modo</p>
                   <p className="mt-0.5 truncate text-xs font-semibold">
                     {activeData.modoFormacion === "EQUIPOS_POR_GRUPO" ? "Por grupo" : "Balanceado"}
                   </p>
                 </div>
                 <div className="rounded-md border border-border bg-muted/30 p-2">
                   <Users size={14} className="mb-1 text-muted-foreground" />
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Grupos</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Grupos</p>
                   <p className="mt-0.5 text-xs font-semibold">{selectedGrupoEquipoIds.length}</p>
                 </div>
                 <div className="rounded-md border border-border bg-muted/30 p-2">
                   <ShieldCheck size={14} className="mb-1 text-muted-foreground" />
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Listo</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Listo</p>
                   <p className="mt-0.5 text-xs font-semibold">{canSubmit || isRecurrent ? "Sí" : "No"}</p>
                 </div>
               </div>

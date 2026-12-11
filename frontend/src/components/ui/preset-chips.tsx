@@ -39,7 +39,7 @@ export function PresetChips({
           variant={activeId === opt.id ? "default" : "outline"}
           size={size}
           className={cn(
-            "h-7 text-[10px] font-semibold px-2.5 shadow-none",
+            "h-7 text-xs font-semibold px-2.5 shadow-none",
             activeId === opt.id && "ring-1 ring-primary/30"
           )}
           onClick={opt.onClick}

@@ -169,10 +169,10 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
         </div>
       </div>
 
-      <div className="rounded-md border border-primary/15 bg-primary/[0.04] px-3 py-2 text-[11px] text-foreground/85 flex items-start gap-2">
+      <div className="rounded-md border border-primary/15 bg-primary/[0.04] px-3 py-2 text-xs text-foreground/85 flex items-start gap-2">
         <CalendarClock size={16} className="shrink-0 text-primary mt-0.5" strokeWidth={1.75} />
         <div>
-          <p className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">
+          <p className="font-bold text-xs uppercase tracking-wider text-muted-foreground mb-0.5">
             Vista previa de la regla
           </p>
           <p className="leading-snug">{previewText}</p>
@@ -208,7 +208,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
           {monthlyMode === "bysetpos" && (
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label className="text-[10px] text-muted-foreground">Posición</Label>
+                <Label className="text-xs text-muted-foreground">Posición</Label>
                 <Select value={String(bysetpos)} onValueChange={(v) => { setBysetpos(Number(v)); emitRrule(freq, [monthlyDay], null, Number(v)); }}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -219,7 +219,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-[10px] text-muted-foreground">Día de la semana</Label>
+                <Label className="text-xs text-muted-foreground">Día de la semana</Label>
                 <Select value={monthlyDay} onValueChange={(v) => { setMonthlyDay(v); emitRrule(freq, [v], null, bysetpos); }}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -232,12 +232,12 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
 
           {monthlyMode === "bymonthday" && (
             <div className="space-y-1">
-              <Label className="text-[10px] text-muted-foreground">Día del mes</Label>
+              <Label className="text-xs text-muted-foreground">Día del mes</Label>
               <Input type="number" min={1} max={31} value={bymonthday} onChange={(e) => { const v = parseInt(e.target.value) || 1; setBymonthday(v); emitRrule(freq, [], v, null); }} className="h-8 w-20 text-xs" />
             </div>
           )}
 
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {monthlyMode === "bysetpos"
               ? `Ej: ${SETPOS_LABELS[bysetpos]} ${RRULE_DAYS.find(d => d.value === monthlyDay)?.label ?? ""} de cada mes`
               : `Ej: Día ${bymonthday} de cada mes`}
@@ -261,7 +261,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-[10px] font-semibold"
+                className="h-7 text-xs font-semibold"
                 onClick={applyTypicalEvening}
               >
                 Típico tarde (18→20h)
@@ -271,7 +271,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[10px] font-semibold"
+                  className="h-7 text-xs font-semibold"
                   onClick={copyFirstScheduleToAll}
                 >
                   Copiar {getDayLabel(dayKeys[0])} a todos
@@ -293,7 +293,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
                     {getDayLabel(dayKey)}
                   </span>
                   <div className="space-y-0.5">
-                    <Label className="text-[9px] text-muted-foreground">Apertura inscripción</Label>
+                    <Label className="text-xs text-muted-foreground">Apertura inscripción</Label>
                     <Input
                       type="time"
                       value={h.horaApertura}
@@ -302,7 +302,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
                     />
                   </div>
                   <div className="space-y-0.5">
-                    <Label className="text-[9px] text-muted-foreground">Inicio evento</Label>
+                    <Label className="text-xs text-muted-foreground">Inicio evento</Label>
                     <Input
                       type="time"
                       value={h.horaEvento}
@@ -311,7 +311,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
                     />
                   </div>
                   <div className="space-y-0.5">
-                    <Label className="text-[9px] text-muted-foreground">Duración (min)</Label>
+                    <Label className="text-xs text-muted-foreground">Duración (min)</Label>
                     <Input
                       type="number"
                       min={1}
@@ -325,12 +325,12 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
                   </div>
                 </div>
                 {horarioError ? (
-                  <p className="text-[10px] text-destructive font-medium pl-1.5 flex items-center gap-1">
+                  <p className="text-xs text-destructive font-medium pl-1.5 flex items-center gap-1">
                     <AlertTriangle size={11} className="shrink-0" />
                     {horarioError}
                   </p>
                 ) : (
-                  <p className="text-[10px] text-muted-foreground pl-1.5">
+                  <p className="text-xs text-muted-foreground pl-1.5">
                     Inscripciones desde {h.horaApertura} · evento a las {h.horaEvento} ({h.duracionMinutos} min)
                   </p>
                 )}

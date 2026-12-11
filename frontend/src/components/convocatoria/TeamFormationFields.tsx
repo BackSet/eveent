@@ -79,7 +79,7 @@ export function TeamFormationFields({
               </span>
               <span className="min-w-0">
                 <span className="block text-xs font-bold">{modo.label}</span>
-                <span className="block text-[10px] leading-relaxed mt-0.5">{modo.description}</span>
+                <span className="block text-xs leading-relaxed mt-0.5">{modo.description}</span>
               </span>
             </button>
           );
@@ -99,7 +99,7 @@ export function TeamFormationFields({
             multiple
             placeholder="Buscar grupo para añadir como equipo…"
           />
-          <p className="text-[10px] text-muted-foreground leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             Cada grupo seleccionado crea un equipo con el mismo nombre del grupo. Solo sus miembros
             pueden confirmar (los externos son rechazados) y cada jugador queda en el equipo de su grupo.
             El <strong>Cupo máximo</strong> es el número de titulares por equipo; al llenarse, los siguientes

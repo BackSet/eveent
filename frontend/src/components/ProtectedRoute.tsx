@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { ReactNode } from 'react'
 
@@ -14,10 +14,17 @@ const ProtectedRoute = memo(function ProtectedRoute({
   requiredPermission,
   requiredAnyPermissions,
 }: ProtectedRouteProps) {
-  const { isAuthenticated, hasPermission } = useAuth()
+  const { isAuthenticated, hasPermission, user } = useAuth()
+  const location = useLocation()
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    // Recordar a dónde iba el usuario para volver tras iniciar sesión.
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+  }
+
+  // Cuentas creadas con Google deben elegir usuario y dorsal antes de usar la app.
+  if (user?.perfilCompleto === false) {
+    return <Navigate to="/completar-perfil" replace />
   }
 
   if (requiredPermission && !hasPermission(requiredPermission)) {

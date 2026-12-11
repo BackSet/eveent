@@ -1,5 +1,7 @@
 package com.event.backend.service;
 
+import com.event.backend.exception.ConflictException;
+import com.event.backend.exception.NotFoundException;
 import com.event.backend.dto.permiso.PermisoResponse;
 import com.event.backend.dto.rol.RolRequest;
 import com.event.backend.dto.rol.RolResponse;
@@ -49,13 +51,13 @@ public class RolService {
     @Transactional(readOnly = true)
     public RolResponse findById(Long id) {
         RolesSistema rol = rolesRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Rol no encontrado con id: " + id));
+                .orElseThrow(() -> new NotFoundException("Rol no encontrado con id: " + id));
         return toResponseWithFetch(rol);
     }
 
     public RolResponse create(RolRequest request) {
         if (rolesRepository.findByNombre(request.getNombre()).isPresent()) {
-            throw new RuntimeException("Ya existe un rol con el nombre: " + request.getNombre());
+            throw new ConflictException("Ya existe un rol con el nombre: " + request.getNombre());
         }
 
         RolesSistema rol = rolesRepository.save(RolesSistema.builder()
@@ -72,7 +74,7 @@ public class RolService {
     @CacheEvict(value = "userDetails", allEntries = true)
     public RolResponse update(Long id, RolRequest request) {
         RolesSistema rol = rolesRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Rol no encontrado con id: " + id));
+                .orElseThrow(() -> new NotFoundException("Rol no encontrado con id: " + id));
 
         if (List.of("SuperAdmin", "Organizador", "Jugador").contains(rol.getNombre()) && !rol.getNombre().equals(request.getNombre())) {
             throw new BusinessException("No se puede cambiar el nombre de un rol de sistema");
@@ -81,7 +83,7 @@ public class RolService {
         rolesRepository.findByNombre(request.getNombre())
                 .filter(existing -> !existing.getId().equals(id))
                 .ifPresent(existing -> {
-                    throw new RuntimeException("Ya existe un rol con el nombre: " + request.getNombre());
+                    throw new ConflictException("Ya existe un rol con el nombre: " + request.getNombre());
                 });
 
         rol.setNombre(request.getNombre());
@@ -99,10 +101,10 @@ public class RolService {
     @CacheEvict(value = "userDetails", allEntries = true)
     public void delete(Long id) {
         RolesSistema rol = rolesRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Rol no encontrado con id: " + id));
+                .orElseThrow(() -> new NotFoundException("Rol no encontrado con id: " + id));
 
         if (List.of("SuperAdmin", "Organizador", "Jugador").contains(rol.getNombre())) {
-            throw new RuntimeException("No se puede eliminar el rol: " + rol.getNombre());
+            throw new BusinessException("No se puede eliminar el rol: " + rol.getNombre());
         }
 
         rolPermisoRepository.deleteByIdRolId(id);
@@ -123,7 +125,7 @@ public class RolService {
     private void assignPermissions(RolesSistema rol, List<Long> permisoIds) {
         List<PermisosSistema> permisos = permisosRepository.findAllById(permisoIds);
         if (permisos.size() != permisoIds.size()) {
-            throw new RuntimeException("Uno o mas permisos no encontrados");
+            throw new NotFoundException("Uno o más permisos no encontrados");
         }
 
         List<RolPermiso> mappings = permisos.stream()

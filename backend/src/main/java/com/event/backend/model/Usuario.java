@@ -21,8 +21,19 @@ public class Usuario {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(nullable = false)
+    /** Null para cuentas creadas solo con Google. */
+    @Column(name = "password_hash")
     private String passwordHash;
+
+    /** Identificador estable ("sub") de la cuenta de Google vinculada. */
+    @Column(name = "google_sub", unique = true)
+    private String googleSub;
+
+    /** False cuando la cuenta se creó con Google y falta elegir usuario/dorsal. */
+    @Column(name = "perfil_completo", nullable = false,
+            columnDefinition = "boolean not null default true")
+    @Builder.Default
+    private Boolean perfilCompleto = true;
 
     @Column(unique = true, length = 100)
     private String username;

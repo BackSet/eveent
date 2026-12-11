@@ -371,7 +371,7 @@ export default function UsuariosPage() {
                 <div className="flex flex-col gap-1">
                   <Badge
                     variant="outline"
-                    className={`text-[9px] uppercase px-1.5 py-0.2 rounded font-bold shadow-none w-fit ${
+                    className={`text-xs uppercase px-1.5 py-0.2 rounded font-bold shadow-none w-fit ${
                       usuario.activo
                         ? "status-pill--success border"
                         : "bg-secondary border-border text-muted-foreground"
@@ -392,7 +392,7 @@ export default function UsuariosPage() {
                     >
                       <Badge
                         variant="outline"
-                        className="text-[9px] px-1 py-0.2 rounded font-bold bg-destructive/10 border-destructive/20 text-destructive w-fit cursor-help"
+                        className="text-xs px-1 py-0.2 rounded font-bold bg-destructive/10 border-destructive/20 text-destructive w-fit cursor-help"
                       >
                         Suspendido
                       </Badge>
@@ -407,7 +407,7 @@ export default function UsuariosPage() {
                     <Badge
                       key={rol}
                       variant="outline"
-                      className="text-[9px] uppercase px-1.5 py-0.2 font-semibold tracking-wider bg-secondary/50 border-border text-foreground rounded shadow-none"
+                      className="text-xs uppercase px-1.5 py-0.2 font-semibold tracking-wider bg-secondary/50 border-border text-foreground rounded shadow-none"
                     >
                       {rol}
                     </Badge>
@@ -416,7 +416,7 @@ export default function UsuariosPage() {
               </DataListCell>
 
               <DataListCell label="Alta" span={USER_LIST_COLUMNS.alta} priority="detail">
-                <span className="text-[11px] text-muted-foreground font-medium">
+                <span className="text-xs text-muted-foreground font-medium">
                   {usuario.fechaCreacion
                     ? formatDateTime(usuario.fechaCreacion)
                     : "—"}
@@ -486,7 +486,7 @@ export default function UsuariosPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => openEditDialog(usuario)}
-                      className="h-7 px-2 text-[10px] font-semibold rounded border-border hover:bg-secondary gap-1"
+                      className="h-7 px-2 text-xs font-semibold rounded border-border hover:bg-secondary gap-1"
                     >
                       <Shield size={11} />
                       <span>Roles</span>
@@ -546,7 +546,7 @@ export default function UsuariosPage() {
               <div className="notion-callout-icon">
                 <Shield size={14} className="shrink-0" />
               </div>
-              <div className="text-[11px] font-medium leading-normal">{error}</div>
+              <div className="text-xs font-medium leading-normal">{error}</div>
             </div>
           )}
 
