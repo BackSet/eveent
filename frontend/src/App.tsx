@@ -24,6 +24,8 @@ const GruposPage = lazy(() => import('./pages/GruposPage'))
 const MisGruposPage = lazy(() => import('./pages/MisGruposPage'))
 const RolesPage = lazy(() => import('./pages/RolesPage'))
 const PermisosPage = lazy(() => import('./pages/PermisosPage'))
+const InvitacionPage = lazy(() => import('./pages/InvitacionPage'))
+const PartidoRapidoPage = lazy(() => import('./pages/PartidoRapidoPage'))
 
 function PageLoader() {
   return (
@@ -66,6 +68,8 @@ function AppWithApiSetup() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/completar-perfil" element={<CompletarPerfilPage />} />
+          {/* Pública: invitación por enlace o QR, con o sin cuenta */}
+          <Route path="/i/:token" element={<InvitacionPage />} />
           <Route
             element={
               <ProtectedRoute>
@@ -80,6 +84,9 @@ function AppWithApiSetup() {
             <Route path="/convocatorias" element={<ConvocatoriasPage />} />
             <Route path="/convocatorias/new" element={
               <ProtectedRoute requiredPermission="crear_convocatorias"><ConvocatoriaFormPage /></ProtectedRoute>
+            } />
+            <Route path="/convocatorias/rapido" element={
+              <ProtectedRoute requiredPermission="crear_convocatorias"><PartidoRapidoPage /></ProtectedRoute>
             } />
             <Route path="/convocatorias/recurrentes/new" element={
               <ProtectedRoute requiredPermission="crear_convocatorias"><ConvocatoriaFormPage recurrente /></ProtectedRoute>

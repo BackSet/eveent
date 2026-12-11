@@ -23,6 +23,10 @@ public class ConfiguracionRecurrenteRequest {
     private ModoFormacion modoFormacion;
     private List<Long> grupoEquipoIds;
     private Boolean activo;
+    @jakarta.validation.constraints.Min(value = 0, message = "Las horas de cierre no pueden ser negativas")
+    @jakarta.validation.constraints.Max(value = 168, message = "El cierre puede ser como máximo una semana antes")
+    private Integer horasLimiteAntes;
+    private Boolean publicarAutomaticamente;
 
     @Data @NoArgsConstructor @AllArgsConstructor
     public static class HorarioDiaRequest {

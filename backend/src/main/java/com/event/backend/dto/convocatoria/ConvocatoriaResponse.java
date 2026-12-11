@@ -36,6 +36,8 @@ public class ConvocatoriaResponse {
     private List<ConvocatoriaGrupoEquipoResponse> gruposEquipo;
     private Boolean puedeVer;
     private Boolean puedeInscribirse;
+    /** True si ya pasó la fecha límite para confirmar asistencia. */
+    private Boolean inscripcionCerrada;
     /** true si es BORRADOR y la fecha/hora del evento ya no es publicable */
     private Boolean fechaEventoPasada;
     /** true si el borrador puede publicarse (abrir) en este momento */

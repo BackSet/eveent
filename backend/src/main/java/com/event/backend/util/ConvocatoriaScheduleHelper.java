@@ -24,6 +24,24 @@ public final class ConvocatoriaScheduleHelper {
         return eventTime.isBefore(now);
     }
 
+    /** True si ya pasó la fecha límite para confirmar asistencia (si la convocatoria la define). */
+    public static boolean isInscripcionCerrada(Convocatoria convocatoria, LocalDateTime now) {
+        return convocatoria != null
+                && convocatoria.getFechaLimiteInscripcion() != null
+                && !now.isBefore(convocatoria.getFechaLimiteInscripcion());
+    }
+
+    /** Impide sumarse (confirmar o entrar en lista de espera) después de la fecha límite. Salir sigue permitido. */
+    public static void assertInscripcionAbierta(Convocatoria convocatoria, LocalDateTime now) {
+        if (isInscripcionCerrada(convocatoria, now)) {
+            throw new BusinessException("La fecha límite para confirmar asistencia fue el "
+                    + convocatoria.getFechaLimiteInscripcion().format(LIMITE_FORMAT) + ".");
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter LIMITE_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM 'a las' HH:mm");
+
     public static boolean isDraftEventDatePassed(Convocatoria convocatoria, LocalDateTime now) {
         if (convocatoria == null || convocatoria.getEstado() != EstadoConvocatoria.BORRADOR) {
             return false;

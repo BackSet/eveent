@@ -9,6 +9,8 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
 import { validateHorarioDia } from "@/lib/convocatoriaSchedule";
 import { CalendarClock, AlertTriangle } from "lucide-react";
+import { PresetChips } from "@/components/ui/preset-chips";
+import { nextOccurrences } from "@/lib/rruleOccurrences";
 
 interface RRuleBuilderProps {
   value: string;
@@ -24,6 +26,10 @@ const FREQ_OPTIONS = [
 ];
 
 const DEFAULT_HORARIO: HorarioDia = { horaApertura: "08:00", horaEvento: "20:00", duracionMinutos: 90 };
+
+const DAY_NAMES: Record<string, string> = {
+  MO: "lunes", TU: "martes", WE: "miércoles", TH: "jueves", FR: "viernes", SA: "sábado", SU: "domingo",
+};
 
 export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosChange }: RRuleBuilderProps) {
   const parsed = parseRrule(value || "FREQ=WEEKLY");
@@ -124,6 +130,27 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
 
   const previewText = humanizeRRule(value || "FREQ=WEEKLY");
   const dayKeys = getDaysForHorarios();
+  const proximas = nextOccurrences(value, horariosPorDia, 5);
+
+  /** Atajos habituales: fija los días y conserva el horario del primer día configurado. */
+  const applyWeeklyPreset = (days: string[]) => {
+    const base = horariosPorDia[dayKeys[0]] ?? DEFAULT_HORARIO;
+    const newHorarios: Record<string, HorarioDia> = {};
+    for (const d of days) newHorarios[d] = { ...(horariosPorDia[d] ?? base) };
+    setFreq("WEEKLY");
+    setByday(days);
+    onHorariosChange(newHorarios);
+    emitRrule("WEEKLY", days, null, null);
+  };
+  const todayCode = RRULE_DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1].value;
+  const sameDays = (days: string[]) =>
+    freq === "WEEKLY" && byday.length === days.length && days.every((d) => byday.includes(d));
+  const presets = [
+    { id: "hoy", days: [todayCode], label: `Cada ${DAY_NAMES[todayCode] ?? "semana"}` },
+    { id: "mj", days: ["TU", "TH"], label: "Martes y jueves" },
+    { id: "lmv", days: ["MO", "WE", "FR"], label: "Lun · Mié · Vie" },
+    { id: "finde", days: ["SA", "SU"], label: "Fines de semana" },
+  ];
 
   const copyFirstScheduleToAll = () => {
     if (dayKeys.length < 2) return;
@@ -176,8 +203,26 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
             Vista previa de la regla
           </p>
           <p className="leading-snug">{previewText}</p>
+          {proximas.length > 0 && (
+            <>
+              <p className="mt-2 font-bold text-xs uppercase tracking-wider text-muted-foreground">Próximos partidos</p>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {proximas.map((d) => (
+                  <li key={d.toISOString()} className="rounded-full border border-border bg-background px-2 py-0.5 text-xs tabular-nums">
+                    {d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })}{" "}
+                    {d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false })}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       </div>
+
+      <PresetChips
+        options={presets.map((p) => ({ id: p.id, label: p.label, onClick: () => applyWeeklyPreset(p.days) }))}
+        activeId={presets.find((p) => sameDays(p.days))?.id}
+      />
 
       {freq === "WEEKLY" && (
         <div className="space-y-1.5">

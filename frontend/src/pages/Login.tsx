@@ -15,6 +15,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleSignInButton, GOOGLE_CLIENT_ID } from "@/components/auth/GoogleSignInButton";
 import { PlayerProfileFields, type SelectedPosition } from "@/components/auth/PlayerProfileFields";
 import { cn } from "@/lib/utils";
+import { takePendingInvite } from "@/lib/invite";
 
 type Mode = "login" | "register";
 type FieldErrors = Partial<Record<"nombre" | "email" | "password" | "username" | "numeroCamiseta", string | null>>;
@@ -23,7 +24,14 @@ const labelClass = "text-sm font-medium text-foreground";
 const iconClass = "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground";
 
 export default function Login() {
-  const [mode, setMode] = useState<Mode>("login");
+  const location = useLocation();
+  const navState = location.state as {
+    from?: string;
+    sessionExpired?: boolean;
+    mode?: Mode;
+    invite?: { titulo: string; grupoNombre?: string | null; unionDirecta?: boolean };
+  } | null;
+  const [mode, setMode] = useState<Mode>(navState?.mode === "register" ? "register" : "login");
   const [step, setStep] = useState<1 | 2>(1);
   const [registerAsOrganizador, setRegisterAsOrganizador] = useState(false);
 
@@ -40,18 +48,19 @@ export default function Login() {
 
   const { login, loginWithGoogle, register, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const toast = useToast();
   const confirm = useConfirm();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const navState = location.state as { from?: string; sessionExpired?: boolean } | null;
   const from = navState?.from;
+  const invite = navState?.invite;
   const sessionExpired = !!navState?.sessionExpired;
   const isRegister = mode === "register";
 
   useEffect(() => {
-    if (isAuthenticated) navigate(from && from !== "/login" ? from : "/dashboard", { replace: true });
+    if (!isAuthenticated) return;
+    const pendingInvite = takePendingInvite();
+    navigate(pendingInvite ?? (from && from !== "/login" ? from : "/dashboard"), { replace: true });
   }, [isAuthenticated, navigate, from]);
 
   // Mueve el foco al título al cambiar de modo o de paso (lectores de pantalla y teclado).
@@ -211,6 +220,22 @@ export default function Login() {
             </div>
           )}
         </header>
+
+            {invite && !formError && (
+              <div role="status" className="flex gap-2.5 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-foreground">
+                <Megaphone size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+                <span>
+                  {isRegister ? "Crea tu cuenta" : "Inicia sesión"} y vuelves a <strong>«{invite.titulo}»</strong> para confirmar.
+                  {invite.grupoNombre && (
+                    <span className="block text-muted-foreground">
+                      {invite.unionDirecta
+                        ? `Te unirás al grupo «${invite.grupoNombre}» para sus próximas convocatorias.`
+                        : `Podrás pedir unirte al grupo «${invite.grupoNombre}».`}
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
 
         <div className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
           {step === 1 && GOOGLE_CLIENT_ID && (

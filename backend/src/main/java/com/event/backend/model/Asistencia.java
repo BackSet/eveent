@@ -79,4 +79,16 @@ public class Asistencia {
     @Transient
     @Builder.Default
     private boolean autoAceptada = false;
+
+    /** Teléfono de contacto de un invitado externo que se apuntó desde un enlace. */
+    @Column(name = "telefono_externo", length = 30)
+    private String telefonoExterno;
+
+    /** SHA-256 del código que permite al invitado externo cancelar su plaza. */
+    @Column(name = "codigo_cancelacion_hash", length = 64)
+    private String codigoCancelacionHash;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invitacion_id")
+    private Invitacion invitacion;
 }

@@ -36,6 +36,7 @@ public class RecurrenciaScheduler {
         runLifecycleTriggers();
         cancelExpiredDrafts();
         generarInstanciasProximas();
+        abrirBorradoresProgramados();
     }
 
     public void runLifecycleTriggers() {
@@ -146,6 +147,10 @@ public class RecurrenciaScheduler {
                     newConv.setFechaAperturaInscripcion(LocalDateTime.of(today, horaApertura));
                 }
 
+                if (rule.getHorasLimiteAntes() != null && rule.getHorasLimiteAntes() > 0) {
+                    newConv.setFechaLimiteInscripcion(eventTime.minusHours(rule.getHorasLimiteAntes()));
+                }
+
                 if (newConv.getFechaAperturaInscripcion() == null && newConv.getEstado() == EstadoConvocatoria.ABIERTA) {
                     newConv.setFechaAperturaInscripcion(LocalDateTime.now());
                 }
@@ -179,6 +184,26 @@ public class RecurrenciaScheduler {
         }
     }
 
+    /**
+     * Publica los borradores generados por reglas con publicación automática cuando llega su hora de
+     * apertura (o de inmediato si la regla no define una). Los borradores manuales no se tocan.
+     */
+    public void abrirBorradoresProgramados() {
+        LocalDateTime now = LocalDateTime.now();
+        for (Convocatoria c : convocatoriaRepository.findByEstado(EstadoConvocatoria.BORRADOR)) {
+            ConfiguracionRecurrente rule = c.getConfiguracionRecurrente();
+            if (rule == null || !Boolean.TRUE.equals(rule.getPublicarAutomaticamente())) continue;
+            if (c.getFechaAperturaInscripcion() != null && c.getFechaAperturaInscripcion().isAfter(now)) continue;
+            if (!ConvocatoriaScheduleHelper.canPublishDraft(c, now)) continue;
+            c.setEstado(EstadoConvocatoria.ABIERTA);
+            if (c.getFechaAperturaInscripcion() == null) {
+                c.setFechaAperturaInscripcion(now);
+            }
+            convocatoriaRepository.save(c);
+            log.info("Convocatoria {} → ABIERTA (publicación automática de la regla {})", c.getId(), rule.getId());
+        }
+    }
+
     /** Crea asistencias PENDIENTE (con auto-aceptación aplicada) para un conjunto de jugadores. */
     private void bulkInvitar(Convocatoria convocatoria, java.util.Collection<Usuario> miembros) {
         if (miembros == null || miembros.isEmpty()) return;
@@ -197,22 +222,49 @@ public class RecurrenciaScheduler {
         asistenciaRepository.saveAll(bulkAsistencias);
     }
 
-    private boolean shouldGenerateToday(ConfiguracionRecurrente rule, LocalDate today) {
+    boolean shouldGenerateToday(ConfiguracionRecurrente rule, LocalDate today) {
         String rrule = rule.getRruleExpression();
         if (rrule == null || rrule.isBlank()) return false;
 
-        String upper = rrule.toUpperCase();
-
-        if (upper.contains("FREQ=DAILY")) return true;
-
-        if (upper.contains("FREQ=WEEKLY")) {
-            String shortDay = getDayKey(today);
-            return upper.contains(shortDay);
+        // Se leen las partes de la regla (antes se buscaba "FR" en el texto y "FREQ" siempre lo contiene).
+        Map<String, String> parts = new java.util.HashMap<>();
+        for (String part : rrule.toUpperCase().split(";")) {
+            String[] kv = part.split("=", 2);
+            if (kv.length == 2) parts.put(kv[0].trim(), kv[1].trim());
         }
+        String freq = parts.getOrDefault("FREQ", "");
+        List<String> byDay = parts.containsKey("BYDAY")
+                ? java.util.Arrays.stream(parts.get("BYDAY").split(",")).map(String::trim).toList()
+                : List.of();
+        String dayKey = getDayKey(today);
 
-        if (upper.contains("FREQ=MONTHLY")) return true;
+        switch (freq) {
+            case "DAILY":
+                return true;
+            case "WEEKLY":
+                return byDay.contains(dayKey);
+            case "MONTHLY": {
+                Integer setPos = parseIntOrNull(parts.get("BYSETPOS"));
+                if (setPos != null && !byDay.isEmpty()) {
+                    if (!byDay.contains(dayKey)) return false;
+                    int nth = (today.getDayOfMonth() - 1) / 7 + 1;
+                    boolean isLast = today.plusDays(7).getMonthValue() != today.getMonthValue();
+                    return setPos > 0 ? nth == setPos : (setPos == -1 && isLast);
+                }
+                Integer monthDay = parseIntOrNull(parts.get("BYMONTHDAY"));
+                return today.getDayOfMonth() == (monthDay != null ? monthDay : 1);
+            }
+            default:
+                return false;
+        }
+    }
 
-        return false;
+    private static Integer parseIntOrNull(String value) {
+        try {
+            return value != null ? Integer.parseInt(value) : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private String getDayKey(LocalDate date) {

@@ -3,7 +3,8 @@ import { CONVOCATORIA_ESTADO_COLORS, ESTADO_COLORS, ESTADO_LABELS } from "@/lib/
 import { cn } from "@/lib/utils";
 import { formatEventProximity, type ConvocatoriaScheduleLike } from "@/lib/convocatoriaList";
 import { isBorradorConFechaPasada, type BorradorSchedule } from "@/lib/convocatoriaDraft";
-import { Clock, Repeat } from "lucide-react";
+import { Clock, Hourglass, Repeat } from "lucide-react";
+import { deadlineCountdown } from "@/lib/invite";
 
 const badgeXs =
   "inline-flex items-center whitespace-nowrap shrink-0 text-xs px-1.5 py-0.5 uppercase tracking-wide font-bold rounded-md";
@@ -49,7 +50,11 @@ export function ConvocatoriaEstadoCell({
   className,
   align = "start",
 }: {
-  conv: BorradorSchedule & { estado: string };
+  conv: BorradorSchedule & {
+    estado: string;
+    inscripcionCerrada?: boolean;
+    fechaLimiteInscripcion?: string | null;
+  };
   recurrente?: boolean;
   className?: string;
   align?: "start" | "end";
@@ -59,7 +64,7 @@ export function ConvocatoriaEstadoCell({
   return (
     <div
       className={cn(
-        "flex items-center gap-1 min-w-0 max-w-full",
+        "flex flex-wrap items-center gap-1 min-w-0 max-w-full",
         align === "end" ? "justify-end" : "justify-start",
         className
       )}
@@ -86,7 +91,26 @@ export function ConvocatoriaEstadoCell({
       ) : (
         <ConvocatoriaEstadoBadge estado={conv.estado} />
       )}
+      {conv.estado === "ABIERTA" && <DeadlinePill conv={conv} />}
     </div>
+  );
+}
+
+/** "Cierra en 3 h" (o "Confirmaciones cerradas") para convocatorias abiertas con fecha límite. */
+function DeadlinePill({ conv }: { conv: { inscripcionCerrada?: boolean; fechaLimiteInscripcion?: string | null } }) {
+  if (conv.inscripcionCerrada) {
+    return (
+      <span className={cn(badgeXs, "normal-case tracking-normal gap-1 border border-border bg-muted text-muted-foreground")}>
+        <Hourglass size={10} aria-hidden /> Confirmaciones cerradas
+      </span>
+    );
+  }
+  const text = deadlineCountdown(conv.fechaLimiteInscripcion);
+  if (!text) return null;
+  return (
+    <span className={cn(badgeXs, "normal-case tracking-normal gap-1 border border-warning/30 bg-warning/10 text-warning")}>
+      <Hourglass size={10} aria-hidden /> {text}
+    </span>
   );
 }
 

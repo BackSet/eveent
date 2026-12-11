@@ -88,6 +88,8 @@ public class ConfiguracionRecurrenteService {
                 .modoFormacion(modoFormacion)
                 .grupoEquipoIds(gruposEquipoIds)
                 .activo(request.getActivo() == null || request.getActivo())
+                .horasLimiteAntes(request.getHorasLimiteAntes())
+                .publicarAutomaticamente(request.getPublicarAutomaticamente() == null || request.getPublicarAutomaticamente())
                 .build();
 
         config = configuracionRepository.save(config);
@@ -110,6 +112,9 @@ public class ConfiguracionRecurrenteService {
         if (request.getRruleExpression() != null) config.setRruleExpression(request.getRruleExpression());
         if (request.getHorariosPorDia() != null) config.setHorariosPorDia(convertHorarios(request.getHorariosPorDia()));
         if (request.getActivo() != null) config.setActivo(request.getActivo());
+        // El formulario envía siempre la regla completa: null en horasLimiteAntes significa "sin límite".
+        config.setHorasLimiteAntes(request.getHorasLimiteAntes());
+        if (request.getPublicarAutomaticamente() != null) config.setPublicarAutomaticamente(request.getPublicarAutomaticamente());
 
         if (request.getDeporteId() != null && (config.getDeporte() == null || !request.getDeporteId().equals(config.getDeporte().getId()))) {
             Deporte deporte = deporteRepository.findById(request.getDeporteId())
@@ -220,6 +225,8 @@ public class ConfiguracionRecurrenteService {
                 .modoFormacion(config.getModoFormacion() != null ? config.getModoFormacion() : ModoFormacion.BALANCEADO)
                 .grupoEquipoIds(config.getGrupoEquipoIds())
                 .activo(config.getActivo())
+                .horasLimiteAntes(config.getHorasLimiteAntes())
+                .publicarAutomaticamente(config.getPublicarAutomaticamente())
                 .creadoPorId(config.getCreadoPor() != null ? config.getCreadoPor().getId() : null)
                 .fechaCreacion(config.getFechaCreacion())
                 .build();

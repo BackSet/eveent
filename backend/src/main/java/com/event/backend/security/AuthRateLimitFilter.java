@@ -37,7 +37,14 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"POST".equalsIgnoreCase(request.getMethod()) || !LIMITED_PATHS.contains(request.getServletPath());
+        if (!"POST".equalsIgnoreCase(request.getMethod())) return true;
+        String path = request.getServletPath();
+        return !LIMITED_PATHS.contains(path) && !isInvitadoPath(path);
+    }
+
+    /** Altas y cancelaciones públicas de invitados: /api/invitaciones/{token}/invitado[/{id}/cancelar]. */
+    private static boolean isInvitadoPath(String path) {
+        return path.startsWith("/api/invitaciones/") && path.contains("/invitado");
     }
 
     @Override
@@ -47,6 +54,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         if (windows.size() > MAX_TRACKED_CLIENTS) {
             windows.entrySet().removeIf(e -> now - e.getValue().start > WINDOW_MS);
         }
+        // Por IP y ruta: en invitaciones la ruta incluye el token, así un equipo en la misma red
+        // puede apuntarse a la vez, pero no se puede martillear un mismo enlace.
         String key = request.getRemoteAddr() + "|" + request.getServletPath();
         Window window = windows.compute(key, (k, w) ->
                 (w == null || now - w.start > WINDOW_MS) ? new Window(now, 1) : new Window(w.start, w.count + 1));

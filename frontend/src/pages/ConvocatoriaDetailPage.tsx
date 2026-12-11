@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { formatDateTime } from "@/lib/formatDate";
@@ -57,7 +57,12 @@ import {
   Timer,
   Settings,
   Zap,
+  QrCode,
+  Hourglass,
 } from "lucide-react";
+import { deadlineCountdown } from "@/lib/invite";
+
+const InviteDialog = lazy(() => import("@/components/convocatoria/InviteDialog"));
 import { useAuth } from "@/hooks/useAuth";
 import type { Convocatoria, Asistencia, BandoConvocatoria } from "@/types";
 import { useToast } from "@/components/ui/toast";
@@ -135,6 +140,7 @@ export default function ConvocatoriaDetailPage() {
   const [accessDenied, setAccessDenied] = useState(false);
   const [error, setError] = useState("");
   const [miAsistencia, setMiAsistencia] = useState<Asistencia | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [responderLoading, setResponderLoading] = useState(false);
   const [matchmakingLoading, setMatchmakingLoading] = useState(false);
   const [numEquipos, setNumEquipos] = useState<number>(2);
@@ -626,6 +632,13 @@ export default function ConvocatoriaDetailPage() {
     return isEventScheduleInPast(convocatoria.fechaHora);
   }, [convocatoria]);
 
+  // Enlace/QR: quien organiza, o un jugador confirmado con permiso para invitar externos.
+  const canShareInvite =
+    !!convocatoria &&
+    convocatoria.estado === "ABIERTA" &&
+    !isInProgressOrDone &&
+    (caps.canManageConvocatoria || (caps.canInviteGuests && miAsistencia?.estado === "ASISTIRE"));
+
   const managedInvitados = useMemo(() => {
     return asistencias.filter((a) =>
       caps.canManageAllAttendance
@@ -719,7 +732,26 @@ export default function ConvocatoriaDetailPage() {
         icon={getDeporteIcon(convocatoria.deporteNombre)}
         title={convocatoria.titulo}
         description={convocatoria.deporteNombre ?? undefined}
+        actions={
+          canShareInvite ? (
+            <Button onClick={() => setInviteOpen(true)} className="h-10 sm:h-9 gap-1.5">
+              <QrCode size={16} aria-hidden />
+              Invitar
+            </Button>
+          ) : undefined
+        }
       />
+
+      {canShareInvite && inviteOpen && (
+        <Suspense fallback={null}>
+          <InviteDialog
+            open={inviteOpen}
+            onOpenChange={setInviteOpen}
+            convocatoriaId={convocatoria.id}
+            titulo={convocatoria.titulo}
+          />
+        </Suspense>
+      )}
 
       {user?.autoAceptacionActiva && user.autoAceptacionResumen && (
         <div className="notion-callout tone-info p-3">
@@ -920,10 +952,18 @@ export default function ConvocatoriaDetailPage() {
               <div className="space-y-0.5">
                 <div className="font-bold text-sm">Registro de Asistencia</div>
                 <p className="text-xs text-muted-foreground">
-                  {convocatoria.estado === "ABIERTA" 
-                    ? "¿Vas a participar en esta convocatoria? Confirma tu asistencia."
-                    : "Las inscripciones para esta convocatoria se encuentran cerradas."}
+                  {convocatoria.estado !== "ABIERTA"
+                    ? "Las inscripciones para esta convocatoria se encuentran cerradas."
+                    : convocatoria.inscripcionCerrada
+                      ? `Las confirmaciones cerraron el ${formatDateTime(convocatoria.fechaLimiteInscripcion ?? null)}. Aún puedes avisar si no vas.`
+                      : "¿Vas a participar en esta convocatoria? Confirma tu asistencia."}
                 </p>
+                {convocatoria.estado === "ABIERTA" && !convocatoria.inscripcionCerrada && deadlineCountdown(convocatoria.fechaLimiteInscripcion) && (
+                  <p className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning">
+                    <Hourglass size={11} aria-hidden />
+                    {deadlineCountdown(convocatoria.fechaLimiteInscripcion)} · {formatDateTime(convocatoria.fechaLimiteInscripcion ?? null)}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -933,7 +973,12 @@ export default function ConvocatoriaDetailPage() {
             caps.canRespondSelf ? (
               <div className="grid grid-cols-2 sm:flex sm:flex-row gap-2 w-full sm:w-auto">
                 <Button 
-                  disabled={responderLoading}
+                  disabled={
+                    responderLoading ||
+                    (!!convocatoria.inscripcionCerrada &&
+                      miAsistencia?.estado !== "ASISTIRE" &&
+                      miAsistencia?.estado !== "LISTA_ESPERA")
+                  }
                   onClick={() => handleRespondedAsistencia("ASISTIRE")}
                   className={`w-full sm:w-auto flex-1 sm:flex-initial h-11 sm:h-8 px-4 text-sm sm:text-xs font-semibold rounded border transition-all ${
                     miAsistencia?.estado === "ASISTIRE" 

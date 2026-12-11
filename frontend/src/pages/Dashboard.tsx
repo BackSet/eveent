@@ -40,6 +40,7 @@ import {
   Layers,
   Hash,
   MapPin,
+  Zap,
 } from "lucide-react";
 
 const DASH_CONV_COLUMNS: DataListColumns = {
@@ -228,8 +229,16 @@ export default function Dashboard() {
         actions={
           <>
             {canCreate && (
-              <Link to="/convocatorias/new">
+              <Link to="/convocatorias/rapido">
                 <Button className="h-10 rounded-md text-sm font-semibold">
+                  <Zap size={16} className="mr-1" aria-hidden />
+                  Partido rápido
+                </Button>
+              </Link>
+            )}
+            {canCreate && (
+              <Link to="/convocatorias/new">
+                <Button variant="outline" className="h-10 rounded-md text-sm font-semibold">
                   <Plus size={16} className="mr-1" aria-hidden />
                   Nueva convocatoria
                 </Button>

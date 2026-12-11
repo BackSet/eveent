@@ -60,6 +60,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/google").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/deportes/**").permitAll()
+                // Página pública de invitación: ver el partido y apuntarse/cancelar sin cuenta.
+                .requestMatchers(HttpMethod.GET, "/api/invitaciones/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/invitaciones/*/invitado", "/api/invitaciones/*/invitado/*/cancelar").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll()

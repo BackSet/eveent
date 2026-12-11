@@ -46,6 +46,7 @@ import {
   KanbanSquare,
   Search,
   Eye,
+  Zap,
 } from "lucide-react";
 import {
   buildConvocatoriaSections,
@@ -549,6 +550,14 @@ export default function ConvocatoriasPage() {
             />
           </div>
 
+          {user && canCreate && activeTab !== "PLANTILLAS" && (
+            <Link to="/convocatorias/rapido" className="w-full sm:w-auto">
+              <Button variant="outline" className="h-10 w-full sm:w-auto px-4 gap-1.5 font-semibold text-sm rounded-md">
+                <Zap size={16} aria-hidden className="text-primary" />
+                <span>Partido rápido</span>
+              </Button>
+            </Link>
+          )}
           {user && canCreate && (
             <Link to={activeTab === "PLANTILLAS" ? "/convocatorias/recurrentes/new" : "/convocatorias/new"} className="w-full sm:w-auto">
               <Button className="h-10 w-full sm:w-auto px-4 gap-1.5 font-semibold text-sm rounded-md shadow-none bg-primary text-primary-foreground hover:bg-primary/90">

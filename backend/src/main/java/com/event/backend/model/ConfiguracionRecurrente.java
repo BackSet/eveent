@@ -66,6 +66,15 @@ public class ConfiguracionRecurrente {
     @Builder.Default
     private Boolean activo = true;
 
+    /** Horas antes del evento en que se cierran las confirmaciones de cada instancia (null = sin límite). */
+    @Column(name = "horas_limite_antes")
+    private Integer horasLimiteAntes;
+
+    /** Si es true, cada instancia generada se publica sola al llegar su hora de apertura. */
+    @Column(name = "publicar_automaticamente", nullable = false, columnDefinition = "boolean default true")
+    @Builder.Default
+    private Boolean publicarAutomaticamente = true;
+
     @Column(nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime fechaCreacion = LocalDateTime.now();
