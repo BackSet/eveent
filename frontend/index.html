@@ -50,21 +50,13 @@
 
     __SEO_GOOGLE_VERIFICATION_META__
 
-    <!-- Fuentes sin bloquear el primer render -->
+    <!-- Fuentes: display=optional evita saltos de diseño. Sin handlers inline (bloqueados por la CSP). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      rel="preload"
-      as="style"
+      rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=optional"
-      onload="this.onload=null;this.rel='stylesheet'"
     />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=optional"
-      />
-    </noscript>
   </head>
   <body>
     <div id="root"></div>

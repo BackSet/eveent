@@ -30,6 +30,7 @@ FROM nginx:1.27-alpine
 # Railway inyecta PORT; la imagen oficial aplica envsubst desde /etc/nginx/templates/
 ENV PORT=80
 ENV NGINX_ENVS=PORT
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 
