@@ -68,7 +68,7 @@ export function ProfileHero({
               <span className="inline-flex items-center gap-1.5">
                 <Hash size={12} className="shrink-0 text-primary" aria-hidden />
                 <span className="font-semibold tabular-nums text-foreground">{dorsal}</span>
-                <span className="text-[10px] uppercase tracking-wider">Dorsal</span>
+                <span className="text-xs uppercase tracking-wider">Dorsal</span>
               </span>
             )}
           </div>
@@ -80,7 +80,7 @@ export function ProfileHero({
               <Badge
                 key={role}
                 variant="outline"
-                className="text-[9px] uppercase px-2 py-0.5 font-semibold tracking-wide bg-background/80 border-border"
+                className="text-xs uppercase px-2 py-0.5 font-semibold tracking-wide bg-background/80 border-border"
               >
                 {role}
               </Badge>

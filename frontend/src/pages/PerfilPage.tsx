@@ -448,12 +448,12 @@ export default function PerfilPage() {
         actions={
           <>
             {positionsDirty && (
-              <Badge variant="warning" className="text-[10px] font-bold">
+              <Badge variant="warning" className="text-xs font-bold">
                 Sin guardar
               </Badge>
             )}
             {prioritizedPositions.length > 0 && (
-              <Badge variant="outline" className="text-[10px] font-bold border-border bg-secondary/30">
+              <Badge variant="outline" className="text-xs font-bold border-border bg-secondary/30">
                 {prioritizedPositions.length} en este deporte
               </Badge>
             )}
@@ -502,7 +502,7 @@ export default function PerfilPage() {
                       <DeporteIcon nombre={d.nombre} size={14} />
                       <span>{d.nombre}</span>
                       {count > 0 && (
-                        <span className={`text-[10px] px-1 bg-border rounded-full font-bold ${active ? "text-foreground" : "text-muted-foreground"}`}>
+                        <span className={`text-xs px-1 bg-border rounded-full font-bold ${active ? "text-foreground" : "text-muted-foreground"}`}>
                           {count}
                         </span>
                       )}
@@ -555,7 +555,7 @@ export default function PerfilPage() {
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border shrink-0 ${
+                              <span className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded border shrink-0 ${
                                 isAdded
                                   ? "bg-foreground/5 border-border text-foreground"
                                   : "bg-secondary border-border text-muted-foreground"
@@ -591,14 +591,14 @@ export default function PerfilPage() {
                       Tu prioridad
                     </Label>
                     {prioritizedPositions.length > 0 && (
-                      <span className="text-[10px] text-muted-foreground font-semibold">1ª = Mayor importancia</span>
+                      <span className="text-xs text-muted-foreground font-semibold">1ª = Mayor importancia</span>
                     )}
                   </div>
 
                   {prioritizedPositions.length === 0 ? (
                     <div className="text-center py-12 border border-dashed border-border rounded-lg bg-secondary/10 flex flex-col items-center justify-center space-y-1">
                       <p className="text-xs text-muted-foreground font-medium">No has seleccionado posiciones en este deporte</p>
-                      <p className="text-[11px] text-muted-foreground/75">Usa el panel de la izquierda para agregar.</p>
+                      <p className="text-xs text-muted-foreground/75">Usa el panel de la izquierda para agregar.</p>
                     </div>
                   ) : (
                     <div className="space-y-1.5 border border-border bg-secondary/10 rounded-lg p-1.5 flex-1 min-h-[200px] max-h-[320px] overflow-y-auto">
@@ -611,7 +611,7 @@ export default function PerfilPage() {
                             key={up.posicionId}
                             className="flex items-center gap-2 px-2 py-1.5 rounded border border-border bg-card hover:bg-secondary/30 transition-colors"
                           >
-                            <span className="h-5 w-5 rounded flex items-center justify-center font-bold text-[10px] shrink-0 bg-primary text-primary-foreground">
+                            <span className="h-5 w-5 rounded flex items-center justify-center font-bold text-xs shrink-0 bg-primary text-primary-foreground">
                               {index + 1}
                             </span>
                             
@@ -660,7 +660,7 @@ export default function PerfilPage() {
                   {/* Summary of selections in other sports */}
                   {otherSportsPositions.length > 0 && (
                     <div className="mt-4 pt-3 border-t border-border/60 space-y-2">
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block select-none">
+                      <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest block select-none">
                         Seleccionadas en otros deportes
                       </span>
                       <div className="space-y-1.5 max-h-[150px] overflow-y-auto pr-1">
@@ -674,12 +674,12 @@ export default function PerfilPage() {
                           }, {})
                         ).map(([depNombre, positions]: [string, any]) => (
                           <div key={depNombre} className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-lg border border-border bg-secondary/5">
-                            <span className="text-[9px] font-extrabold uppercase bg-primary/10 text-primary px-1.5 py-0.2 rounded shrink-0 select-none">
+                            <span className="text-xs font-extrabold uppercase bg-primary/10 text-primary px-1.5 py-0.2 rounded shrink-0 select-none">
                               {depNombre}
                             </span>
                             <div className="flex flex-wrap gap-1 flex-1">
                               {positions.map((up: any) => (
-                                <Badge key={up.posicionId} variant="outline" className="text-[8px] font-semibold bg-background border-border text-foreground px-1 py-0.2 rounded-sm shadow-3xs">
+                                <Badge key={up.posicionId} variant="outline" className="text-xs font-semibold bg-background border-border text-foreground px-1 py-0.2 rounded-sm shadow-3xs">
                                   {up.posicionNombre}
                                 </Badge>
                               ))}
@@ -694,7 +694,7 @@ export default function PerfilPage() {
 
               {userPosiciones.length > 0 && (
                 <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Los cambios en prioridad afectan al autobalanceo de equipos en nuevas convocatorias.
                   </p>
                   <Button

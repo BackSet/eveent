@@ -186,7 +186,7 @@ export function AutoAceptacionCard({ className }: AutoAceptacionCardProps) {
           <Badge
             variant="outline"
             className={cn(
-              "shrink-0 self-start text-[10px] font-semibold uppercase tracking-wider",
+              "shrink-0 self-start text-xs font-semibold uppercase tracking-wider",
               config?.activa &&
                 "bg-success-muted text-success border-success/30"
             )}
@@ -220,7 +220,7 @@ export function AutoAceptacionCard({ className }: AutoAceptacionCardProps) {
           <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 lg:items-start">
             <div className="lg:col-span-7 space-y-4 min-w-0">
               <div className="space-y-2">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Modo
                 </span>
                 <PresetChips
@@ -266,7 +266,7 @@ export function AutoAceptacionCard({ className }: AutoAceptacionCardProps) {
 
             <div className="lg:col-span-5 flex flex-col gap-4 lg:border-l lg:border-border/60 lg:pl-8 min-w-0">
               <div className="space-y-2">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Estado guardado
                 </span>
                 <div

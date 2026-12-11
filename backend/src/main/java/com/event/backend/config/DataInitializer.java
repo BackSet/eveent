@@ -90,7 +90,7 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         RolesSistema superAdmin = rolesRepo.findByNombre("SuperAdmin")
-                .orElseThrow(() -> new RuntimeException("Rol SuperAdmin no encontrado"));
+                .orElseThrow(() -> new IllegalStateException("Rol SuperAdmin no encontrado"));
 
         Usuario admin = usuarioRepo.findByEmail(adminEmail).orElse(null);
         if (admin == null) {

@@ -28,4 +28,7 @@ public class UsuarioResponse {
     private String autoAceptacionModo;
     private String autoAceptacionResumen;
     private Boolean autoAceptacionActiva;
+    private Boolean perfilCompleto;
+    private Boolean tienePassword;
+    private Boolean googleVinculado;
 }

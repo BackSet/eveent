@@ -109,11 +109,11 @@ export default function MisAsistenciasPage() {
             <div className="text-sm font-semibold text-foreground group-hover:text-primary group-hover:underline decoration-1 underline-offset-2 transition-colors truncate">
               {asis.convocatoriaTitulo ?? "Convocatoria"}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Respondiste el {formatDateTime(asis.fechaRespuesta)}
             </p>
             {asis.convocatoriaDeporteNombre && (
-              <span className="text-[10px] font-medium text-foreground bg-secondary px-2 py-0.5 rounded border border-border uppercase md:hidden">
+              <span className="text-xs font-medium text-foreground bg-secondary px-2 py-0.5 rounded border border-border uppercase md:hidden">
                 {asis.convocatoriaDeporteNombre}
               </span>
             )}
@@ -126,7 +126,7 @@ export default function MisAsistenciasPage() {
           <AsistenciaEstadoBadge estado={asis.estado} />
           {asis.autoAceptada && <AutoAceptadaBadge />}
           {asis.posicionPreferidaNombre && (
-            <Badge variant="outline" className="text-[8px] px-1 py-0 uppercase">
+            <Badge variant="outline" className="text-xs px-1 py-0 uppercase">
               {asis.posicionPreferidaNombre}
             </Badge>
           )}
@@ -170,7 +170,7 @@ export default function MisAsistenciasPage() {
         {asis.convocatoriaEstado ? (
           <ConvocatoriaEstadoBadge estado={asis.convocatoriaEstado} />
         ) : (
-          <span className="text-[10px] text-muted-foreground">—</span>
+          <span className="text-xs text-muted-foreground">—</span>
         )}
       </DataListCell>
 
@@ -178,9 +178,9 @@ export default function MisAsistenciasPage() {
         <Link
           to={`/convocatorias/${asis.convocatoriaId}`}
           aria-label={`Ver detalle de ${asis.convocatoriaTitulo ?? "la convocatoria"}`}
-          className="h-7 w-7 flex items-center justify-center rounded hover:bg-muted text-muted-foreground group-hover:text-primary transition-colors"
+          className="h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground group-hover:text-primary transition-colors"
         >
-          <Eye size={13} />
+          <Eye size={16} />
         </Link>
       </DataListActions>
     </DataListRow>
@@ -201,7 +201,7 @@ export default function MisAsistenciasPage() {
               <Calendar size={16} />
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-bold leading-none">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
                 Próximos
               </p>
               <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.proximas}</p>
@@ -212,7 +212,7 @@ export default function MisAsistenciasPage() {
               <CheckCircle2 size={16} />
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-bold leading-none">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
                 Asistiré
               </p>
               <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.asistire}</p>
@@ -223,7 +223,7 @@ export default function MisAsistenciasPage() {
               <Clock4 size={16} />
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-bold leading-none">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
                 Pendiente
               </p>
               <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.pendientes}</p>
@@ -234,7 +234,7 @@ export default function MisAsistenciasPage() {
               <XCircle size={16} />
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-bold leading-none">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
                 No asistiré
               </p>
               <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.noAsistire}</p>
@@ -277,7 +277,7 @@ export default function MisAsistenciasPage() {
             },
           }))}
         />
-        <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
           <InfoHint side="right" maxWidth={300}>
             La lista se ordena por la <strong>fecha del partido</strong>, no por cuándo respondiste.
             Usa <strong>Próximos partidos</strong> para ver lo que viene y <strong>Historial</strong>{" "}

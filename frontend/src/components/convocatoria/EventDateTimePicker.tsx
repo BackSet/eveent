@@ -91,7 +91,7 @@ export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProp
         <Calendar className="h-4 w-4 text-primary mt-0.5 shrink-0" />
         <div className="space-y-0.5 min-w-0">
           <p className="text-xs font-semibold text-foreground">Cuándo es el evento</p>
-          <p className="text-[10px] text-muted-foreground leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             Solo fechas de hoy en adelante. El evento debe ser al menos{" "}
             {MIN_EVENT_LEAD_MINUTES} minutos después de ahora.
           </p>
@@ -134,7 +134,7 @@ export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProp
             type="button"
             variant="outline"
             size="sm"
-            className="h-7 text-[10px] font-semibold px-2.5"
+            className="h-7 text-xs font-semibold px-2.5"
             onClick={p.action}
           >
             <Sparkles size={10} className="mr-1 opacity-70" />
@@ -144,12 +144,12 @@ export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProp
       </div>
 
       {validationError ? (
-        <p className="text-[11px] text-destructive font-medium leading-snug flex items-center gap-1">
+        <p className="text-xs text-destructive font-medium leading-snug flex items-center gap-1">
           <AlertTriangle size={12} className="shrink-0" />
           {validationError}
         </p>
       ) : summary ? (
-        <p className="text-[11px] text-tone-success font-medium leading-snug capitalize">
+        <p className="text-xs text-tone-success font-medium leading-snug capitalize">
           ✓ Programado para {summary}
         </p>
       ) : null}

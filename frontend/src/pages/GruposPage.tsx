@@ -321,7 +321,7 @@ export default function GruposPage() {
         <div className="lg:col-span-5 border border-border rounded-lg bg-card overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between select-none">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Grupos</span>
-            <span className="text-[10px] font-semibold text-muted-foreground bg-muted border border-border/80 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-semibold text-muted-foreground bg-muted border border-border/80 px-2 py-0.5 rounded-full">
               {grupos.length} registrados
             </span>
           </div>
@@ -360,7 +360,7 @@ export default function GruposPage() {
                         <span className={`text-sm font-semibold truncate block ${isSelected ? "text-foreground font-bold" : "text-muted-foreground"}`}>
                           {grupo.nombre}
                         </span>
-                        <span className="text-[10px] text-muted-foreground block">{grupo.miembroIds?.length || 0} Jugadores</span>
+                        <span className="text-xs text-muted-foreground block">{grupo.miembroIds?.length || 0} Jugadores</span>
                       </div>
                     </div>
                     
@@ -436,7 +436,7 @@ export default function GruposPage() {
                         placeholder="Buscar jugador por nombre o correo..."
                         value={searchMemberQuery}
                         onChange={(e) => setSearchMemberQuery(e.target.value)}
-                        className="h-8 pl-7 text-[11px] border-border bg-background shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-border"
+                        className="h-8 pl-7 text-xs border-border bg-background shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-border"
                       />
                     </div>
                   )}
@@ -449,7 +449,7 @@ export default function GruposPage() {
                         {searchMemberQuery ? "Sin resultados para la búsqueda" : "Este grupo no tiene jugadores asociados"}
                       </p>
                       {!searchMemberQuery && isOrganizer && (
-                        <Button onClick={openGestionarMiembros} className="h-7 text-[10px] font-bold px-3 mt-3" variant="outline">
+                        <Button onClick={openGestionarMiembros} className="h-7 text-xs font-bold px-3 mt-3" variant="outline">
                           Agregar Jugadores
                         </Button>
                       )}
@@ -482,13 +482,13 @@ export default function GruposPage() {
                                     <Badge
                                       key={pos.posicionId}
                                       variant="outline"
-                                      className="text-[9px] font-bold"
+                                      className="text-xs font-bold"
                                     >
                                       {pos.posicionNombre}
                                     </Badge>
                                   ))
                                 ) : (
-                                  <span className="text-[9px] text-muted-foreground italic">
+                                  <span className="text-xs text-muted-foreground italic">
                                     Sin posiciones
                                   </span>
                                 )}
@@ -613,7 +613,7 @@ export default function GruposPage() {
                   placeholder="Buscar jugador..."
                   value={searchUserQuery}
                   onChange={(e) => setSearchUserQuery(e.target.value)}
-                  className="px-2 py-1 h-7 w-[160px] rounded border border-border bg-background text-[11px] font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  className="px-2 py-1 h-7 w-[160px] rounded border border-border bg-background text-xs font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 

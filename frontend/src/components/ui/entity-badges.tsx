@@ -6,7 +6,7 @@ import { isBorradorConFechaPasada, type BorradorSchedule } from "@/lib/convocato
 import { Clock, Repeat } from "lucide-react";
 
 const badgeXs =
-  "inline-flex items-center whitespace-nowrap shrink-0 text-[9px] px-1.5 py-0.5 uppercase tracking-wide font-bold rounded-md";
+  "inline-flex items-center whitespace-nowrap shrink-0 text-xs px-1.5 py-0.5 uppercase tracking-wide font-bold rounded-md";
 
 export function ConvocatoriaEstadoBadge({
   estado,
@@ -65,7 +65,7 @@ export function ConvocatoriaEstadoCell({
       )}
     >
       {recurrente && (
-        <Badge variant="info" className="text-[8px] px-1 py-0 uppercase whitespace-nowrap shrink-0">
+        <Badge variant="info" className="text-xs px-1 py-0 uppercase whitespace-nowrap shrink-0">
           <Repeat size={8} className="mr-0.5 inline" />
           Rec.
         </Badge>
@@ -79,7 +79,7 @@ export function ConvocatoriaEstadoCell({
           title="La fecha del evento ya pasó; edita o elimina este borrador"
         >
           <Clock size={10} className="shrink-0 opacity-80" aria-hidden />
-          <span className="font-bold uppercase text-[8px] text-muted-foreground">Borrador</span>
+          <span className="font-bold uppercase text-xs text-muted-foreground">Borrador</span>
           <span className="text-muted-foreground/60 font-normal">·</span>
           <span className="font-semibold">Vencido</span>
         </span>
@@ -102,7 +102,7 @@ export function EventProximityPill({
   return (
     <span
       className={cn(
-        "text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-primary/25 bg-primary/10 text-primary",
+        "text-xs font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-primary/25 bg-primary/10 text-primary",
         className
       )}
     >
@@ -149,7 +149,7 @@ export function TipoInvitacionPill({
   return (
     <span
       className={cn(
-        "text-[9px] font-semibold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded border border-border",
+        "text-xs font-semibold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded border border-border",
         className
       )}
       title={label}

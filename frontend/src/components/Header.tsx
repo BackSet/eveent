@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Moon, Sun, Laptop, ChevronRight, Trophy } from "lucide-react";
+import { Moon, Sun, Laptop, ChevronRight, Trophy, Menu } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 import { Button } from "@/components/ui/button";
 import { getBreadcrumbIcon } from "@/lib/iconography";
@@ -8,7 +8,12 @@ import { NavIcon } from "@/components/ui/page-icon";
 
 type CrumbSegment = { label: string; path: string; icon?: typeof Trophy | null };
 
-export const Header = memo(function Header() {
+interface HeaderProps {
+  onOpenMenu: () => void;
+  menuOpen: boolean;
+}
+
+export const Header = memo(function Header({ onOpenMenu, menuOpen }: HeaderProps) {
   const { theme, setTheme } = useTheme();
   const location = useLocation();
 
@@ -89,7 +94,7 @@ export const Header = memo(function Header() {
             <ChevronRight size={12} className="text-muted-foreground/60 shrink-0" />
           )}
           {isLast ? (
-            <span className="text-foreground font-semibold truncate flex items-center gap-1.5">
+            <span aria-current="page" className="text-foreground font-semibold truncate flex items-center gap-1.5">
               {Icon && <NavIcon icon={Icon} active size={14} className="text-foreground" />}
               {seg.label}
             </span>
@@ -107,27 +112,38 @@ export const Header = memo(function Header() {
     });
 
   return (
-    <header className="border-b border-border bg-background/80 backdrop-blur-md sticky top-0 z-30 min-h-11 flex items-center px-3 sm:px-6 justify-between gap-2 select-none">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-medium overflow-hidden pl-10 sm:pl-8 lg:pl-0">
+    <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-background/80 px-2 backdrop-blur-md select-none sm:px-6 lg:min-h-12">
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        aria-label="Abrir menú"
+        aria-expanded={menuOpen}
+        aria-controls="mobile-nav"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-md text-foreground hover:bg-secondary lg:hidden"
+      >
+        <Menu size={20} aria-hidden />
+      </button>
+      <nav aria-label="Ruta de navegación" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-sm font-medium">
         <span className="lg:hidden flex items-center gap-1.5 min-w-0 overflow-hidden">
           {renderCrumbs(mobileCrumbs)}
         </span>
         <span className="hidden lg:flex items-center gap-1.5 min-w-0 overflow-hidden">
           {renderCrumbs(breadcrumbs)}
         </span>
-      </div>
+      </nav>
 
       <div className="flex items-center gap-1 shrink-0">
         <Button
           variant="ghost"
           size="icon"
           onClick={cycleTheme}
-          className="touch-target h-9 w-9 sm:h-7.5 sm:w-7.5 rounded-md interactive-hover transition-colors"
+          className="h-10 w-10 rounded-md interactive-hover transition-colors lg:h-9 lg:w-9"
           title={`Tema: ${theme === "light" ? "Claro" : theme === "dark" ? "Oscuro" : "Sistema"}`}
+          aria-label={`Cambiar tema (actual: ${theme === "light" ? "claro" : theme === "dark" ? "oscuro" : "sistema"})`}
         >
-          {theme === "light" && <Sun size={13} className="text-warning" />}
-          {theme === "dark" && <Moon size={13} className="text-muted-foreground hover:text-foreground" />}
-          {theme === "system" && <Laptop size={13} className="text-info" />}
+          {theme === "light" && <Sun size={17} className="text-warning" aria-hidden />}
+          {theme === "dark" && <Moon size={17} className="text-muted-foreground hover:text-foreground" aria-hidden />}
+          {theme === "system" && <Laptop size={17} className="text-info" aria-hidden />}
         </Button>
       </div>
     </header>

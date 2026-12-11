@@ -1,5 +1,6 @@
 package com.event.backend.service;
 
+import com.event.backend.exception.NotFoundException;
 import com.event.backend.dto.permiso.PermisoDescripcionUpdateRequest;
 import com.event.backend.dto.permiso.PermisoResponse;
 import com.event.backend.exception.BusinessException;
@@ -28,7 +29,7 @@ public class PermisoService {
     @Transactional(readOnly = true)
     public PermisoResponse findById(Long id) {
         PermisosSistema permiso = permisosRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Permiso no encontrado con id: " + id));
+                .orElseThrow(() -> new NotFoundException("Permiso no encontrado con id: " + id));
         return toResponse(permiso);
     }
 

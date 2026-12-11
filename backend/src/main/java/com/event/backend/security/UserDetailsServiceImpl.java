@@ -28,8 +28,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Transactional(readOnly = true)
     @Cacheable(value = "userDetails", key = "#usernameOrEmail")
     public UserDetails loadUserByUsername(String usernameOrEmail) throws UsernameNotFoundException {
-        Usuario usuario = usuarioRepository.findByEmail(usernameOrEmail)
-                .or(() -> usuarioRepository.findByUsername(usernameOrEmail))
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(usernameOrEmail.trim())
+                .or(() -> usuarioRepository.findByUsername(usernameOrEmail.trim()))
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con correo o usuario: " + usernameOrEmail));
 
         List<UsuarioRol> usuarioRoles = usuarioRolRepository.findByIdUsuarioId(usuario.getId());

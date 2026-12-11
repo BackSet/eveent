@@ -140,8 +140,14 @@ public class UsuarioService {
     public void changePassword(PasswordChangeRequest request) {
         Usuario usuario = securityService.getCurrentUser();
 
-        if (!passwordEncoder.matches(request.getCurrentPassword(), usuario.getPasswordHash())) {
-            throw new BusinessException("La contraseña actual es incorrecta");
+        // Cuentas creadas con Google pueden establecer su primera contraseña sin la actual.
+        if (usuario.getPasswordHash() != null) {
+            if (request.getCurrentPassword() == null || request.getCurrentPassword().isBlank()) {
+                throw new BusinessException("La contraseña actual es obligatoria");
+            }
+            if (!passwordEncoder.matches(request.getCurrentPassword(), usuario.getPasswordHash())) {
+                throw new BusinessException("La contraseña actual es incorrecta");
+            }
         }
 
         usuario.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
@@ -308,6 +314,9 @@ public class UsuarioService {
                 .autoAceptacionModo(usuario.getAutoAceptacionModo() != null ? usuario.getAutoAceptacionModo().name() : AutoAceptacionModo.OFF.name())
                 .autoAceptacionActiva(usuario.getAutoAceptacionModo() != null && usuario.getAutoAceptacionModo() != AutoAceptacionModo.OFF)
                 .autoAceptacionResumen(autoAceptacionService.resumenFor(usuario))
+                .perfilCompleto(!Boolean.FALSE.equals(usuario.getPerfilCompleto()))
+                .tienePassword(usuario.getPasswordHash() != null)
+                .googleVinculado(usuario.getGoogleSub() != null)
                 .build();
     }
 

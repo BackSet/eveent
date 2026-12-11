@@ -26,7 +26,8 @@ public class UserDetailsImpl implements UserDetails {
     public UserDetailsImpl(Usuario usuario, Collection<RolesSistema> roles, Collection<String> permissions) {
         this.id = usuario.getId();
         this.email = usuario.getEmail();
-        this.password = usuario.getPasswordHash();
+        // Cuentas solo-Google no tienen contraseña: nunca coincidirá con BCrypt.
+        this.password = usuario.getPasswordHash() != null ? usuario.getPasswordHash() : "";
         this.nombre = usuario.getNombre();
         this.activo = usuario.getActivo();
         this.roles = roles.stream().map(RolesSistema::getNombre).toList();

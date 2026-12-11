@@ -225,7 +225,7 @@ export default function RolesPage() {
                 <div className="notion-callout-icon">
                   <Shield size={14} className="shrink-0" />
                 </div>
-                <div className="text-[11px] font-medium leading-normal">{error}</div>
+                <div className="text-xs font-medium leading-normal">{error}</div>
               </div>
             )}
             <div className="space-y-3.5 py-2">
@@ -263,7 +263,7 @@ export default function RolesPage() {
                     const meta = PERMISSION_MODULES[moduleId];
                     return (
                     <div key={moduleId} className="space-y-2 pt-3 first:pt-0 first:border-0 border-t border-border/20">
-                      <h4 className="text-[10px] font-extrabold text-primary uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                      <h4 className="text-xs font-extrabold text-primary uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                         <ModuleIcon icon={meta.icon} size={12} className="p-0.5" />
                         {meta.label}
                       </h4>
@@ -332,7 +332,7 @@ export default function RolesPage() {
                   {PROTECTED_ROLES.includes(rol.nombre) && (
                     <Badge 
                       variant="outline" 
-                      className="text-[9px] uppercase px-1.5 py-0.2 font-semibold bg-secondary/80 border-border text-muted-foreground rounded shadow-none"
+                      className="text-xs uppercase px-1.5 py-0.2 font-semibold bg-secondary/80 border-border text-muted-foreground rounded shadow-none"
                     >
                       Sistema
                     </Badge>
@@ -344,14 +344,14 @@ export default function RolesPage() {
                     <Badge 
                       key={perm} 
                       variant="outline" 
-                      className="text-[9px] uppercase px-1.5 py-0.2 font-semibold bg-secondary/30 border-border text-foreground rounded shadow-none flex items-center gap-1"
+                      className="text-xs uppercase px-1.5 py-0.2 font-semibold bg-secondary/30 border-border text-foreground rounded shadow-none flex items-center gap-1"
                     >
                       <Key size={8} className="text-muted-foreground" />
                       <span>{perm}</span>
                     </Badge>
                   ))}
                   {rol.permisos.length === 0 && (
-                    <span className="text-[10px] text-muted-foreground italic">Sin permisos asignados</span>
+                    <span className="text-xs text-muted-foreground italic">Sin permisos asignados</span>
                   )}
                 </div>
               </div>
@@ -362,7 +362,7 @@ export default function RolesPage() {
                     variant="outline" 
                     size="sm" 
                     onClick={() => openDialog(rol)}
-                    className="h-7 px-2 text-[10px] font-semibold rounded border-border hover:bg-secondary gap-1"
+                    className="h-7 px-2 text-xs font-semibold rounded border-border hover:bg-secondary gap-1"
                   >
                     <Pencil size={11} /> Editar
                   </Button>
@@ -373,7 +373,7 @@ export default function RolesPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(rol.id, rol.nombre)}
-                      className="h-7 px-2 text-[10px] font-semibold rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 ml-auto gap-1"
+                      className="h-7 px-2 text-xs font-semibold rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 ml-auto gap-1"
                     >
                       <Trash2 size={11} /> Eliminar
                     </Button>

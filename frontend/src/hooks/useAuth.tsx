@@ -15,6 +15,16 @@ interface User {
   autoAceptacionModo?: string;
   autoAceptacionResumen?: string;
   autoAceptacionActiva?: boolean;
+  /** False si la cuenta se creó con Google y falta elegir usuario y dorsal. */
+  perfilCompleto?: boolean;
+  tienePassword?: boolean;
+  googleVinculado?: boolean;
+}
+
+export interface CompleteProfileData {
+  username: string;
+  numeroCamiseta: number;
+  posicionIds: number[];
 }
 
 interface AuthState {
@@ -25,6 +35,8 @@ interface AuthState {
 
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<User>;
+  completeProfile: (data: CompleteProfileData) => Promise<void>;
   register: (
     nombre: string,
     email: string,
@@ -55,21 +67,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api.setToken(authState.token || null);
   }, [authState.token]);
 
+  const persistSession = useCallback((data: User & { token: string }) => {
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data));
+    api.setToken(data.token);
+    setAuthState({ token: data.token, user: data, isAuthenticated: true });
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      const { data } = await api.post("/api/auth/login", { email, password });
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data));
-      setAuthState({
-        token: data.token,
-        user: data,
-        isAuthenticated: true,
-      });
+      const { data } = await api.post("/api/auth/login", { email: email.trim(), password });
+      persistSession(data);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [persistSession]);
+
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    setIsLoading(true);
+    try {
+      const { data } = await api.post("/api/auth/google", { credential });
+      persistSession(data);
+      return data as User;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [persistSession]);
+
+  const completeProfile = useCallback(async (payload: CompleteProfileData) => {
+    setIsLoading(true);
+    try {
+      const { data } = await api.post("/api/usuarios/me/completar-perfil", payload);
+      persistSession(data);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [persistSession]);
 
   const register = useCallback(async (
     nombre: string,
@@ -84,24 +118,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { data } = await api.post("/api/auth/register", {
         nombre,
-        email,
+        email: email.trim(),
         password,
-        username,
+        username: username.trim(),
         numeroCamiseta,
         posicionIds: registerAsOrganizador ? [] : posicionIds,
         registerAsOrganizador,
       });
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data));
-      setAuthState({
-        token: data.token,
-        user: data,
-        isAuthenticated: true,
-      });
+      persistSession(data);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [persistSession]);
 
   const logout = useCallback(() => {
     localStorage.removeItem("token");
@@ -151,13 +179,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const contextValue = useMemo(() => ({
     ...authState,
     login,
+    loginWithGoogle,
+    completeProfile,
     register,
     logout,
     hasRole,
     hasPermission,
     isLoading,
     updateUser,
-  }), [authState, login, register, logout, hasRole, hasPermission, isLoading, updateUser]);
+  }), [authState, login, loginWithGoogle, completeProfile, register, logout, hasRole, hasPermission, isLoading, updateUser]);
 
   return (
     <AuthContext.Provider value={contextValue}>

@@ -208,55 +208,120 @@ export default function Dashboard() {
   const answeredMisAsistencias = asistencias.filter(a => a.estado === "ASISTIRE");
   const activeConvs = convocatorias.filter(c => c.estado === "ABIERTA" || c.estado === "EN_PROGRESO");
   const isSuspended = user?.fechaFinSuspension && new Date(user.fechaFinSuspension) > new Date();
+  const now = Date.now();
+  // Próximo evento activo con fecha futura (o en juego), el más cercano primero.
+  const nextEvent = [...activeConvs]
+    .filter((c) => c.estado === "EN_PROGRESO" || (c.fechaHora && new Date(c.fechaHora).getTime() >= now))
+    .sort((a, b) => new Date(a.fechaHora ?? "").getTime() - new Date(b.fechaHora ?? "").getTime())[0];
+  const nextRsvp = nextEvent ? getUserRsvpStatus(nextEvent.id) : "PENDIENTE";
+  const nextRsvpBusy = nextEvent
+    ? !!(rsvpSubmitting[`${nextEvent.id}-ASISTIRE`] || rsvpSubmitting[`${nextEvent.id}-NO_ASISTIRE`])
+    : false;
+  const firstName = user?.nombre?.split(" ")[0] ?? "";
 
   return (
     <div className="page-shell space-y-6 animate-fadeIn">
       <PageHeader
         iconKind={PageIconKind.DASHBOARD}
-        title={`${getGreeting()}, ${user?.nombre}`}
-        description="Tu resumen: próximas convocatorias y respuestas pendientes. Para ver todas, ve a Explorar convocatorias."
+        title={`${getGreeting().replace("!", "")}, ${firstName}!`}
+        description="Tus próximos partidos y las respuestas que tienes pendientes."
         actions={
           <>
             {canCreate && (
               <Link to="/convocatorias/new">
-                <Button variant="outline" className="border-border interactive-hover h-9 rounded-md text-xs font-medium">
-                  <Plus size={14} className="mr-1" />
-                  Crear Convocatoria
+                <Button className="h-10 rounded-md text-sm font-semibold">
+                  <Plus size={16} className="mr-1" aria-hidden />
+                  Nueva convocatoria
                 </Button>
               </Link>
             )}
             <Link to="/perfil">
-              <Button variant="ghost" className="interactive-hover h-9 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground">
-                Configurar Ficha
+              <Button variant="ghost" className="interactive-hover h-10 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground">
+                Mi ficha
               </Button>
             </Link>
           </>
         }
       />
 
-      {/* Notion Callout Banner */}
-      {isSuspended ? (
-        <div className="notion-callout tone-danger">
-          <span className="notion-callout-icon">🚫</span>
+      {isSuspended && (
+        <div role="alert" className="notion-callout tone-danger">
+          <span className="notion-callout-icon" aria-hidden>🚫</span>
           <div>
             <p className="font-semibold text-destructive">Cuenta suspendida temporalmente</p>
-            <p className="text-destructive/80 mt-0.5 leading-relaxed text-[13.5px]">
+            <p className="text-destructive/80 mt-0.5 leading-relaxed text-sm">
               No podrás inscribirte ni confirmar asistencia hasta <strong>{new Date(user!.fechaFinSuspension!).toLocaleString()}</strong>.
               {user?.motivoSuspension && <> Motivo: <em>{user.motivoSuspension}</em>.</>}
             </p>
           </div>
         </div>
-      ) : (
-        <div className="notion-callout bg-secondary/35">
-          <span className="notion-callout-icon">💡</span>
-          <div>
-            <p className="font-semibold text-foreground">Tu panel deportivo</p>
-            <p className="text-muted-foreground mt-0.5 leading-relaxed text-[13.5px]">
-              Ve las convocatorias abiertas y confirma asistencia con los íconos <CheckCircle className="inline" size={12} /> /
-              <XCircle className="inline" size={12} />. Haz clic en una fila para ver el detalle, equipos y posiciones.
-            </p>
+      )}
+
+      {nextEvent && (
+        <section
+          aria-labelledby="next-event-title"
+          className="relative overflow-hidden rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
+        >
+          <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-2xl" />
+          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">Tu próximo partido</p>
+              <h2 id="next-event-title" className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                <DeporteIcon nombre={nextEvent.deporteNombre} size={22} className="shrink-0 text-foreground/80" />
+                <Link to={`/convocatorias/${nextEvent.id}`} className="truncate hover:underline underline-offset-4">
+                  {nextEvent.titulo}
+                </Link>
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar size={15} aria-hidden />
+                  {formatDateTime(nextEvent.fechaHora ?? null)}
+                </span>
+                {nextEvent.lugar && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin size={15} aria-hidden />
+                    {nextEvent.lugar}
+                  </span>
+                )}
+                <EventProximityPill schedule={nextEvent} />
+              </div>
+            </div>
+
+            {nextEvent.estado === "ABIERTA" ? (
+              <div className="flex shrink-0 flex-col gap-2 sm:flex-row" role="group" aria-label="Tu respuesta">
+                <Button
+                  onClick={() => handleQuickRsvp(nextEvent.id, "ASISTIRE")}
+                  disabled={!!isSuspended || nextRsvpBusy}
+                  variant={nextRsvp === "ASISTIRE" ? "default" : "outline"}
+                  aria-pressed={nextRsvp === "ASISTIRE"}
+                  className="h-11 gap-2 px-5 text-sm font-semibold"
+                >
+                  {rsvpSubmitting[`${nextEvent.id}-ASISTIRE`] ? <Spinner size="sm" /> : <CheckCircle size={17} aria-hidden />}
+                  {nextRsvp === "ASISTIRE" ? "Confirmado" : "Voy"}
+                </Button>
+                <Button
+                  onClick={() => handleQuickRsvp(nextEvent.id, "NO_ASISTIRE")}
+                  disabled={!!isSuspended || nextRsvpBusy}
+                  variant="outline"
+                  aria-pressed={nextRsvp === "NO_ASISTIRE"}
+                  className={cn(
+                    "h-11 gap-2 px-5 text-sm font-semibold",
+                    nextRsvp === "NO_ASISTIRE" && "border-destructive/40 bg-destructive/10 text-destructive"
+                  )}
+                >
+                  {rsvpSubmitting[`${nextEvent.id}-NO_ASISTIRE`] ? <Spinner size="sm" /> : <XCircle size={17} aria-hidden />}
+                  No voy
+                </Button>
+              </div>
+            ) : (
+              <Link to={`/convocatorias/${nextEvent.id}`}>
+                <Button variant="outline" className="h-11 gap-1.5 px-5 text-sm">
+                  Ver detalle <ChevronRight size={16} aria-hidden />
+                </Button>
+              </Link>
+            )}
           </div>
-        </div>
+        </section>
       )}
 
         {/* Flat Stat Properties Panel */}
@@ -266,8 +331,8 @@ export default function Dashboard() {
               <Calendar size={16} />
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-bold leading-none">Abiertas</p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{openConvocatorias.length} convocatorias</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">Abiertas</p>
+              <p className="text-base font-extrabold mt-0.5 text-foreground">{openConvocatorias.length} {openConvocatorias.length === 1 ? "convocatoria" : "convocatorias"}</p>
             </div>
           </div>
 
@@ -276,8 +341,8 @@ export default function Dashboard() {
               <Users size={16} />
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-bold leading-none">Confirmado</p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{answeredMisAsistencias.length} eventos</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">Confirmado</p>
+              <p className="text-base font-extrabold mt-0.5 text-foreground">{answeredMisAsistencias.length} {answeredMisAsistencias.length === 1 ? "evento" : "eventos"}</p>
             </div>
           </div>
 
@@ -286,8 +351,8 @@ export default function Dashboard() {
               <Trophy size={16} />
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-bold leading-none">Disciplinas</p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{deportes.length} deportes activos</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">Disciplinas</p>
+              <p className="text-base font-extrabold mt-0.5 text-foreground">{deportes.length} {deportes.length === 1 ? "deporte activo" : "deportes activos"}</p>
             </div>
           </div>
         </div>
@@ -299,7 +364,7 @@ export default function Dashboard() {
           <div className="lg:col-span-2 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-foreground tracking-tight flex items-center gap-2">
-                Convocatorias Activas
+                Convocatorias activas
                 <InfoHint side="right" maxWidth={280}>
                   Convocatorias <strong>abiertas</strong> (puedes confirmar asistencia) o
                   <strong> en juego</strong>. Las cerradas no aparecen aquí.
@@ -314,7 +379,7 @@ export default function Dashboard() {
               </div>
             )}
 
-            <DataListShell className="panel-shell text-[13px]">
+            <DataListShell className="panel-shell text-sm">
               <DataListHeader
                 columns={DASH_CONV_COLUMNS}
                 labels={{
@@ -384,7 +449,7 @@ export default function Dashboard() {
                             >
                               {confirmedCount} / {maxCupo > 0 ? maxCupo : "∞"}
                             </span>
-                            <CupoLabel cupoMaximo={conv.cupoMaximo} className="text-[10px] block mt-0.5" />
+                            <CupoLabel cupoMaximo={conv.cupoMaximo} className="text-xs block mt-0.5" />
                           </>
                         )}
                       </DataListCell>
@@ -413,8 +478,9 @@ export default function Dashboard() {
                                   rsvpSubmitting[`${conv.id}-ASISTIRE`] ||
                                   rsvpSubmitting[`${conv.id}-NO_ASISTIRE`]
                                 }
+                                aria-pressed={rsvp === "ASISTIRE"}
                                 className={cn(
-                                  "h-7 w-7 rounded-md",
+                                  "rounded-md",
                                   rsvp === "ASISTIRE"
                                     ? "status-pill--success border"
                                     : "text-muted-foreground hover:text-tone-success"
@@ -423,7 +489,7 @@ export default function Dashboard() {
                                 {rsvpSubmitting[`${conv.id}-ASISTIRE`] ? (
                                   <Spinner className="h-3 w-3 animate-spin" />
                                 ) : (
-                                  <CheckCircle size={14} />
+                                  <CheckCircle size={17} aria-hidden />
                                 )}
                               </Button>
                             </Tooltip>
@@ -442,8 +508,9 @@ export default function Dashboard() {
                                   rsvpSubmitting[`${conv.id}-ASISTIRE`] ||
                                   rsvpSubmitting[`${conv.id}-NO_ASISTIRE`]
                                 }
+                                aria-pressed={rsvp === "NO_ASISTIRE"}
                                 className={cn(
-                                  "h-7 w-7 rounded-md",
+                                  "rounded-md",
                                   rsvp === "NO_ASISTIRE"
                                     ? "bg-destructive/10 text-destructive border border-destructive/20"
                                     : "text-muted-foreground hover:text-destructive hover:bg-destructive/5"
@@ -452,13 +519,13 @@ export default function Dashboard() {
                                 {rsvpSubmitting[`${conv.id}-NO_ASISTIRE`] ? (
                                   <Spinner className="h-3 w-3 animate-spin" />
                                 ) : (
-                                  <XCircle size={14} />
+                                  <XCircle size={17} aria-hidden />
                                 )}
                               </Button>
                             </Tooltip>
                           </>
                         ) : (
-                          <span className="text-[10px] font-bold uppercase text-muted-foreground/80">
+                          <span className="text-xs font-bold uppercase text-muted-foreground/80">
                             Cerrado
                           </span>
                         )}
@@ -495,7 +562,7 @@ export default function Dashboard() {
 
           {/* RIGHT: Notion Player Ficha & Properties (1/3 width) */}
           <div className="space-y-6">
-            <h2 className="text-lg font-bold text-foreground tracking-tight border-b pb-2 border-border">Ficha de Jugador</h2>
+            <h2 className="text-lg font-bold text-foreground tracking-tight border-b pb-2 border-border">Tu ficha</h2>
             
             <Card className="border-border bg-card/60 backdrop-blur-md rounded-lg shadow-none">
               <div className="p-5 space-y-6">
@@ -535,7 +602,7 @@ export default function Dashboard() {
                   <span className="notion-property-value">
                     <div className="flex flex-wrap gap-1">
                       {(user?.roles || []).map((role) => (
-                        <Badge key={role} className="bg-secondary text-foreground text-[10px] font-bold px-1.5 py-0">
+                        <Badge key={role} className="bg-secondary text-foreground text-xs font-bold px-1.5 py-0">
                           {role}
                         </Badge>
                       ))}
@@ -558,7 +625,7 @@ export default function Dashboard() {
 
                 {/* Preferred Positions */}
                 <div className="space-y-2 border-t pt-4 border-dashed border-border">
-                  <h5 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                  <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
                     <Trophy size={11} className="text-primary" />
                     <span>Posiciones de Juego Preferidas</span>
                   </h5>
@@ -569,18 +636,18 @@ export default function Dashboard() {
                         <Badge 
                           key={`${pos.deporteId}-${pos.posicionId}`} 
                           variant="outline" 
-                          className="text-[10px] font-semibold bg-background uppercase border-border/80 px-1.5 py-0.5 flex items-center gap-1"
+                          className="text-xs font-semibold bg-background uppercase border-border/80 px-1.5 py-0.5 flex items-center gap-1"
                         >
                           <span className="h-1 w-1 rounded-full bg-primary" />
                           <span>{pos.posicionNombre}</span>
-                          <span className="text-[8px] text-muted-foreground ml-0.5">({pos.deporteNombre})</span>
+                          <span className="text-xs text-muted-foreground ml-0.5">({pos.deporteNombre})</span>
                         </Badge>
                       ))}
                     </div>
                   ) : (
                     <div className="p-3.5 bg-secondary/30 rounded border text-center text-xs">
                       <p className="text-muted-foreground font-medium">No has definido tus posiciones de juego</p>
-                      <Link to="/perfil" className="text-[10px] text-primary hover:underline font-bold mt-1 inline-block">
+                      <Link to="/perfil" className="text-xs text-primary hover:underline font-bold mt-1 inline-block">
                         Configurar ahora
                       </Link>
                     </div>
@@ -591,7 +658,7 @@ export default function Dashboard() {
 
             {/* Quick shortcuts in Notion styled Callout block */}
             <div className="panel-subtle p-4 space-y-3">
-              <h5 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Navegación del Workspace</h5>
+              <h5 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Navegación del Workspace</h5>
               <div className="space-y-1 text-xs">
                 <Link 
                   to="/mis-asistencias" 
