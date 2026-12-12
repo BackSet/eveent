@@ -28,6 +28,11 @@ public class ConvocatoriaGrupoEquipoService {
     private final GrupoRepository grupoRepository;
     private final BandoConvocatoriaRepository bandoRepository;
 
+    @Transactional(readOnly = true)
+    public List<Long> findGrupoIds(Long convocatoriaId) {
+        return repository.findGrupoIdsByConvocatoriaId(convocatoriaId);
+    }
+
     public List<ConvocatoriaGrupoEquipo> syncForConvocatoria(
             Convocatoria convocatoria,
             List<Long> grupoIds

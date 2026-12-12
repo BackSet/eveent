@@ -39,6 +39,13 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.findAll());
     }
 
+    /** Buscador ligero para organizadores: armar grupos e invitar a eventos sin exponer el listado completo. */
+    @GetMapping("/buscar")
+    @PreAuthorize("hasAnyAuthority('crear_grupos', 'crear_convocatorias', 'editar_grupos', 'ver_usuarios')")
+    public ResponseEntity<List<com.event.backend.dto.usuario.UsuarioBusquedaResponse>> buscar(@RequestParam(name = "q", required = false) String q) {
+        return ResponseEntity.ok(usuarioService.buscar(q));
+    }
+
     @GetMapping("/roles")
     @PreAuthorize("hasAnyAuthority('ver_roles', 'gestionar_roles')")
     public ResponseEntity<List<RolesSistema>> findAllRoles() {

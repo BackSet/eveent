@@ -30,7 +30,10 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageIconKind } from "@/lib/iconography";
-import { Deporte, Grupo, Usuario, HorarioDia } from "@/types";
+import { Deporte, Grupo, HorarioDia } from "@/types";
+import { useAuth } from "@/hooks/useAuth";
+import { useUsuarioDirectory, MIN_BUSQUEDA_USUARIOS } from "@/hooks/useUsuarioDirectory";
+import { hasAnyPermission } from "@/lib/permissions";
 import { useToast } from "@/components/ui/toast";
 import { InfoHint } from "@/components/ui/info-hint";
 import { PlayerIdentity, PlayerIdentityChip } from "@/components/ui/player-identity";
@@ -116,7 +119,6 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   const [error, setError] = useState("");
   const [deportes, setDeportes] = useState<Deporte[]>([]);
   const [grupos, setGrupos] = useState<Grupo[]>([]);
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
 
   const [isRecurrent, setIsRecurrent] = useState(isRecurrentRoute);
 
@@ -152,20 +154,23 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   const [selectedGrupoEquipoIds, setSelectedGrupoEquipoIds] = useState<number[]>([]);
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
   const [userSearchQuery, setUserSearchQuery] = useState("");
+  const directorio = useUsuarioDirectory(userSearchQuery);
+  const { hasPermission } = useAuth();
+  // Un evento solo puede dirigirse a grupos que la persona organiza (salvo gestores globales).
+  const canUseAnyGrupo = hasAnyPermission(hasPermission, "editar_convocatorias", "editar_grupos");
+  const gruposOrganizados = canUseAnyGrupo ? grupos : grupos.filter((g) => g.puedeGestionar);
 
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       setError("");
       try {
-        const [deportesRes, gruposRes, usuariosRes] = await Promise.all([
+        const [deportesRes, gruposRes] = await Promise.all([
           api.get<Deporte[]>("/api/deportes"),
           api.get<Grupo[]>("/api/grupos"),
-          api.get<Usuario[]>("/api/usuarios").catch(() => ({ data: [] }))
         ]);
         setDeportes(deportesRes.data);
         setGrupos(gruposRes.data);
-        setUsuarios(usuariosRes.data);
 
         if (deportesRes.data.length > 0 && !isEditing) {
           setFormData(prev => ({ ...prev, deporteId: deportesRes.data[0].id }));
@@ -445,7 +450,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
     }
   };
 
-  const filteredUsers = usuarios.filter(u => u.nombre.toLowerCase().includes(userSearchQuery.toLowerCase()) || u.email.toLowerCase().includes(userSearchQuery.toLowerCase()));
+  const filteredUsers = directorio.resultados;
 
   if (loading) {
     return <FormPageSkeleton />;
@@ -876,7 +881,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                     <SelectTrigger><SelectValue placeholder="Seleccionar grupo" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="0">Ninguno (Abierto)</SelectItem>
-                      {grupos.map((g) => <SelectItem key={g.id} value={String(g.id)}>{g.nombre}</SelectItem>)}
+                      {gruposOrganizados.map((g) => <SelectItem key={g.id} value={String(g.id)}>{g.nombre}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -924,7 +929,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                 <div className="space-y-1.5 animate-fadeIn">
                   <Label className="text-xs font-medium text-muted-foreground">Grupo</Label>
                   <GrupoSearchSelect
-                    grupos={grupos}
+                    grupos={gruposOrganizados}
                     selectedIds={selectedGrupoId ? [Number(selectedGrupoId)] : []}
                     onToggle={(id) => setSelectedGrupoId(String(id) === selectedGrupoId ? "" : String(id))}
                     placeholder="Buscar grupo a invitar…"
@@ -938,14 +943,14 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                     <Label className="text-xs font-medium text-muted-foreground">Jugadores ({selectedUserIds.length})</Label>
                     <div className="relative">
                       <span className="absolute inset-y-0 left-0 flex items-center pl-2.5 pointer-events-none text-muted-foreground/50"><Search size={12} /></span>
-                      <Input placeholder="Buscar..." value={userSearchQuery} onChange={(e) => setUserSearchQuery(e.target.value)} className="max-w-[180px] h-7 text-xs pl-7" />
+                      <Input placeholder="Nombre o usuario..." value={userSearchQuery} onChange={(e) => setUserSearchQuery(e.target.value)} className="max-w-[180px] h-7 text-xs pl-7" />
                     </div>
                   </div>
 
                   {selectedUserIds.length > 0 && (
                     <div className="flex flex-wrap gap-1 bg-primary/[0.03] border border-primary/10 rounded-lg p-2">
                       {selectedUserIds.map((uid) => {
-                        const selUser = usuarios.find(u => u.id === uid);
+                        const selUser = directorio.getUsuario(uid);
                         if (!selUser) return null;
                         return (
                           <span key={uid} className="inline-flex items-center gap-0.5">
@@ -978,7 +983,13 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                         </div>
                       );
                     })}
-                    {filteredUsers.length === 0 && <p className="text-xs text-muted-foreground text-center py-3">Sin resultados</p>}
+                    {filteredUsers.length === 0 && (
+                      <p className="text-xs text-muted-foreground text-center py-3">
+                        {directorio.needsMoreChars
+                          ? `Escribe al menos ${MIN_BUSQUEDA_USUARIOS} letras para buscar jugadores`
+                          : directorio.searching ? "Buscando…" : "Sin resultados"}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
