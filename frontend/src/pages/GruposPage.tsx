@@ -20,8 +20,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
+import { useUsuarioDirectory, MIN_BUSQUEDA_USUARIOS } from "@/hooks/useUsuarioDirectory";
 import { Users, UsersRound, Trash2, Edit, Plus, Check, X, Search, Settings, Sparkles } from "lucide-react";
-import { Grupo, Usuario } from "@/types";
+import { Grupo, GrupoMiembro } from "@/types";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -46,11 +47,10 @@ import { PresetChips } from "@/components/ui/preset-chips";
 import { validateRequiredTrim } from "@/lib/formValidation";
 
 export default function GruposPage() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, user: currentUser } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const [grupos, setGrupos] = useState<Grupo[]>([]);
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [selectedGrupo, setSelectedGrupo] = useState<Grupo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,18 +65,21 @@ export default function GruposPage() {
   const [searchUserQuery, setSearchUserQuery] = useState("");
   const [searchMemberQuery, setSearchMemberQuery] = useState("");
 
-  const isOrganizer = hasPermission("crear_grupos") || hasPermission("editar_grupos");
+  /** Cualquier usuario con crear_grupos puede fundar su propio grupo y organizarlo. */
+  const canCreateGrupo = hasPermission("crear_grupos");
+  // Permisos por grupo calculados en el backend (creador / organizador / gestor global).
+  const canEditGrupo = (g: Grupo | null) => !!g?.puedeEditar;
+  const canDeleteGrupo = (g: Grupo) => !!g.puedeEliminar;
+  const canManageMembers = (g: Grupo | null) => !!g?.puedeGestionar;
 
-  const canDeleteGrupo = () => hasPermission("eliminar_grupos");
+  const directorio = useUsuarioDirectory(searchUserQuery);
+  const { remember } = directorio;
 
   const fetchData = useCallback(async (selectGroupIdToKeep?: number) => {
     try {
-      const [gruposRes, usersRes] = await Promise.all([
-        api.get("/api/grupos"),
-        api.get("/api/usuarios"),
-      ]);
+      const gruposRes = await api.get<Grupo[]>("/api/grupos");
       setGrupos(gruposRes.data);
-      setUsuarios(usersRes.data);
+      remember(gruposRes.data.flatMap((g) => g.miembros ?? []));
 
       if (gruposRes.data.length > 0) {
         if (selectGroupIdToKeep) {
@@ -97,7 +100,7 @@ export default function GruposPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedGrupo]);
+  }, [selectedGrupo, remember]);
 
   useEffect(() => {
     fetchData();
@@ -120,6 +123,7 @@ export default function GruposPage() {
 
   const openEditDialog = (e: React.MouseEvent, grupo: Grupo) => {
     e.stopPropagation();
+    setSelectedGrupo(grupo);
     setNombre(grupo.nombre);
     setDescripcion(grupo.descripcion || "");
     setSelectedUserIds(grupo.miembroIds || []);
@@ -204,7 +208,7 @@ export default function GruposPage() {
     }
   };
 
-  const handleRemoveMember = async (user: Usuario) => {
+  const handleRemoveMember = async (user: Pick<GrupoMiembro, "id" | "nombre">) => {
     if (!selectedGrupo) return;
     const ok = await confirm({
       title: "Quitar del grupo",
@@ -214,13 +218,8 @@ export default function GruposPage() {
     });
     if (!ok) return;
     try {
-      const updatedIds = selectedGrupo.miembroIds?.filter(id => id !== user.id) || [];
-      const payload = {
-        nombre: selectedGrupo.nombre,
-        descripcion: selectedGrupo.descripcion,
-        miembroIds: updatedIds,
-      };
-      await api.put(`/api/grupos/${selectedGrupo.id}`, payload);
+      // Endpoint específico: lo pueden usar el creador y los organizadores del grupo.
+      await api.delete(`/api/grupos/${selectedGrupo.id}/jugadores/${user.id}`);
       showSuccess("Jugador removido del grupo");
       toast.success("Jugador removido", `${user.nombre} ya no pertenece a "${selectedGrupo.nombre}".`);
       await fetchData(selectedGrupo.id);
@@ -239,23 +238,25 @@ export default function GruposPage() {
     );
   };
 
-  const filteredUsers = usuarios.filter(
-    (u) =>
-      u.nombre.toLowerCase().includes(searchUserQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchUserQuery.toLowerCase())
-  );
+  const filteredUsers = directorio.resultados;
+  // Seleccionados que no salen en la búsqueda actual: se muestran igual para poder quitarlos.
+  const selectedNotInResults = selectedUserIds
+    .filter((id) => !filteredUsers.some((u) => u.id === id))
+    .map((id) => directorio.getUsuario(id))
+    .filter((u): u is NonNullable<typeof u> => u !== undefined);
+  const pickerUsers = [...selectedNotInResults, ...filteredUsers];
 
   const selectedGrupoMembers = useMemo(() => {
-    if (!selectedGrupo || !selectedGrupo.miembroIds) return [];
-    return selectedGrupo.miembroIds
-      .map(id => usuarios.find(u => u.id === id))
-      .filter((u): u is Usuario => u !== undefined)
-      .filter(u => 
-        !searchMemberQuery || 
-        u.nombre.toLowerCase().includes(searchMemberQuery.toLowerCase()) || 
-        u.email.toLowerCase().includes(searchMemberQuery.toLowerCase())
-      );
-  }, [selectedGrupo, usuarios, searchMemberQuery]);
+    if (!selectedGrupo) return [];
+    const q = searchMemberQuery.toLowerCase();
+    return (selectedGrupo.miembros ?? []).filter(
+      (u) =>
+        !q ||
+        u.nombre.toLowerCase().includes(q) ||
+        (u.username ?? "").toLowerCase().includes(q) ||
+        (u.email ?? "").toLowerCase().includes(q)
+    );
+  }, [selectedGrupo, searchMemberQuery]);
 
   if (!loading && !hasPermission("crear_grupos") && !hasPermission("editar_grupos")) {
     return (
@@ -268,12 +269,12 @@ export default function GruposPage() {
   return (
     <div className="page-shell space-y-6 animate-fadeIn">
       {loading ? (
-        <PageHeaderSkeleton showActions={isOrganizer} />
+        <PageHeaderSkeleton showActions={canCreateGrupo} />
       ) : (
         <PageHeader
           iconKind={PageIconKind.GRUPOS}
           title="Gestión de Grupos"
-          description="Crea listas reutilizables de jugadores para invitarlos en bloque a tus convocatorias."
+          description="Crea tu propio grupo y organízalo: quien lo crea queda como organizador y puede invitar a sus miembros en bloque a sus eventos."
           hintProps={{ maxWidth: 340 }}
           hint={
             <>
@@ -283,7 +284,7 @@ export default function GruposPage() {
             </>
           }
           actions={
-            isOrganizer ? (
+            canCreateGrupo ? (
               <Button
                 onClick={openCreateDialog}
                 className="gap-1.5 font-medium text-xs h-9 rounded-md shadow-none bg-primary text-primary-foreground hover:bg-primary/90"
@@ -336,7 +337,7 @@ export default function GruposPage() {
                 title="Aún no hay grupos"
                 description="Crea tu primer grupo para invitar a varios jugadores de una sola vez en tus convocatorias."
                 action={
-                  isOrganizer ? (
+                  canCreateGrupo ? (
                     <Button onClick={openCreateDialog} className="h-8 text-xs">
                       <Plus size={12} className="mr-1" />Crear primer grupo
                     </Button>
@@ -363,12 +364,20 @@ export default function GruposPage() {
                         <span className={`text-sm font-semibold truncate block ${isSelected ? "text-foreground font-bold" : "text-muted-foreground"}`}>
                           {grupo.nombre}
                         </span>
-                        <span className="text-xs text-muted-foreground block">{grupo.miembroIds?.length || 0} Jugadores</span>
+                        <span className="text-xs text-muted-foreground block">
+                          {grupo.miembroIds?.length || 0} Jugadores
+                          {currentUser?.id === grupo.creadoPorId
+                            ? " · Organizas este grupo"
+                            : grupo.puedeGestionar
+                              ? " · Co-organizador"
+                              : ` · De ${grupo.creadoPorNombre}`}
+                        </span>
                       </div>
                     </div>
                     
-                    {isOrganizer && (
+                    {(canEditGrupo(grupo) || canDeleteGrupo(grupo)) && (
                       <div className="flex gap-0.5 items-center shrink-0" onClick={(e) => e.stopPropagation()}>
+                        {canEditGrupo(grupo) && (
                         <Tooltip content="Editar nombre, descripción y miembros">
                           <Button 
                             variant="ghost" 
@@ -380,7 +389,8 @@ export default function GruposPage() {
                             <Edit size={11} className="text-muted-foreground hover:text-foreground" />
                           </Button>
                         </Tooltip>
-                        {canDeleteGrupo() && (
+                        )}
+                        {canDeleteGrupo(grupo) && (
                           <Tooltip content="Eliminar grupo (las convocatorias quedarán sin grupo asignado)">
                             <Button
                               variant="ghost"
@@ -408,7 +418,7 @@ export default function GruposPage() {
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider truncate max-w-[220px]">
               {selectedGrupo ? `Miembros · ${selectedGrupo.nombre}` : "Miembros del Grupo"}
             </span>
-            {selectedGrupo && isOrganizer && (
+            {selectedGrupo && canEditGrupo(selectedGrupo) && (
               <Button size="sm" variant="outline" onClick={openGestionarMiembros} className="gap-1 font-medium h-7 text-xs border-border px-2.5 hover:bg-accent shadow-none">
                 <Settings size={11} />
                 <span>Gestionar</span>
@@ -451,7 +461,7 @@ export default function GruposPage() {
                       <p className="text-xs text-muted-foreground font-medium">
                         {searchMemberQuery ? "Sin resultados para la búsqueda" : "Este grupo no tiene jugadores asociados"}
                       </p>
-                      {!searchMemberQuery && isOrganizer && (
+                      {!searchMemberQuery && canEditGrupo(selectedGrupo) && (
                         <Button onClick={openGestionarMiembros} className="h-7 text-xs font-bold px-3 mt-3" variant="outline">
                           Agregar Jugadores
                         </Button>
@@ -498,7 +508,8 @@ export default function GruposPage() {
                               </div>
                             </DataListCell>
                             <DataListActions span={GRUPO_MEMBER_COLUMNS.acciones}>
-                              {isOrganizer && (
+                              {canManageMembers(selectedGrupo) &&
+                                user.id !== selectedGrupo.creadoPorId && (
                                 <Tooltip content="Quitar este jugador del grupo">
                                   <Button
                                     variant="ghost"
@@ -613,7 +624,7 @@ export default function GruposPage() {
                 </Label>
                 <input
                   type="text"
-                  placeholder="Buscar jugador..."
+                  placeholder="Buscar por nombre o usuario..."
                   value={searchUserQuery}
                   onChange={(e) => setSearchUserQuery(e.target.value)}
                   className="px-2 py-1 h-7 w-[160px] rounded border border-border bg-background text-xs font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -621,10 +632,16 @@ export default function GruposPage() {
               </div>
 
               <div className="border border-border rounded bg-secondary/10 max-h-[160px] overflow-y-auto divide-y divide-border pr-1">
-                {filteredUsers.length === 0 ? (
-                  <p className="text-center py-6 text-xs text-muted-foreground">No se encontraron jugadores</p>
+                {pickerUsers.length === 0 ? (
+                  <p className="text-center py-6 text-xs text-muted-foreground">
+                    {directorio.needsMoreChars
+                      ? `Escribe al menos ${MIN_BUSQUEDA_USUARIOS} letras del nombre o usuario para buscar jugadores`
+                      : directorio.searching
+                        ? "Buscando…"
+                        : "No se encontraron jugadores"}
+                  </p>
                 ) : (
-                  filteredUsers.map((user) => {
+                  pickerUsers.map((user) => {
                     const isSelected = selectedUserIds.includes(user.id);
                     return (
                       <div

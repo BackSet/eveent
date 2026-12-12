@@ -53,7 +53,7 @@ public class ConvocatoriaController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('editar_convocatorias')")
+    @PreAuthorize("hasAnyAuthority('editar_convocatorias', 'crear_convocatorias')")
     public ResponseEntity<ConvocatoriaResponse> update(@PathVariable Long id, @Valid @RequestBody ConvocatoriaRequest request) {
         return ResponseEntity.ok(convocatoriaService.update(id, request));
     }
@@ -65,13 +65,13 @@ public class ConvocatoriaController {
     }
 
     @PutMapping("/{id}/cancelar")
-    @PreAuthorize("hasAuthority('cancelar_convocatorias')")
+    @PreAuthorize("hasAnyAuthority('cancelar_convocatorias', 'crear_convocatorias')")
     public ResponseEntity<ConvocatoriaResponse> cancelar(@PathVariable Long id) {
         return ResponseEntity.ok(convocatoriaService.cancelar(id));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('eliminar_convocatorias')")
+    @PreAuthorize("hasAnyAuthority('eliminar_convocatorias', 'crear_convocatorias')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         convocatoriaService.delete(id);
         return ResponseEntity.noContent().build();

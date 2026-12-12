@@ -385,6 +385,8 @@ public class GrupoService {
                 .miembros(miembrosDetalle)
                 .puedeGestionar(isGroupOrganizerOrCreator(grupo) || canManageAnyGroup())
                 .puedeAsignarOrganizadores(isGroupCreator(grupo) || securityService.isSuperAdmin())
+                .puedeEditar(canEditGroup(grupo))
+                .puedeEliminar(canDeleteGroup(grupo))
                 .build();
     }
 

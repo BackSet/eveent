@@ -162,6 +162,7 @@ public class ConvocatoriaService {
         ConvocatoriaScheduleHelper.assertConvocatoriaEditable(convocatoria);
 
         validateSchedule(request, convocatoria);
+        assertCanUseGruposEnUpdate(convocatoria, request);
 
         if (request.getTitulo() != null) convocatoria.setTitulo(request.getTitulo());
         if (request.getDescripcion() != null) convocatoria.setDescripcion(request.getDescripcion());
@@ -306,10 +307,39 @@ public class ConvocatoriaService {
             TipoInvitacion tipoInvitacion,
             ModoFormacion modoFormacion
     ) {
-        if (securityService.isSuperAdmin() || securityService.hasAuthority("crear_convocatorias")) {
-            return;
+        List<Long> grupoIds = gruposReferenciados(request, tipoInvitacion, modoFormacion);
+        if (grupoIds.isEmpty()) {
+            if (securityService.isSuperAdmin() || securityService.hasAuthority("crear_convocatorias")) {
+                return;
+            }
+            throw new ForbiddenException("No tienes permiso para crear convocatorias.");
         }
-        Long userId = securityService.getCurrentUserId();
+        // Un evento dirigido a grupos solo lo crea quien organiza esos grupos (o un gestor global).
+        convocatoriaAccessService.assertCanUseGrupos(grupoIds);
+    }
+
+    /** Solo valida los grupos que cambian: mantener los grupos ya asignados no requiere organizarlos. */
+    private void assertCanUseGruposEnUpdate(Convocatoria convocatoria, ConvocatoriaRequest request) {
+        List<Long> nuevos = new java.util.ArrayList<>();
+        Long grupoActualId = convocatoria.getGrupo() != null ? convocatoria.getGrupo().getId() : null;
+        if (request.getGrupoId() != null && !request.getGrupoId().equals(grupoActualId)) {
+            nuevos.add(request.getGrupoId());
+        }
+        if (request.getGrupoEquipoIds() != null) {
+            List<Long> actuales = convocatoriaGrupoEquipoService.findGrupoIds(convocatoria.getId());
+            request.getGrupoEquipoIds().stream()
+                    .filter(java.util.Objects::nonNull)
+                    .filter(id -> !actuales.contains(id))
+                    .forEach(nuevos::add);
+        }
+        convocatoriaAccessService.assertCanUseGrupos(nuevos);
+    }
+
+    private List<Long> gruposReferenciados(
+            ConvocatoriaRequest request,
+            TipoInvitacion tipoInvitacion,
+            ModoFormacion modoFormacion
+    ) {
         List<Long> grupoIds = new java.util.ArrayList<>();
         if (tipoInvitacion == TipoInvitacion.GRUPO && request.getGrupoId() != null) {
             grupoIds.add(request.getGrupoId());
@@ -317,14 +347,7 @@ public class ConvocatoriaService {
         if (modoFormacion == ModoFormacion.EQUIPOS_POR_GRUPO && request.getGrupoEquipoIds() != null) {
             grupoIds.addAll(request.getGrupoEquipoIds());
         }
-        boolean canCreateForAGroup = grupoIds.stream()
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .anyMatch(grupoId -> grupoJugadorRepository.existsByIdGrupoIdAndIdUsuarioIdAndRolGrupoIn(
-                        grupoId, userId, List.of(RolGrupo.CREADOR, RolGrupo.ORGANIZADOR)));
-        if (!canCreateForAGroup) {
-            throw new ForbiddenException("No tienes permiso para crear convocatorias de estos grupos.");
-        }
+        return grupoIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
     }
 
     private ConvocatoriaResponse toResponse(Convocatoria c) {

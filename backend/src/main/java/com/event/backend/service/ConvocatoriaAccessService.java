@@ -83,6 +83,27 @@ public class ConvocatoriaAccessService {
                 || securityService.hasAuthority("editar_convocatorias");
     }
 
+    /**
+     * Gestores globales (SuperAdmin o editar_convocatorias / editar_grupos) pueden usar cualquier grupo.
+     * El resto solo puede dirigir un evento a grupos que organiza (CREADOR u ORGANIZADOR de al menos uno).
+     */
+    public void assertCanUseGrupos(java.util.Collection<Long> grupoIds) {
+        if (grupoIds == null) return;
+        java.util.List<Long> ids = grupoIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return;
+        if (securityService.isSuperAdmin()
+                || securityService.hasAnyAuthority("editar_convocatorias", "editar_grupos")) {
+            return;
+        }
+        Long userId = securityService.getCurrentUserId();
+        boolean organizaAlguno = ids.stream().anyMatch(grupoId ->
+                grupoJugadorRepository.existsByIdGrupoIdAndIdUsuarioIdAndRolGrupoIn(
+                        grupoId, userId, java.util.List.of(RolGrupo.CREADOR, RolGrupo.ORGANIZADOR)));
+        if (!organizaAlguno) {
+            throw new ForbiddenException("Solo puedes usar grupos que organizas.");
+        }
+    }
+
     public boolean canView(Convocatoria convocatoria, Long userId) {
         if (convocatoria == null || userId == null) return false;
         if (isOwnerOrSuperAdmin(convocatoria, userId) || canManageAny()) return true;

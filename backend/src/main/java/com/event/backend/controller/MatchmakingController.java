@@ -19,7 +19,7 @@ public class MatchmakingController {
     private final AsistenciaService asistenciaService;
 
     @PostMapping("/{id}/matchmaking")
-    @PreAuthorize("hasAnyAuthority('dividir_bandos', 'dividir_equipos')")
+    @PreAuthorize("hasAnyAuthority('dividir_bandos', 'dividir_equipos', 'crear_convocatorias')")
     public ResponseEntity<List<AsistenciaResponse>> runMatchmaking(
             @PathVariable Long id,
             @RequestParam(required = false) Integer numEquipos) {

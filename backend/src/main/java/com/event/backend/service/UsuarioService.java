@@ -189,6 +189,25 @@ public class UsuarioService {
         return toResponse(usuario);
     }
 
+    /** Busca usuarios activos por nombre o usuario; devuelve solo datos públicos. */
+    @Transactional(readOnly = true)
+    public List<com.event.backend.dto.usuario.UsuarioBusquedaResponse> buscar(String q) {
+        String term = q == null ? "" : q.trim();
+        if (term.length() < 2) return List.of();
+        if (term.length() > 50) term = term.substring(0, 50);
+        // Quita comodines de LIKE para que '%' o '_' no amplíen la búsqueda.
+        term = term.replace("%", "").replace("_", "");
+        if (term.length() < 2) return List.of();
+        return usuarioRepository.buscarActivos(term, org.springframework.data.domain.PageRequest.of(0, 20)).stream()
+                .map(u -> com.event.backend.dto.usuario.UsuarioBusquedaResponse.builder()
+                        .id(u.getId())
+                        .nombre(u.getNombre())
+                        .username(u.getUsername())
+                        .numeroCamiseta(u.getNumeroCamiseta())
+                        .build())
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<UsuarioResponse> findAllActivos() {
         return usuarioRepository.findByActivoTrue().stream()

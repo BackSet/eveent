@@ -178,6 +178,10 @@ export interface Grupo {
   miembros?: GrupoMiembro[];
   puedeGestionar?: boolean;
   puedeAsignarOrganizadores?: boolean;
+  /** Puede renombrar el grupo y editar su lista de miembros (creador o gestor global). */
+  puedeEditar?: boolean;
+  /** Puede eliminar el grupo (creador o gestor global). */
+  puedeEliminar?: boolean;
   fechaCreacion: string;
 }
 

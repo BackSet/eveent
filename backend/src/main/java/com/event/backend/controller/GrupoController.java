@@ -40,13 +40,13 @@ public class GrupoController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('editar_grupos')")
+    @PreAuthorize("hasAnyAuthority('editar_grupos', 'crear_grupos')")
     public ResponseEntity<GrupoResponse> update(@PathVariable Long id, @Valid @RequestBody GrupoRequest request) {
         return ResponseEntity.ok(grupoService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('eliminar_grupos')")
+    @PreAuthorize("hasAnyAuthority('eliminar_grupos', 'crear_grupos')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         grupoService.delete(id);
         return ResponseEntity.noContent().build();

@@ -93,7 +93,7 @@ function AppWithApiSetup() {
             } />
             <Route path="/convocatorias/:id" element={<ConvocatoriaDetailPage />} />
             <Route path="/convocatorias/:id/edit" element={
-              <ProtectedRoute requiredPermission="editar_convocatorias"><ConvocatoriaFormPage /></ProtectedRoute>
+              <ProtectedRoute requiredAnyPermissions={["editar_convocatorias", "crear_convocatorias"]}><ConvocatoriaFormPage /></ProtectedRoute>
             } />
             <Route path="/convocatorias/recurrentes/:id/edit" element={
               <ProtectedRoute requiredPermission="crear_convocatorias"><ConvocatoriaFormPage recurrente /></ProtectedRoute>

@@ -19,4 +19,8 @@ public class GrupoResponse {
     private List<GrupoMiembroResponse> miembros;
     private Boolean puedeGestionar;
     private Boolean puedeAsignarOrganizadores;
+    /** Puede cambiar nombre, descripción y la lista completa de miembros (creador o permiso global). */
+    private Boolean puedeEditar;
+    /** Puede eliminar el grupo (creador o permiso global). */
+    private Boolean puedeEliminar;
 }

@@ -76,8 +76,12 @@ public final class PermisosCatalog {
                     "ver_deportes", "gestionar_deportes",
                     "suspender_jugadores"
             ),
+            // Cualquier jugador puede organizar: crear sus propios eventos y grupos.
+            // El alcance queda limitado a lo suyo (dueño del evento / CREADOR u ORGANIZADOR del grupo);
+            // editar, cancelar o eliminar lo ajeno sigue requiriendo los permisos globales.
             ROL_JUGADOR, List.of(
-                    "ver_convocatorias", "responder_asistencia", "invitar_externos", "ver_grupos"
+                    "ver_convocatorias", "responder_asistencia", "invitar_externos",
+                    "crear_convocatorias", "ver_grupos", "crear_grupos"
             )
     );
 
