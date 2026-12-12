@@ -32,6 +32,7 @@ public class ConfiguracionRecurrenteService {
     private final DeporteRepository deporteRepository;
     private final GrupoRepository grupoRepository;
     private final SecurityService securityService;
+    private final ConvocatoriaAccessService convocatoriaAccessService;
 
     @Transactional(readOnly = true)
     public List<ConfiguracionRecurrenteResponse> findAll() {
@@ -73,6 +74,10 @@ public class ConfiguracionRecurrenteService {
                 ? request.getModoFormacion()
                 : ModoFormacion.BALANCEADO;
         List<Long> gruposEquipoIds = normalizeGruposEquipo(modoFormacion, request.getGrupoEquipoIds());
+        List<Long> gruposUsados = new java.util.ArrayList<>();
+        if (grupoDestino != null) gruposUsados.add(grupoDestino.getId());
+        if (gruposEquipoIds != null) gruposUsados.addAll(gruposEquipoIds);
+        convocatoriaAccessService.assertCanUseGrupos(gruposUsados);
 
         ConfiguracionRecurrente config = ConfiguracionRecurrente.builder()
                 .titulo(request.getTitulo())
@@ -121,6 +126,21 @@ public class ConfiguracionRecurrenteService {
                     .orElseThrow(() -> new NotFoundException("Deporte no encontrado"));
             config.setDeporte(deporte);
         }
+
+        // Solo se validan los grupos que cambian: mantener los ya asignados no requiere organizarlos.
+        List<Long> gruposNuevos = new java.util.ArrayList<>();
+        Long destinoActualId = config.getGrupoDestino() != null ? config.getGrupoDestino().getId() : null;
+        if (request.getGrupoDestinoId() != null && !request.getGrupoDestinoId().equals(destinoActualId)) {
+            gruposNuevos.add(request.getGrupoDestinoId());
+        }
+        if (request.getGrupoEquipoIds() != null) {
+            List<Long> actuales = config.getGrupoEquipoIds() != null ? config.getGrupoEquipoIds() : List.of();
+            request.getGrupoEquipoIds().stream()
+                    .filter(java.util.Objects::nonNull)
+                    .filter(gid -> !actuales.contains(gid))
+                    .forEach(gruposNuevos::add);
+        }
+        convocatoriaAccessService.assertCanUseGrupos(gruposNuevos);
 
         if (request.getGrupoDestinoId() != null) {
             Grupo grupo = grupoRepository.findById(request.getGrupoDestinoId())

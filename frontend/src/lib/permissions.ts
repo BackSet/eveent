@@ -20,7 +20,10 @@ export function canManageUsuarios(hasPermission: HasPermissionFn): boolean {
   );
 }
 
-/** Puede crear convocatorias o reglas recurrentes en el sistema. */
+/**
+ * Puede crear convocatorias o reglas recurrentes. Cualquier jugador puede organizar sus propios
+ * eventos; sobre lo ajeno manda el permiso global (editar/cancelar/eliminar_convocatorias).
+ */
 export function canCreateConvocatorias(hasPermission: HasPermissionFn): boolean {
   return hasPermission("crear_convocatorias");
 }
@@ -37,7 +40,7 @@ function isConvocatoriaOwner(
   return conv.creadoPorId != null && userId != null && conv.creadoPorId === userId;
 }
 
-/** Publicar borrador: dueño o permisos de edición/creación. */
+/** Publicar borrador: dueño o permiso global de edición. */
 export function canPublishConvocatoria(
   conv: { estado: string; creadoPorId?: number },
   hasPermission: HasPermissionFn,
@@ -46,14 +49,10 @@ export function canPublishConvocatoria(
   if (conv.estado !== "BORRADOR") {
     return false;
   }
-  return (
-    isConvocatoriaOwner(conv, userId) ||
-    hasPermission("editar_convocatorias") ||
-    hasPermission("crear_convocatorias")
-  );
+  return isConvocatoriaOwner(conv, userId) || hasPermission("editar_convocatorias");
 }
 
-/** Cancelar convocatoria: solo ABIERTA y con permiso de cancelación. */
+/** Cancelar convocatoria: solo ABIERTA; el dueño o quien tenga permiso de cancelación. */
 export function canCancelConvocatoria(
   conv: { estado: string; creadoPorId?: number },
   hasPermission: HasPermissionFn,
@@ -62,10 +61,10 @@ export function canCancelConvocatoria(
   if (conv.estado !== "ABIERTA") {
     return false;
   }
-  return hasPermission("cancelar_convocatorias");
+  return isConvocatoriaOwner(conv, userId) || hasPermission("cancelar_convocatorias");
 }
 
-/** Eliminar borrador/abierta/cancelada: requiere permiso específico. */
+/** Eliminar borrador/abierta/cancelada: el dueño o quien tenga permiso de eliminación. */
 export function canDeleteConvocatoria(
   conv: { estado: string; creadoPorId?: number },
   hasPermission: HasPermissionFn,
@@ -74,10 +73,10 @@ export function canDeleteConvocatoria(
   if (!isConvocatoriaDeletableEstado(conv.estado)) {
     return false;
   }
-  return hasPermission("eliminar_convocatorias");
+  return isConvocatoriaOwner(conv, userId) || hasPermission("eliminar_convocatorias");
 }
 
-/** Editar metadatos: BORRADOR o ABIERTA y con permiso de edición. */
+/** Editar metadatos: BORRADOR o ABIERTA; el dueño o quien tenga permiso de edición. */
 export function canEditConvocatoria(
   conv: { estado: string; creadoPorId?: number },
   hasPermission: HasPermissionFn,
@@ -86,7 +85,7 @@ export function canEditConvocatoria(
   if (conv.estado !== "BORRADOR" && conv.estado !== "ABIERTA") {
     return false;
   }
-  return hasPermission("editar_convocatorias");
+  return isConvocatoriaOwner(conv, userId) || hasPermission("editar_convocatorias");
 }
 
 function canManageRecurrenteByPermission(
@@ -96,14 +95,10 @@ function canManageRecurrenteByPermission(
 ): boolean {
   const isOwner =
     config.creadoPorId != null && userId != null && config.creadoPorId === userId;
-  return (
-    isOwner ||
-    hasPermission("editar_convocatorias") ||
-    hasPermission("crear_convocatorias")
-  );
+  return isOwner || hasPermission("editar_convocatorias");
 }
 
-/** Gestionar regla recurrente (editar, pausar): dueño o permisos de edición/creación. */
+/** Gestionar regla recurrente (editar, pausar): dueño o permiso global de edición. */
 export function canManageRecurrente(
   config: { creadoPorId?: number },
   hasPermission: HasPermissionFn,
@@ -112,7 +107,7 @@ export function canManageRecurrente(
   return canManageRecurrenteByPermission(config, hasPermission, userId);
 }
 
-/** Eliminar regla recurrente: dueño o permisos de edición/creación de convocatorias. */
+/** Eliminar regla recurrente: dueño o permiso global de edición. */
 export function canDeleteRecurrente(
   config: { creadoPorId?: number },
   hasPermission: HasPermissionFn,
@@ -163,8 +158,9 @@ export function getConvocatoriaCapabilities(
   const canDeletePerm = hasPermission("eliminar_convocatorias");
   const canDivide = canDivideTeams(hasPermission);
 
+  // El dueño organiza su propio evento aunque no tenga permisos globales.
   const canManageConvocatoria =
-    canEdit || canCancelPerm || canDeletePerm;
+    isOwner || canEdit || canCancelPerm || canDeletePerm;
   const convWithEstado =
     convocatoria?.estado != null
       ? (convocatoria as { creadoPorId?: number; estado: string })
@@ -182,7 +178,7 @@ export function getConvocatoriaCapabilities(
     ? canEditConvocatoria(convWithEstado, hasPermission, userId)
     : false;
   const isOpenForLineup = convocatoria?.estado === "ABIERTA";
-  const canManageLineup = canDivide && canManageConvocatoria && isOpenForLineup;
+  const canManageLineup = (canDivide || isOwner) && canManageConvocatoria && isOpenForLineup;
   const canManageAllAttendance = canEdit || isOwner;
   const canInviteGuests = hasPermission("invitar_externos");
   const canRespondSelf = hasPermission("responder_asistencia");
