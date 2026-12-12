@@ -62,8 +62,12 @@ public class ConvocatoriaService {
     @Transactional(readOnly = true)
     public List<ConvocatoriaResponse> findAllVisible() {
         Long userId = securityService.getCurrentUserId();
-        return convocatoriaRepository.findByEstadoNot(EstadoConvocatoria.BORRADOR).stream()
-                .filter(c -> convocatoriaAccessService.canView(c, userId))
+        // Los borradores solo los ve quien los creó: un jugador-organizador necesita ver los suyos.
+        java.util.stream.Stream<Convocatoria> propiosBorradores = convocatoriaRepository.findByCreadoPorId(userId).stream()
+                .filter(c -> c.getEstado() == EstadoConvocatoria.BORRADOR);
+        java.util.stream.Stream<Convocatoria> visibles = convocatoriaRepository.findByEstadoNot(EstadoConvocatoria.BORRADOR).stream()
+                .filter(c -> convocatoriaAccessService.canView(c, userId));
+        return java.util.stream.Stream.concat(propiosBorradores, visibles)
                 .map(c -> toResponse(c, true))
                 .toList();
     }

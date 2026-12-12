@@ -145,9 +145,10 @@ public class GrupoService {
         if (grupo.getCreadoPor().getId().equals(usuarioId)) {
             throw new com.event.backend.exception.BusinessException("No puedes quitar al creador del grupo.");
         }
-        grupo.getMiembros().removeIf(u -> u.getId().equals(usuarioId));
-        grupoJugadorRepository.deleteById(new GrupoJugadorId(grupoId, usuarioId));
-        grupo = grupoRepository.save(grupo);
+        grupoJugadorRepository.deleteMembresia(grupoId, usuarioId);
+        // El contexto se limpió tras el DELETE: se recarga el grupo con sus miembros actuales.
+        grupo = grupoRepository.findById(grupoId)
+                .orElseThrow(() -> new NotFoundException("Grupo no encontrado con id: " + grupoId));
         return toResponse(grupo);
     }
 
