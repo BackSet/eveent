@@ -63,6 +63,9 @@ public class SecurityConfig {
                 // Página pública de invitación: ver el partido y apuntarse/cancelar sin cuenta.
                 .requestMatchers(HttpMethod.GET, "/api/invitaciones/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/invitaciones/*/invitado", "/api/invitaciones/*/invitado/*/cancelar").permitAll()
+                // Enlace público de votación de horarios: ver y votar sin cuenta.
+                .requestMatchers(HttpMethod.GET, "/api/votaciones/publica/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/votaciones/publica/*/voto").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().denyAll()

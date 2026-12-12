@@ -20,6 +20,7 @@ import {
 import { Users, Search, Shirt, Shield, Calendar, Ban, Unlock, Eye } from "lucide-react";
 import { DeporteIcon } from "@/components/ui/page-icon";
 import { PageHeader } from "@/components/ui/page-header";
+import { VotacionesAbiertas } from "@/components/votacion/VotacionesAbiertas";
 import { SolicitudesGrupoPanel } from "@/components/grupos/SolicitudesGrupoPanel";
 import { PageIconKind } from "@/lib/iconography";
 import { formatDateTime } from "@/lib/formatDate";
@@ -176,6 +177,8 @@ export default function MisGruposPage() {
       )}
 
       <SolicitudesGrupoPanel onResolved={fetchData} />
+
+      <VotacionesAbiertas />
 
       {loading ? (
         <CardGridSkeleton count={4} columns={2} />

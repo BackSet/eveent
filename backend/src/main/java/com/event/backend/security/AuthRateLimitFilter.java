@@ -39,7 +39,12 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         if (!"POST".equalsIgnoreCase(request.getMethod())) return true;
         String path = request.getServletPath();
-        return !LIMITED_PATHS.contains(path) && !isInvitadoPath(path);
+        return !LIMITED_PATHS.contains(path) && !isInvitadoPath(path) && !isVotoPublicoPath(path);
+    }
+
+    /** Votos públicos por enlace: /api/votaciones/publica/{token}/voto. */
+    private static boolean isVotoPublicoPath(String path) {
+        return path.startsWith("/api/votaciones/publica/") && path.endsWith("/voto");
     }
 
     /** Altas y cancelaciones públicas de invitados: /api/invitaciones/{token}/invitado[/{id}/cancelar]. */

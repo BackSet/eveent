@@ -309,3 +309,49 @@ export interface UsuarioPosicionDto {
   deporteNombre: string;
   prioridad: number;
 }
+
+// ── Votación de horarios ────────────────────────────────────────────
+
+export type EstadoVotacion = "ABIERTA" | "PENDIENTE_DECISION" | "RESUELTA" | "CANCELADA";
+export type ModoCierreVotacion = "AUTOMATICO" | "MANUAL";
+
+export interface VotacionOpcion {
+  id: number;
+  fechaHora: string;
+  votos: number;
+  /** Nombres de quienes la marcaron (vacío en el enlace público). */
+  votantes: string[];
+  /** Ya pasó o es demasiado pronto: no se puede votar ni elegir. */
+  vencida: boolean;
+}
+
+export interface Votacion {
+  id: number;
+  /** Solo para quien la gestiona. */
+  token?: string | null;
+  titulo: string;
+  deporteId: number;
+  deporteNombre: string;
+  lugar?: string | null;
+  cupoMaximo: number;
+  duracionMinutos: number;
+  horasLimiteAntes?: number | null;
+  grupoId: number;
+  grupoNombre: string;
+  creadoPorId: number;
+  creadoPorNombre: string;
+  estado: EstadoVotacion;
+  modoCierre: ModoCierreVotacion;
+  cierraEn?: string | null;
+  fechaCreacion: string;
+  fechaCierre?: string | null;
+  opciones: VotacionOpcion[];
+  ganadoraIds: number[];
+  opcionGanadoraId?: number | null;
+  convocatoriaId?: number | null;
+  totalVotantes: number;
+  misOpciones: number[];
+  yaVote: boolean;
+  puedeGestionar: boolean;
+  puedeVotar: boolean;
+}
