@@ -25,6 +25,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { DashboardSkeleton, InlineRowsSkeleton } from "@/components/ui/page-skeletons";
 import { DeporteIcon } from "@/components/ui/page-icon";
 import { PageHeader } from "@/components/ui/page-header";
+import { VotacionesAbiertas } from "@/components/votacion/VotacionesAbiertas";
 import { PageIconKind } from "@/lib/iconography";
 import {
   Calendar,
@@ -265,6 +266,8 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      <VotacionesAbiertas />
 
       {nextEvent && (
         <section

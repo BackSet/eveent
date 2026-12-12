@@ -628,6 +628,69 @@ public class AsistenciaService {
         }
     }
 
+    // ── Votaciones de horario ───────────────────────────────────────────
+
+    /** Quien votó el horario ganador de una votación: con cuenta ({@code usuario}) o sin ella ({@code nombreExterno}). */
+    public record VotanteGanador(Usuario usuario, String nombreExterno) {}
+
+    /**
+     * Inscribe a la gente de una votación de horarios recién resuelta en su convocatoria (ya guardada).
+     * Quienes votaron el horario elegido quedan confirmados, por orden de voto, hasta llenar el cupo; el resto
+     * pasa a lista de espera. Los demás miembros del grupo quedan invitados como pendientes.
+     * No usa la sesión: lo puede llamar el cierre automático.
+     */
+    public void registrarDesdeVotacion(Convocatoria convocatoria, List<VotanteGanador> votantes,
+                                       java.util.Collection<Usuario> miembrosGrupo, Usuario organizador) {
+        LocalDateTime now = LocalDateTime.now();
+        int cupo = convocatoria.getCupoMaximo() != null ? convocatoria.getCupoMaximo() : 0;
+        int confirmados = 0;
+        Set<Long> inscritos = new java.util.HashSet<>();
+        List<Asistencia> nuevas = new java.util.ArrayList<>();
+
+        for (VotanteGanador v : votantes) {
+            Usuario usuario = v.usuario();
+            if (usuario != null && !inscritos.add(usuario.getId())) continue;
+            boolean suspendido = usuario != null && usuario.getFechaFinSuspension() != null
+                    && usuario.getFechaFinSuspension().isAfter(now);
+            EstadoAsistencia estado;
+            if (suspendido) {
+                estado = EstadoAsistencia.PENDIENTE;
+            } else if (cupo <= 0 || confirmados < cupo) {
+                estado = EstadoAsistencia.ASISTIRE;
+                confirmados++;
+            } else {
+                estado = EstadoAsistencia.LISTA_ESPERA;
+            }
+            nuevas.add(Asistencia.builder()
+                    .convocatoria(convocatoria)
+                    .usuario(usuario)
+                    .nombreExterno(usuario == null ? v.nombreExterno() : null)
+                    .invitadoPor(usuario == null ? organizador : null)
+                    .estado(estado)
+                    .fechaRespuesta(now)
+                    .build());
+        }
+
+        for (Usuario miembro : miembrosGrupo) {
+            if (!inscritos.add(miembro.getId())) continue;
+            Asistencia asistencia = Asistencia.builder()
+                    .convocatoria(convocatoria)
+                    .usuario(miembro)
+                    .estado(EstadoAsistencia.PENDIENTE)
+                    .build();
+            autoAceptacionService.enrichAsistenciaForAutoAccept(asistencia, miembro);
+            if (asistencia.getEstado() == EstadoAsistencia.ASISTIRE) {
+                if (cupo <= 0 || confirmados < cupo) {
+                    confirmados++;
+                } else {
+                    asistencia.setEstado(EstadoAsistencia.LISTA_ESPERA);
+                }
+            }
+            nuevas.add(asistencia);
+        }
+        asistenciaRepository.saveAll(nuevas);
+    }
+
     public List<AsistenciaResponse> bulkInvite(Long convocatoriaId, List<Long> usuarioIds) {
         Convocatoria convocatoria = convocatoriaRepository.findById(convocatoriaId)
                 .orElseThrow(() -> new NotFoundException("Convocatoria no encontrada"));

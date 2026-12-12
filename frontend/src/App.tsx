@@ -26,6 +26,8 @@ const RolesPage = lazy(() => import('./pages/RolesPage'))
 const PermisosPage = lazy(() => import('./pages/PermisosPage'))
 const InvitacionPage = lazy(() => import('./pages/InvitacionPage'))
 const PartidoRapidoPage = lazy(() => import('./pages/PartidoRapidoPage'))
+const VotacionDetailPage = lazy(() => import('./pages/VotacionDetailPage'))
+const VotacionPublicaPage = lazy(() => import('./pages/VotacionPublicaPage'))
 
 function PageLoader() {
   return (
@@ -70,6 +72,7 @@ function AppWithApiSetup() {
           <Route path="/completar-perfil" element={<CompletarPerfilPage />} />
           {/* Pública: invitación por enlace o QR, con o sin cuenta */}
           <Route path="/i/:token" element={<InvitacionPage />} />
+          <Route path="/v/:token" element={<VotacionPublicaPage />} />
           <Route
             element={
               <ProtectedRoute>
@@ -98,6 +101,7 @@ function AppWithApiSetup() {
             <Route path="/convocatorias/recurrentes/:id/edit" element={
               <ProtectedRoute requiredPermission="crear_convocatorias"><ConvocatoriaFormPage recurrente /></ProtectedRoute>
             } />
+            <Route path="/votaciones/:id" element={<VotacionDetailPage />} />
             <Route path="/mis-asistencias" element={<MisAsistenciasPage />} />
             <Route path="/perfil" element={<PerfilPage />} />
             <Route path="/usuarios" element={

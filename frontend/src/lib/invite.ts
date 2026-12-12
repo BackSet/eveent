@@ -18,6 +18,73 @@ export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+// ── Votación de horarios por enlace ──
+
+const VOTANTE_TOKEN_KEY = "event:votanteToken";
+
+export function votacionUrl(token: string): string {
+  return `${window.location.origin}/v/${encodeURIComponent(token)}`;
+}
+
+export function votacionShareText(titulo: string, url: string): string {
+  return `¿Qué horario te viene mejor para "${titulo}"? Vota aquí: ${url}`;
+}
+
+/** Identificador aleatorio de este navegador para poder cambiar el voto sin cuenta. */
+export function getVotanteToken(): string {
+  try {
+    let t = localStorage.getItem(VOTANTE_TOKEN_KEY);
+    if (!t) {
+      const bytes = crypto.getRandomValues(new Uint8Array(24));
+      t = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(VOTANTE_TOKEN_KEY, t);
+    }
+    return t;
+  } catch {
+    return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+}
+
+const VOTO_NOMBRE_KEY = "event:votanteNombre";
+
+export function getVotanteNombre(): string {
+  try {
+    return localStorage.getItem(VOTO_NOMBRE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveVotanteNombre(nombre: string) {
+  try {
+    localStorage.setItem(VOTO_NOMBRE_KEY, nombre);
+  } catch {
+    /* ignorar */
+  }
+}
+
+/** Mis opciones votadas sin cuenta, por token de votación (el servidor no las devuelve al recargar). */
+const VOTOS_KEY = "event:votosPublicos";
+
+export function getVotoPublico(token: string): number[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(VOTOS_KEY) ?? "{}");
+    return Array.isArray(all?.[token]) ? all[token] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveVotoPublico(token: string, opcionIds: number[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(VOTOS_KEY) ?? "{}") || {};
+    all[token] = opcionIds;
+    localStorage.setItem(VOTOS_KEY, JSON.stringify(all));
+  } catch {
+    /* ignorar */
+  }
+}
+
 // ── Volver a la invitación después de iniciar sesión / registrarse ──
 
 export function setPendingInvite(path: string) {
@@ -33,7 +100,7 @@ export function takePendingInvite(): string | null {
   try {
     const path = sessionStorage.getItem(PENDING_INVITE_KEY);
     sessionStorage.removeItem(PENDING_INVITE_KEY);
-    return path && path.startsWith("/i/") ? path : null;
+    return path && (path.startsWith("/i/") || path.startsWith("/v/")) ? path : null;
   } catch {
     return null;
   }
