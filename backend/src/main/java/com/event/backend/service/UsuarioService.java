@@ -2,6 +2,7 @@ package com.event.backend.service;
 
 import com.event.backend.dto.usuario.AutoAceptacionRequest;
 import com.event.backend.dto.usuario.AutoAceptacionResponse;
+import com.event.backend.dto.usuario.ContrasenaTemporalResponse;
 import com.event.backend.dto.usuario.PasswordChangeRequest;
 import com.event.backend.dto.usuario.SuspensionRequest;
 import com.event.backend.dto.usuario.UsuarioProfileRequest;
@@ -25,6 +26,7 @@ import com.event.backend.repository.UsuarioRolRepository;
 import com.event.backend.repository.RolPermisoRepository;
 import com.event.backend.repository.UsuarioPosicionRepository;
 import com.event.backend.repository.PosicionesDeporteRepository;
+import com.event.backend.security.GeneradorContrasenas;
 import com.event.backend.security.SecurityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
@@ -47,6 +49,7 @@ public class UsuarioService {
     private final RolesSistemaRepository rolesSistemaRepository;
     private final RolPermisoRepository rolPermisoRepository;
     private final PasswordEncoder passwordEncoder;
+    private final GeneradorContrasenas generadorContrasenas;
     private final UsuarioPosicionRepository usuarioPosicionRepository;
     private final PosicionesDeporteRepository posicionesDeporteRepository;
     private final SecurityService securityService;
@@ -171,13 +174,19 @@ public class UsuarioService {
         usuarioRepository.save(usuario);
     }
 
-    public UsuarioResponse changePasswordByAdmin(Long id, String newPassword) {
+    /** Sustituye la contraseña de otra persona por una temporal; la anterior deja de servir. */
+    @CacheEvict(value = "userDetails", allEntries = true)
+    public ContrasenaTemporalResponse generarContrasenaTemporal(Long id) {
+        if (id.equals(securityService.getCurrentUserId())) {
+            throw new BusinessException("Cambia tu contraseña en Mi perfil.");
+        }
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado con id: " + id));
 
-        usuario.setPasswordHash(passwordEncoder.encode(newPassword));
+        String contrasena = generadorContrasenas.generar();
+        usuario.setPasswordHash(passwordEncoder.encode(contrasena));
         usuario = usuarioRepository.save(usuario);
-        return toResponse(usuario);
+        return new ContrasenaTemporalResponse(toResponse(usuario), contrasena);
     }
 
     @CacheEvict(value = "userDetails", allEntries = true)
@@ -233,17 +242,18 @@ public class UsuarioService {
     }
 
     @CacheEvict(value = "userDetails", allEntries = true)
-    public UsuarioResponse create(UsuarioResponse request) {
+    public ContrasenaTemporalResponse create(UsuarioResponse request) {
         if (usuarioRepository.existsByEmail(request.getEmail())) {
             throw new ConflictException("El email ya esta registrado");
         }
 
+        String contrasena = generadorContrasenas.generar();
         Usuario usuario = usuarioRepository.save(Usuario.builder()
                 .nombre(request.getNombre())
                 .email(request.getEmail())
                 .username(request.getUsername())
                 .numeroCamiseta(request.getNumeroCamiseta())
-                .passwordHash(passwordEncoder.encode("Temporal123!"))
+                .passwordHash(passwordEncoder.encode(contrasena))
                 .activo(true)
                 .build());
 
@@ -266,7 +276,7 @@ public class UsuarioService {
 
         usuarioRolRepository.saveAll(newRoles);
 
-        return toResponse(usuario);
+        return new ContrasenaTemporalResponse(toResponse(usuario), contrasena);
     }
 
     @CacheEvict(value = "userDetails", allEntries = true)

@@ -6,6 +6,7 @@ import com.event.backend.service.AuthService;
 
 import com.event.backend.dto.usuario.AutoAceptacionRequest;
 import com.event.backend.dto.usuario.AutoAceptacionResponse;
+import com.event.backend.dto.usuario.ContrasenaTemporalResponse;
 import com.event.backend.dto.usuario.PasswordChangeRequest;
 import com.event.backend.dto.usuario.SuspensionRequest;
 import com.event.backend.dto.usuario.UsuarioProfileRequest;
@@ -108,8 +109,15 @@ public class UsuarioController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('crear_usuarios')")
-    public ResponseEntity<UsuarioResponse> create(@Valid @RequestBody UsuarioResponse request) {
+    public ResponseEntity<ContrasenaTemporalResponse> create(@Valid @RequestBody UsuarioResponse request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.create(request));
+    }
+
+    /** Quien puede repartir roles ya manda sobre cualquier cuenta; con menos permisos se podría tomar la de un administrador. */
+    @PostMapping("/{id}/contrasena-temporal")
+    @PreAuthorize("hasAuthority('gestionar_roles')")
+    public ResponseEntity<ContrasenaTemporalResponse> generarContrasenaTemporal(@PathVariable Long id) {
+        return ResponseEntity.ok(usuarioService.generarContrasenaTemporal(id));
     }
 
     @PutMapping("/{id}")
