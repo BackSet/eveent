@@ -1,7 +1,7 @@
 import { CalendarPlus, Repeat } from "lucide-react";
 import type { Convocatoria } from "@/types";
 import { Button } from "@/components/ui/button";
-import { formatDateTime, formatDiaLargo, formatTime } from "@/lib/formatDate";
+import { formatDateTime, formatTime } from "@/lib/formatDate";
 import { downloadIcs } from "@/lib/invite";
 
 const CATEGORIAS: Record<string, string> = {
@@ -23,11 +23,9 @@ function quienPuedeEntrar(conv: Convocatoria): string {
 /** Los datos del partido que no hacen falta a primera vista. */
 export function PartidoDetalles({ conv, conCalendario }: { conv: Convocatoria; conCalendario: boolean }) {
   const datos: [string, string | null | undefined | false][] = [
-    ["Día", formatDiaLargo(conv.fechaHora)],
     ["Hora", conv.fechaHora && `${formatTime(conv.fechaHora)}${conv.fechaHoraFin ? ` a ${formatTime(conv.fechaHoraFin)}` : ""}`],
-    ["Lugar", conv.lugar],
     ["Confirmar hasta", conv.fechaLimiteInscripcion && formatDateTime(conv.fechaLimiteInscripcion)],
-    ["Plazas", conv.cupoMaximo ? `${conv.cupoMaximo}${conv.modoFormacion === "EQUIPOS_POR_GRUPO" ? " por equipo" : ""}` : "Sin límite"],
+    ["Plazas", conv.modoFormacion === "EQUIPOS_POR_GRUPO" && conv.cupoMaximo ? `${conv.cupoMaximo} por equipo` : !conv.cupoMaximo && "Sin límite"],
     ["Tipo", conv.categoria && (CATEGORIAS[conv.categoria.toUpperCase()] ?? conv.categoria)],
     ["Quién puede ir", quienPuedeEntrar(conv)],
     ["Organiza", conv.creadoPorNombre],

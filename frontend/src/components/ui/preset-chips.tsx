@@ -14,13 +14,13 @@ interface PresetChipsProps {
   label?: string;
 }
 
-/** Botón de opción o filtro: contorno en reposo, naranja suave cuando está elegido. */
+/** Botón de opción o filtro: gris suave en reposo, tinta cuando está elegido. */
 export const chipClass = (active: boolean, className?: string) =>
   cn(
-    "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11",
+    "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11",
     active
-      ? "border-primary-text bg-primary-soft text-primary-text"
-      : "border-input bg-card text-foreground hover:bg-accent",
+      ? "bg-foreground text-background"
+      : "bg-muted text-foreground hover:bg-accent",
     className
   );
 

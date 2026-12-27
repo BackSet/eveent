@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, Plus, Send } from "lucide-react";
+import { Plus, Send } from "lucide-react";
 import api from "@/services/api";
 import type { ConfiguracionRecurrente, Convocatoria } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,20 +10,17 @@ import { Button } from "@/components/ui/button";
 import { Buscador } from "@/components/ui/buscador";
 import { PageHeader } from "@/components/ui/page-header";
 import { PartidosSkeleton } from "@/components/ui/page-skeletons";
-import { PresetChips } from "@/components/ui/preset-chips";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { PartidoCard } from "@/components/partido/PartidoCard";
+import { ListaPartidos, PartidoCard } from "@/components/partido/PartidoCard";
 import { PartidoFijoCard } from "@/components/partido/PartidoFijoCard";
 import { PartidoMenu } from "@/components/partido/PartidoMenu";
 import { isBorradorConFechaPasada, puedePublicarBorrador } from "@/lib/convocatoriaDraft";
 import {
   buildConvocatoriaSections,
-  matchesQuickFilter,
-  QUICK_FILTER_LABELS,
-  type ConvocatoriaQuickFilter,
+  isPastConvocatoria,
 } from "@/lib/convocatoriaList";
 import { getApiErrorMessage } from "@/lib/constants";
 import {
@@ -34,11 +31,12 @@ import {
   canPublishConvocatoria,
   filterConvocatoriasForUser,
 } from "@/lib/permissions";
-import { cn, logError } from "@/lib/utils";
+import { logError } from "@/lib/utils";
 
-const GRID = "grid gap-3 md:grid-cols-2 xl:grid-cols-3";
+type Vista = "proximos" | "historial" | "borradores" | "fijos";
 
-type Vista = "partidos" | "fijos";
+/** Con menos partidos que estos se encuentra antes mirando que buscando. */
+const MIN_PARA_BUSCAR = 8;
 
 const contiene = (q: string, ...textos: (string | null | undefined)[]) =>
   textos.some((t) => t?.toLowerCase().includes(q));
@@ -53,13 +51,12 @@ export default function ConvocatoriasPage() {
   const [loading, setLoading] = useState(true);
   const [loadingRecurrentes, setLoadingRecurrentes] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
-  const [filtro, setFiltro] = useState<ConvocatoriaQuickFilter>("PROXIMAS");
-  const [verPasados, setVerPasados] = useState(false);
   const [busqueda, setBusqueda] = useState("");
 
   const canCreate = canCreateConvocatorias(hasPermission);
   const organiza = canCreate || canManageConvocatoriasGlobally(hasPermission);
-  const vista: Vista = canCreate && params.get("vista") === "fijos" ? "fijos" : "partidos";
+  const vistas: Vista[] = ["proximos", "historial", ...(organiza ? (["borradores"] as const) : []), ...(canCreate ? (["fijos"] as const) : [])];
+  const vista = vistas.find((v) => v === params.get("vista")) ?? "proximos";
   const suspendido = !!user?.fechaFinSuspension && new Date(user.fechaFinSuspension) > new Date();
   const q = busqueda.trim().toLowerCase();
 
@@ -131,30 +128,22 @@ export default function ConvocatoriasPage() {
     }
   };
 
-  const secciones = useMemo(
-    () =>
-      buildConvocatoriaSections(
-        convocatorias.filter((c) => !q || contiene(q, c.titulo, c.lugar, c.deporteNombre, c.grupoNombre)),
-        filtro,
-        { includeBorradores: organiza }
-      ),
-    [convocatorias, q, filtro, organiza]
-  );
+  const secciones = useMemo(() => {
+    const visibles = convocatorias.filter((c) => !q || contiene(q, c.titulo, c.lugar, c.deporteNombre, c.grupoNombre));
+    if (vista === "historial") return buildConvocatoriaSections(visibles.filter((c) => c.estado !== "BORRADOR"), "PASADAS");
+    if (vista === "borradores")
+      return [...buildConvocatoriaSections(visibles, "BORRADORES"), ...buildConvocatoriaSections(visibles, "VENCIDOS")];
+    return buildConvocatoriaSections(visibles.filter((c) => !isPastConvocatoria(c)), "PROXIMAS");
+  }, [convocatorias, q, vista]);
   const total = secciones.reduce((n, s) => n + s.items.length, 0);
 
-  const filtros = useMemo(() => {
-    const cuenta = (f: ConvocatoriaQuickFilter) => convocatorias.filter((c) => matchesQuickFilter(c, f)).length;
-    const ids: ConvocatoriaQuickFilter[] = ["PROXIMAS", "SEMANA"];
-    if (organiza && cuenta("BORRADORES")) ids.push("BORRADORES");
-    if (organiza && cuenta("VENCIDOS")) ids.push("VENCIDOS");
-    ids.push("PASADAS", "TODAS");
-    return ids.map((id) => ({
-      id,
-      label:
-        id === "BORRADORES" || id === "VENCIDOS" ? `${QUICK_FILTER_LABELS[id]} (${cuenta(id)})` : QUICK_FILTER_LABELS[id],
-      onClick: () => setFiltro(id),
-    }));
-  }, [convocatorias, organiza]);
+  const borradores = convocatorias.filter((c) => c.estado === "BORRADOR").length;
+  const enLaVista =
+    vista === "fijos"
+      ? recurrentes.length
+      : vista === "borradores"
+        ? borradores
+        : convocatorias.filter((c) => c.estado !== "BORRADOR" && isPastConvocatoria(c) === (vista === "historial")).length;
 
   const fijos = recurrentes.filter((r) => !q || contiene(q, r.titulo, r.lugar, r.deporteNombre));
 
@@ -170,11 +159,11 @@ export default function ConvocatoriasPage() {
         menu={<PartidoMenu conv={conv} acciones={acciones} />}
         accion={
           publicable && puedePublicarBorrador(conv) ? (
-            <Button className="w-full" onClick={() => acciones.publicar(conv)}>
+            <Button size="sm" variant="outline" className="w-full" onClick={() => acciones.publicar(conv)}>
               <Send aria-hidden /> Publicar
             </Button>
           ) : publicable && isBorradorConFechaPasada(conv) ? (
-            <Button asChild variant="outline" className="w-full">
+            <Button asChild size="sm" variant="outline" className="w-full">
               <Link to={`/convocatorias/${conv.id}/edit`}>Cambiar la fecha</Link>
             </Button>
           ) : undefined
@@ -204,7 +193,7 @@ export default function ConvocatoriasPage() {
   ) : total === 0 ? (
     q ? (
       <EmptyState title="Nada coincide con tu búsqueda" description="Prueba con otra palabra." action={limpiarBusqueda} />
-    ) : filtro === "PROXIMAS" ? (
+    ) : vista === "proximos" ? (
       <EmptyState
         title="No hay partidos por delante"
         description={canCreate ? "Crea uno en un minuto y comparte el enlace." : "Cuando alguien te convoque, lo verás aquí."}
@@ -220,44 +209,25 @@ export default function ConvocatoriasPage() {
       />
     ) : (
       <EmptyState
-        title="Aquí no hay nada"
-        description="No hay partidos con este filtro."
-        action={
-          <Button variant="outline" onClick={() => setFiltro("PROXIMAS")}>
-            Ver los próximos
-          </Button>
+        title={vista === "historial" ? "Aún no hay historial" : "No tienes borradores"}
+        description={
+          vista === "historial" ? "Los partidos jugados quedan guardados aquí." : "Los partidos que guardes sin publicar salen aquí."
         }
       />
     )
   ) : (
-    <div className="space-y-6">
-      {secciones.map((seccion) => {
-        const plegable = seccion.id === "PASADAS" && filtro === "TODAS";
-        const abierta = !plegable || verPasados;
-        return (
-          <section key={seccion.id} aria-label={seccion.label} className="space-y-3">
-            {plegable ? (
-              <button
-                type="button"
-                aria-expanded={abierta}
-                onClick={() => setVerPasados((v) => !v)}
-                className="flex min-h-11 items-center gap-2 rounded-md"
-              >
-                <span className="titulo-seccion">{seccion.label}</span>
-                <span className="text-muted-foreground">{seccion.items.length}</span>
-                <ChevronDown size={20} className={cn("transition-transform", abierta && "rotate-180")} aria-hidden />
-              </button>
-            ) : (
-              <h2 className="titulo-seccion">{seccion.label}</h2>
-            )}
-            {abierta && <div className={GRID}>{seccion.items.map(tarjeta)}</div>}
-          </section>
-        );
-      })}
+    <div className="space-y-8">
+      {secciones.map((seccion) => (
+        <section key={seccion.id} aria-label={seccion.label} className="space-y-3">
+          {/* Con un solo grupo, la pestaña ya dice lo que es. */}
+          {(secciones.length > 1 || vista === "proximos") && <h2 className="font-sans font-semibold tracking-normal">{seccion.label}</h2>}
+          <ListaPartidos>{seccion.items.map(tarjeta)}</ListaPartidos>
+        </section>
+      ))}
     </div>
   );
 
-  const buscador = (
+  const buscador = enLaVista >= MIN_PARA_BUSCAR && (
     <Buscador label="Buscar partidos" placeholder="Nombre, lugar o deporte" value={busqueda} onChange={setBusqueda} className="sm:max-w-xs" />
   );
 
@@ -268,7 +238,7 @@ export default function ConvocatoriasPage() {
         actionsDesdeTableta
         actions={
           canCreate ? (
-            <Button asChild variant="outline" >
+            <Button asChild variant="outline">
               <Link to={vista === "fijos" ? "/convocatorias/recurrentes/new" : "/convocatorias/rapido"}>
                 <Plus aria-hidden /> {vista === "fijos" ? "Crear partido fijo" : "Crear partido"}
               </Link>
@@ -281,33 +251,34 @@ export default function ConvocatoriasPage() {
         value={vista}
         onValueChange={(v) => {
           setBusqueda("");
-          setParams(v === "fijos" ? { vista: "fijos" } : {}, { replace: true });
+          setParams(v === "proximos" ? {} : { vista: v }, { replace: true });
         }}
       >
-        {canCreate && (
-          <TabsList aria-label="Qué partidos ver">
-            <TabsTrigger value="partidos">Partidos</TabsTrigger>
-            <TabsTrigger value="fijos">
-              Se repiten <span className="font-normal tabular-nums">{recurrentes.length || ""}</span>
+        <TabsList aria-label="Qué partidos ver">
+          <TabsTrigger value="proximos">Próximos</TabsTrigger>
+          <TabsTrigger value="historial">Historial</TabsTrigger>
+          {organiza && (
+            <TabsTrigger value="borradores">
+              Borradores <span className="font-normal tabular-nums">{borradores || ""}</span>
             </TabsTrigger>
-          </TabsList>
+          )}
+          {canCreate && <TabsTrigger value="fijos">Se repiten</TabsTrigger>}
+        </TabsList>
+
+        {vista !== "fijos" && (
+          <TabsContent value={vista} className="mt-6 space-y-6">
+            {buscador}
+            {listaPartidos}
+          </TabsContent>
         )}
 
-        <TabsContent value="partidos" className="space-y-6">
-          <div className="flex flex-col-reverse gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <PresetChips label="Filtrar partidos" activeId={filtro} options={filtros} />
-            {buscador}
-          </div>
-          {listaPartidos}
-        </TabsContent>
-
         {canCreate && (
-          <TabsContent value="fijos" className="space-y-6">
-            {recurrentes.length > 0 && buscador}
+          <TabsContent value="fijos" className="mt-6 space-y-6">
+            {buscador}
             {loadingRecurrentes ? (
               <PartidosSkeleton count={3} />
             ) : fijos.length > 0 ? (
-              <div className={GRID}>
+              <ListaPartidos>
                 {fijos.map((regla) => (
                   <PartidoFijoCard
                     key={regla.id}
@@ -318,7 +289,7 @@ export default function ConvocatoriasPage() {
                     onEliminar={() => eliminarFijo(regla)}
                   />
                 ))}
-              </div>
+              </ListaPartidos>
             ) : q ? (
               <EmptyState title="Nada coincide con tu búsqueda" description="Prueba con otra palabra." action={limpiarBusqueda} />
             ) : (

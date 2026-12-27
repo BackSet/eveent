@@ -20,7 +20,7 @@ export function SelectorLateral({ label, items, activoId, onSelect }: SelectorLa
             onClick={() => onSelect(item.id)}
             className={cn(
               "flex min-h-11 w-full max-w-64 items-center gap-3 rounded-lg border px-4 py-2.5 text-left lg:max-w-none",
-              item.id === activoId ? "border-primary-text bg-primary-soft" : "border-border bg-card hover:bg-accent"
+              item.id === activoId ? "border-foreground bg-card" : "border-border bg-card hover:bg-muted/50"
             )}
           >
             {item.icono}

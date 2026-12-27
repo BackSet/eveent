@@ -200,6 +200,7 @@ Documentación de endpoints: controladores en `backend/src/main/java/com/event/b
 - Identidad propia: verde cancha y naranja, letra Archivo (incluida en `frontend/src/assets/fonts`). Los colores y medidas son variables de `frontend/src/index.css`; no uses valores sueltos.
 - El nombre de la app sale de `VITE_APP_NAME` (ver `frontend/src/lib/brand.ts`). El logotipo está en `frontend/src/components/Logo.tsx`.
 - En los textos se habla de **partidos**, **voy / no voy** y **equipos**; en el código y la API siguen siendo convocatorias, asistencias y bandos.
+- Pantallas limpias: un solo botón naranja por pantalla, listas en filas en vez de tarjetas y solo el texto que hace falta para decidir.
 - Navegación: barra inferior en el teléfono, riel de iconos en la tableta y barra lateral en la computadora.
 - **Skeletons** en cargas iniciales; spinners solo en acciones de botón.
 - **Iconografía** centralizada en `frontend/src/lib/iconography.tsx` (Lucide).

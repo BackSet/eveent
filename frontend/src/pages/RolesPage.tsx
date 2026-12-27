@@ -154,7 +154,6 @@ export default function RolesPage() {
     <div className="page-shell space-y-6">
       <PageHeader
         title="Roles"
-        description="Cada rol junta permisos. Lo asignas a una persona y puede hacer todo eso."
         actions={
           <Button onClick={() => openDialog()}>
             <Plus aria-hidden /> Crear rol

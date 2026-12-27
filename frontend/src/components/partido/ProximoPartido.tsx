@@ -1,12 +1,10 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, MapPin } from "lucide-react";
 import type { Convocatoria } from "@/types";
 import { Cancha } from "@/components/partido/Cancha";
 import { CupoMeter } from "@/components/partido/CupoMeter";
 import { RsvpButtons, type Respuesta } from "@/components/partido/RsvpButtons";
 import { puedeResponder } from "@/components/partido/PartidoCard";
-import { DeporteIcon } from "@/components/ui/page-icon";
-import { Button } from "@/components/ui/button";
+import { resumenPartido } from "@/lib/convocatoriaList";
 import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { deadlineCountdown } from "@/lib/invite";
 
@@ -27,30 +25,23 @@ export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: Prox
     <Cancha aria-labelledby="proximo-partido">
       <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_18rem] md:items-end lg:p-8">
         <div className="min-w-0">
-          <p className="text-sm font-semibold">
-            {conv.estado === "EN_PROGRESO" ? "Se está jugando" : "Tu próximo partido"}
+          <p className="font-semibold">
+            {conv.estado === "EN_PROGRESO"
+              ? "Se está jugando"
+              : dia === "Hoy" || dia === "Mañana"
+                ? dia
+                : formatDiaLargo(conv.fechaHora)}
           </p>
-          <p className="marcador mt-3 text-[3.25rem] leading-none sm:text-6xl">
+          <p className="marcador mt-2 text-[3.25rem] leading-none sm:text-6xl">
             {conv.fechaHora ? formatTime(conv.fechaHora) : "--:--"}
           </p>
-          <p className="mt-2 text-base font-semibold">
-            {dia === "Hoy" || dia === "Mañana" ? dia : formatDiaLargo(conv.fechaHora)}
-          </p>
           <h2 id="proximo-partido" className="mt-4 break-words text-xl font-bold">
-            <Link to={`/convocatorias/${conv.id}`} className="rounded-sm underline-offset-4 hover:underline">
+            {/* Todo el panel lleva al partido; los botones quedan por encima. */}
+            <Link to={`/convocatorias/${conv.id}`} className="after:absolute after:inset-0">
               {conv.titulo}
             </Link>
           </h2>
-          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <li className="flex items-center gap-1.5">
-              <DeporteIcon nombre={conv.deporteNombre} className="text-current" /> {conv.deporteNombre}
-            </li>
-            {conv.lugar && (
-              <li className="flex items-center gap-1.5">
-                <MapPin size={16} aria-hidden /> {conv.lugar}
-              </li>
-            )}
-          </ul>
+          <p className="text-sm">{resumenPartido(conv)}</p>
         </div>
 
         <div className="grid gap-4">
@@ -66,16 +57,10 @@ export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: Prox
               disabled={bloqueado}
               titulo={conv.titulo}
               onResponder={(r) => onResponder(conv, r)}
+              className="relative z-10"
             />
           )}
-          <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 text-sm">
-            <span>{cierre}</span>
-            <Button asChild variant="ghost" size="sm" className="-mr-3 text-cal hover:bg-cal/10">
-              <Link to={`/convocatorias/${conv.id}`}>
-                Ver quién va <ArrowRight aria-hidden />
-              </Link>
-            </Button>
-          </div>
+          {cierre && <p className="text-sm">{cierre}</p>}
         </div>
       </div>
     </Cancha>

@@ -18,7 +18,8 @@ interface RsvpButtonsProps {
   completo?: boolean;
   /** Para lectores de pantalla cuando hay varios partidos en la lista. */
   titulo?: string;
-  size?: "default" | "lg";
+  /** En una lista: compacto y sin naranja, que se reserva para el partido principal. */
+  size?: "sm" | "default" | "lg";
   className?: string;
 }
 
@@ -49,7 +50,7 @@ export function RsvpButtons({
     >
       <Button
         size={size}
-        variant={voy ? "voy" : noVoy ? "outline" : "default"}
+        variant={voy ? "voy" : noVoy || size === "sm" ? "outline" : "default"}
         aria-pressed={voy}
         disabled={bloqueado || (cerrado && !voy)}
         onClick={() => !voy && onResponder("ASISTIRE")}

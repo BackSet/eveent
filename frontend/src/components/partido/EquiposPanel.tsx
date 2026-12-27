@@ -143,15 +143,7 @@ export function EquiposPanel({ conv, asistencias, bandos, puedeOrganizar, onCamb
   return (
     <div className="space-y-4">
       {puedeOrganizar && (
-        <div className="grid gap-4 rounded-lg border border-border bg-card p-4">
-          <div>
-            <h3 className="font-semibold">{porGrupos ? "Un equipo por grupo" : "Armar equipos parejos"}</h3>
-            <p className="text-sm text-muted-foreground">
-              {porGrupos
-                ? `Cada grupo juega como un equipo${conv.cupoMaximo ? `, con ${conv.cupoMaximo} plazas cada uno` : ""}. Si se llena, el resto queda en espera.`
-                : `Repartimos a los ${van.length} que van según sus posiciones. Después puedes mover a quien quieras.`}
-            </p>
-          </div>
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             {!porGrupos && (
               <>
@@ -169,14 +161,14 @@ export function EquiposPanel({ conv, asistencias, bandos, puedeOrganizar, onCamb
                     ))}
                   </select>
                 </label>
-                <Button onClick={armar} variant={repartidos ? "outline" : "default"} disabled={armando || faltanParaArmar > 0}>
+                <Button onClick={armar} variant="outline" disabled={armando || faltanParaArmar > 0}>
                   {armando ? <Spinner /> : <Shuffle aria-hidden />}
                   {repartidos ? "Volver a armar" : "Armar equipos"}
                 </Button>
               </>
             )}
-            <Button variant="outline" onClick={onNuevoEquipo}>
-              <Plus aria-hidden /> Añadir equipo
+            <Button variant="ghost" className="px-3" aria-label="Añadir equipo" onClick={onNuevoEquipo}>
+              <Plus aria-hidden /> Equipo
             </Button>
           </div>
           {!porGrupos && faltanParaArmar > 0 && (
@@ -194,11 +186,11 @@ export function EquiposPanel({ conv, asistencias, bandos, puedeOrganizar, onCamb
         <>
           {repartidos && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={copiar}>
+              <Button variant="ghost" size="sm" className="-ml-3.5" onClick={copiar}>
                 <Copy aria-hidden /> Copiar para el chat
               </Button>
               {puedeCompartir && (
-                <Button variant="outline" size="sm" onClick={compartir}>
+                <Button variant="ghost" size="sm" onClick={compartir}>
                   <Share2 aria-hidden /> Compartir
                 </Button>
               )}
