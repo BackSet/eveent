@@ -1,19 +1,18 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- CSS crítico: evita destello sin estilo antes de que cargue el bundle -->
     <style id="critical-css">
-      html { color-scheme: dark; }
-      html.dark,
-      html.dark body {
+      html { color-scheme: light; background-color: #f4f7f1; }
+      html.dark { color-scheme: dark; background-color: #0b1512; }
+      @media (prefers-color-scheme: dark) {
+        html:not(.light) { background-color: #0b1512; }
+      }
+      html body {
         margin: 0;
-        background-color: hsl(240, 10%, 3.9%);
-        color: hsl(240, 10%, 92%);
         min-height: 100dvh;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
       }
       #root {
         min-height: 100dvh;
@@ -25,22 +24,22 @@
         visibility: visible;
       }
     </style>
-    <title>__SEO_APP_NAME__ - Gestión Deportiva</title>
+    <title>__SEO_APP_NAME__ · Partidos sin perseguir a nadie</title>
     <meta name="description" content="__SEO_APP_DESCRIPTION__" />
-    <meta name="theme-color" content="#09090b" />
+    <meta name="theme-color" content="#f4f7f1" />
     <!-- App instalable en teléfonos y escritorio -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Event" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="__SEO_APP_NAME__" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="canonical" href="__SEO_SITE_URL__/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="__SEO_APP_NAME__" />
-    <meta property="og:title" content="__SEO_APP_NAME__ - Gestión de convocatorias deportivas" />
+    <meta property="og:title" content="__SEO_APP_NAME__ · Partidos sin perseguir a nadie" />
     <meta property="og:description" content="__SEO_APP_DESCRIPTION__" />
     <meta property="og:url" content="__SEO_SITE_URL__/" />
     <meta property="og:image" content="__SEO_SITE_URL__/og-image.png" />
@@ -50,19 +49,11 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="__SEO_APP_NAME__ - Gestión de convocatorias deportivas" />
+    <meta name="twitter:title" content="__SEO_APP_NAME__ · Partidos sin perseguir a nadie" />
     <meta name="twitter:description" content="__SEO_APP_DESCRIPTION__" />
     <meta name="twitter:image" content="__SEO_SITE_URL__/og-image.png" />
 
     __SEO_GOOGLE_VERIFICATION_META__
-
-    <!-- Fuentes: display=optional evita saltos de diseño. Sin handlers inline (bloqueados por la CSP). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=optional"
-    />
   </head>
   <body>
     <div id="root"></div>

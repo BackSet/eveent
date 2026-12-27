@@ -15,7 +15,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
       <div className="relative">
         {leftIcon && (
           <span
-            className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-muted-foreground/50"
+            className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-muted-foreground"
             aria-hidden
           >
             {leftIcon}
@@ -24,17 +24,17 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
         <Input
           ref={ref}
           type={visible ? "text" : "password"}
-          className={cn(leftIcon && "pl-9", "pr-10", className)}
+          className={cn(leftIcon && "pl-10", "pr-11", className)}
           {...props}
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground/60 hover:text-foreground transition-colors rounded-r-xl"
+          className="absolute inset-y-0 right-0 flex items-center w-11 justify-center rounded-md text-muted-foreground hover:text-foreground"
           aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
           aria-pressed={visible}
         >
-          {visible ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
+          {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
         </button>
       </div>
     );

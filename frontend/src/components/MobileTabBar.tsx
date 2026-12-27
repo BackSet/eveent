@@ -1,27 +1,19 @@
 import { memo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ClipboardCheck, LayoutDashboard, Megaphone, Menu, UserCircle, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardCheck, House, Menu, Plus, UsersRound, type LucideIcon } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { isNavItemActive } from "@/lib/iconography";
+import { canCreateConvocatorias } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
-type TabItem = { path: string; label: string; icon: LucideIcon };
-
-const TABS: TabItem[] = [
-  { path: "/dashboard", label: "Inicio", icon: LayoutDashboard },
-  { path: "/convocatorias", label: "Partidos", icon: Megaphone },
-  { path: "/mis-asistencias", label: "Asistencias", icon: ClipboardCheck },
-  { path: "/perfil", label: "Perfil", icon: UserCircle },
-];
-
-function isActive(path: string, current: string) {
-  return path === "/dashboard" ? current === path : current.startsWith(path);
-}
+type TabItem = { path: string; label: string; icon: LucideIcon; crear?: boolean };
 
 const tabClass =
-  "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
+  "flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-md px-1 text-xs font-semibold focus-visible:outline-offset-[-2px]";
 
 /**
- * Barra de pestañas inferior para teléfonos y tablets (< lg): acceso con el pulgar a las
- * secciones que más se usan. "Más" abre el cajón con el resto del menú.
+ * Barra inferior del teléfono: lo que más se usa, al alcance del pulgar. «Crear» queda en el
+ * centro para quien puede convocar; «Más» abre el menú completo.
  */
 export const MobileTabBar = memo(function MobileTabBar({
   onOpenMenu,
@@ -31,32 +23,46 @@ export const MobileTabBar = memo(function MobileTabBar({
   menuOpen: boolean;
 }) {
   const { pathname } = useLocation();
-  const anyTabActive = TABS.some((t) => isActive(t.path, pathname));
+  const { hasPermission } = useAuth();
+  const creando = pathname === "/convocatorias/rapido" || pathname.endsWith("/new");
+
+  const tabs: TabItem[] = [
+    { path: "/dashboard", label: "Inicio", icon: House },
+    { path: "/convocatorias", label: "Partidos", icon: CalendarDays },
+  ];
+  if (canCreateConvocatorias(hasPermission)) {
+    tabs.push({ path: "/convocatorias/rapido", label: "Crear", icon: Plus, crear: true });
+  } else {
+    tabs.push({ path: "/mis-asistencias", label: "Asistencias", icon: ClipboardCheck });
+  }
+  if (hasPermission("ver_grupos")) tabs.push({ path: "/mis-grupos", label: "Grupos", icon: UsersRound });
+
+  const isActive = (tab: TabItem) => (creando ? !!tab.crear : !tab.crear && isNavItemActive(tab, pathname));
+  const enOtraSeccion = !tabs.some(isActive);
 
   return (
-    <nav aria-label="Accesos rápidos" className="mobile-tabbar lg:hidden">
+    <nav aria-label="Principal" className="mobile-tabbar md:hidden">
       <ul className="mx-auto flex max-w-lg items-stretch gap-1">
-        {TABS.map(({ path, label, icon: Icon }) => {
-          const active = isActive(path, pathname);
+        {tabs.map((tab) => {
+          const active = isActive(tab);
+          const Icon = tab.icon;
           return (
-            <li key={path} className="flex flex-1">
+            <li key={tab.path} className="flex flex-1">
               <Link
-                to={path}
+                to={tab.path}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  tabClass,
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                )}
+                className={cn(tabClass, active || tab.crear ? "text-foreground" : "text-muted-foreground")}
               >
                 <span
                   className={cn(
-                    "grid h-7 w-12 place-items-center rounded-full transition-colors",
-                    active && "bg-primary/15 text-primary"
+                    "grid h-7 w-12 place-items-center rounded-md",
+                    tab.crear && !active && "bg-foreground text-background",
+                    active && "bg-primary-soft text-primary-text"
                   )}
                 >
-                  <Icon size={20} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+                  <Icon size={20} aria-hidden />
                 </span>
-                <span className={cn(active && "font-semibold")}>{label}</span>
+                {tab.label}
               </Link>
             </li>
           );
@@ -67,20 +73,14 @@ export const MobileTabBar = memo(function MobileTabBar({
             onClick={onOpenMenu}
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
-            className={cn(
-              tabClass,
-              !anyTabActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            )}
+            className={cn(tabClass, enOtraSeccion ? "text-foreground" : "text-muted-foreground")}
           >
             <span
-              className={cn(
-                "grid h-7 w-12 place-items-center rounded-full transition-colors",
-                !anyTabActive && "bg-primary/15 text-primary"
-              )}
+              className={cn("grid h-7 w-12 place-items-center rounded-md", enOtraSeccion && "bg-primary-soft text-primary-text")}
             >
               <Menu size={20} aria-hidden />
             </span>
-            <span className={cn(!anyTabActive && "font-semibold")}>Más</span>
+            Más
           </button>
         </li>
       </ul>

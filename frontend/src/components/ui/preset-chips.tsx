@@ -1,6 +1,4 @@
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Sparkles } from "lucide-react";
 
 export interface PresetOption {
   id: string;
@@ -12,41 +10,40 @@ interface PresetChipsProps {
   options: PresetOption[];
   activeId?: string;
   className?: string;
-  size?: "sm" | "default";
-  showIcon?: boolean;
+  /** Para lectores de pantalla: qué se está eligiendo. */
+  label?: string;
 }
 
-export function PresetChips({
-  options,
-  activeId,
-  className,
-  size = "sm",
-  showIcon = true,
-}: PresetChipsProps) {
+/** Botón de opción o filtro: contorno en reposo, naranja suave cuando está elegido. */
+export const chipClass = (active: boolean, className?: string) =>
+  cn(
+    "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11",
+    active
+      ? "border-primary-text bg-primary-soft text-primary-text"
+      : "border-input bg-card text-foreground hover:bg-accent",
+    className
+  );
+
+/** Fila de opciones: se desliza en el móvil y salta de línea desde `sm`. */
+export function PresetChips({ options, activeId, className, label }: PresetChipsProps) {
   if (options.length === 0) return null;
 
   return (
     <div
-      className={cn(
-        "flex gap-1.5 overflow-x-auto flex-nowrap pb-0.5 -mx-0.5 px-0.5 sm:flex-wrap sm:overflow-visible",
-        className
-      )}
+      role="group"
+      aria-label={label}
+      className={cn("scroll-x -mx-1 flex gap-2 p-1 sm:flex-wrap sm:overflow-visible", className)}
     >
       {options.map((opt) => (
-        <Button
+        <button
           key={opt.id}
           type="button"
-          variant={activeId === opt.id ? "default" : "outline"}
-          size={size}
-          className={cn(
-            "h-7 text-xs font-semibold px-2.5 shadow-none",
-            activeId === opt.id && "ring-1 ring-primary/30"
-          )}
+          aria-pressed={activeId === opt.id}
+          className={chipClass(activeId === opt.id)}
           onClick={opt.onClick}
         >
-          {showIcon && <Sparkles size={10} className="mr-1 opacity-70" />}
           {opt.label}
-        </Button>
+        </button>
       ))}
     </div>
   );

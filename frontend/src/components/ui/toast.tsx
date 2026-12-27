@@ -6,24 +6,25 @@ export type ToastVariant = "success" | "error" | "warning" | "info";
 
 interface Toast {
   id: number;
-  message: string;
-  title?: string;
+  title: string;
+  detail?: string;
   variant: ToastVariant;
   duration: number;
 }
 
 interface ShowToastOptions {
-  title?: string;
+  detail?: string;
   variant?: ToastVariant;
   duration?: number;
 }
 
 interface ToastContextType {
-  show: (message: string, options?: ShowToastOptions) => void;
-  success: (message: string, title?: string) => void;
-  error: (message: string, title?: string) => void;
-  warning: (message: string, title?: string) => void;
-  info: (message: string, title?: string) => void;
+  /** Primero qué pasó; el detalle es opcional. */
+  show: (title: string, options?: ShowToastOptions) => void;
+  success: (title: string, detail?: string) => void;
+  error: (title: string, detail?: string) => void;
+  warning: (title: string, detail?: string) => void;
+  info: (title: string, detail?: string) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -38,22 +39,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const show = useCallback(
-    (message: string, options: ShowToastOptions = {}) => {
+    (title: string, options: ShowToastOptions = {}) => {
       const id = ++toastCounter;
       const variant = options.variant || "info";
       const duration = options.duration ?? (variant === "error" ? 6000 : 4000);
       setToasts((prev) => [
         ...prev,
-        { id, message, title: options.title, variant, duration },
+        { id, title, detail: options.detail, variant, duration },
       ]);
     },
     []
   );
 
-  const success = useCallback((message: string, title?: string) => show(message, { variant: "success", title }), [show]);
-  const error = useCallback((message: string, title?: string) => show(message, { variant: "error", title }), [show]);
-  const warning = useCallback((message: string, title?: string) => show(message, { variant: "warning", title }), [show]);
-  const info = useCallback((message: string, title?: string) => show(message, { variant: "info", title }), [show]);
+  const success = useCallback((title: string, detail?: string) => show(title, { variant: "success", detail }), [show]);
+  const error = useCallback((title: string, detail?: string) => show(title, { variant: "error", detail }), [show]);
+  const warning = useCallback((title: string, detail?: string) => show(title, { variant: "warning", detail }), [show]);
+  const info = useCallback((title: string, detail?: string) => show(title, { variant: "info", detail }), [show]);
 
   const contextValue = useMemo(
     () => ({ show, success, error, warning, info }),
@@ -70,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function ToastViewport({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   return (
-    <div className="toast-region fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-[100] flex flex-col gap-2 max-w-none sm:max-w-[360px] w-auto sm:w-full pointer-events-none">
+    <div className="toast-region fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-[100] flex flex-col gap-2 max-w-none sm:max-w-[400px] w-auto sm:w-full pointer-events-none">
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} onDismiss={onDismiss} />
       ))}
@@ -78,31 +79,11 @@ function ToastViewport({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
   );
 }
 
-const variantStyles: Record<ToastVariant, { bg: string; border: string; icon: ReactNode; iconColor: string }> = {
-  success: {
-    bg: "bg-[hsl(var(--success-muted))]",
-    border: "border-[hsl(var(--success)/0.3)]",
-    icon: <CheckCircle2 size={16} />,
-    iconColor: "text-tone-success",
-  },
-  error: {
-    bg: "bg-destructive/10 dark:bg-destructive/15",
-    border: "border-destructive/30",
-    icon: <AlertCircle size={16} />,
-    iconColor: "text-destructive",
-  },
-  warning: {
-    bg: "bg-[hsl(var(--warning-muted))]",
-    border: "border-[hsl(var(--warning)/0.3)]",
-    icon: <AlertTriangle size={16} />,
-    iconColor: "text-tone-warning",
-  },
-  info: {
-    bg: "bg-[hsl(var(--info-muted))]",
-    border: "border-[hsl(var(--info)/0.3)]",
-    icon: <Info size={16} />,
-    iconColor: "text-tone-info",
-  },
+const variantStyles: Record<ToastVariant, { icon: ReactNode; iconColor: string }> = {
+  success: { icon: <CheckCircle2 size={20} aria-hidden />, iconColor: "text-success" },
+  error: { icon: <AlertCircle size={20} aria-hidden />, iconColor: "text-destructive" },
+  warning: { icon: <AlertTriangle size={20} aria-hidden />, iconColor: "text-warning" },
+  info: { icon: <Info size={20} aria-hidden />, iconColor: "text-info" },
 };
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
@@ -120,26 +101,19 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
     <div
       role="status"
       aria-live="polite"
-      className={cn(
-        "pointer-events-auto flex items-start gap-3 rounded-lg border shadow-lg p-3 backdrop-blur-md animate-fadeIn",
-        styles.bg,
-        styles.border
-      )}
-      style={{ animation: "toast-in 0.2s ease-out" }}
+      className="pointer-events-auto flex min-h-13 items-start gap-3 rounded-md border border-border bg-popover py-3 pl-4 pr-2 text-sm text-popover-foreground shadow-float [animation:toast-in_0.2s_ease-out]"
     >
-      <div className={cn("shrink-0 mt-0.5", styles.iconColor)}>{styles.icon}</div>
-      <div className="flex-1 min-w-0 space-y-0.5">
-        {toast.title && (
-          <p className="text-xs font-bold text-foreground leading-snug">{toast.title}</p>
-        )}
-        <p className="text-xs text-foreground/85 leading-relaxed break-words">{toast.message}</p>
+      <div className={cn("shrink-0", styles.iconColor)}>{styles.icon}</div>
+      <div className="min-w-0 flex-1">
+        <p className="break-words font-semibold">{toast.title}</p>
+        {toast.detail && <p className="break-words text-muted-foreground">{toast.detail}</p>}
       </div>
       <button
         onClick={() => onDismiss(toast.id)}
-        className="shrink-0 text-muted-foreground hover:text-foreground transition-colors p-0.5 rounded interactive-hover"
+        className="-my-2 grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         aria-label="Cerrar notificación"
       >
-        <X size={13} />
+        <X size={16} aria-hidden />
       </button>
     </div>
   );

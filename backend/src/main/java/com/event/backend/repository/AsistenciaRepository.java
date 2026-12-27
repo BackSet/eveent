@@ -27,6 +27,20 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, Long> {
 
     long countByConvocatoriaIdAndEstado(Long convocatoriaId, EstadoAsistencia estado);
 
+    /** Pares [convocatoriaId, total] en una sola consulta, para no contar convocatoria por convocatoria. */
+    @org.springframework.data.jpa.repository.Query("SELECT a.convocatoria.id, COUNT(a) FROM Asistencia a "
+            + "WHERE a.convocatoria.id IN :ids AND a.estado = :estado GROUP BY a.convocatoria.id")
+    List<Object[]> countByConvocatoriaIdsAndEstado(
+            @org.springframework.data.repository.query.Param("ids") List<Long> ids,
+            @org.springframework.data.repository.query.Param("estado") EstadoAsistencia estado);
+
+    /** Ternas [convocatoriaId, asistenciaId, estado] de una persona. */
+    @org.springframework.data.jpa.repository.Query("SELECT a.convocatoria.id, a.id, a.estado FROM Asistencia a "
+            + "WHERE a.convocatoria.id IN :ids AND a.usuario.id = :usuarioId")
+    List<Object[]> findRespuestasDeUsuario(
+            @org.springframework.data.repository.query.Param("ids") List<Long> ids,
+            @org.springframework.data.repository.query.Param("usuarioId") Long usuarioId);
+
     long countByConvocatoriaIdAndBandoIdAndTipoConfirmacion(Long convocatoriaId, Long bandoId, TipoConfirmacion tipoConfirmacion);
 
     @EntityGraph(value = "Asistencia.withRelations")

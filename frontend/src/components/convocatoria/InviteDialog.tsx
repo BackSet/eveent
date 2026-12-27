@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { UserPlus, Users } from "lucide-react";
 import api from "@/services/api";
 import type { InvitacionLink } from "@/types";
 import { getApiErrorMessage } from "@/lib/constants";
@@ -13,7 +12,7 @@ interface InviteDialogProps {
   onOpenChange: (open: boolean) => void;
   convocatoriaId: number;
   titulo: string;
-  /** Texto opcional sobre la convocatoria recién creada (p. ej. tras un partido rápido). */
+  /** Texto opcional sobre el partido recién creado (p. ej. tras un partido rápido). */
   intro?: string;
 }
 
@@ -46,14 +45,11 @@ export function InviteDialog({ open, onOpenChange, convocatoriaId, titulo, intro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserPlus size={18} aria-hidden className="text-primary" />
-            Invitar al partido
-          </DialogTitle>
+          <DialogTitle>Invitar al partido</DialogTitle>
           <DialogDescription>
-            {intro ?? "Comparte el enlace o deja que escaneen el QR. No necesitan cuenta para apuntarse."}
+            {intro ?? "Comparte el enlace o enseña el QR."}
           </DialogDescription>
         </DialogHeader>
 
@@ -70,27 +66,16 @@ export function InviteDialog({ open, onOpenChange, convocatoriaId, titulo, intro
             downloadName={`invitacion-${convocatoriaId}`}
           >
             {link && (
-              <ul className="space-y-1.5 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
-                {link.permiteSinRegistro ? (
-                  <li>• Pueden apuntarse <strong className="text-foreground">sin cuenta</strong> con su nombre y teléfono.</li>
-                ) : (
-                  <li>• Este partido se juega por grupos: necesitarán crear una cuenta.</li>
-                )}
-                {link.grupoNombre && (
-                  <li className="flex gap-1">
-                    <Users size={12} aria-hidden className="mt-0.5 shrink-0" />
-                    <span>
-                      Si se registran,{" "}
-                      {link.unionDirecta ? (
-                        <>entran directamente al grupo <strong className="text-foreground">«{link.grupoNombre}»</strong>.</>
-                      ) : (
-                        <>se enviará una solicitud para unirse a <strong className="text-foreground">«{link.grupoNombre}»</strong> que aprobará el organizador.</>
-                      )}
-                    </span>
-                  </li>
-                )}
-                <li>• El enlace deja de funcionar cuando empieza el partido.</li>
-              </ul>
+              <p className="text-sm text-muted-foreground">
+                {link.permiteSinRegistro
+                  ? "Pueden apuntarse sin cuenta, con su nombre y teléfono."
+                  : "Como se juega por grupos, necesitan crear una cuenta."}
+                {link.grupoNombre &&
+                  (link.unionDirecta
+                    ? ` Quien se registre entra al grupo ${link.grupoNombre}.`
+                    : ` Quien se registre podrá pedir entrar al grupo ${link.grupoNombre}.`)}{" "}
+                El enlace funciona hasta que empiece el partido.
+              </p>
             )}
           </ShareLinkPanel>
         )}

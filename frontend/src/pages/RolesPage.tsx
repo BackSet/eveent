@@ -2,36 +2,20 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import api from "@/services/api";
 import { getApiErrorMessage } from "@/lib/constants";
 import { logError } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Spinner } from "@/components/ui/spinner";
-import { RolesGridSkeleton } from "@/components/ui/page-skeletons";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Shield, Plus, Pencil, Trash2, Key } from "lucide-react";
-import {
-  getPermissionModuleId,
-  PermissionModuleId,
-  PERMISSION_MODULES,
-} from "@/lib/iconography";
-import { ModuleIcon } from "@/components/ui/page-icon";
-import { PageHeader } from "@/components/ui/page-header";
-import { useToast } from "@/components/ui/toast";
-import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Tooltip } from "@/components/ui/tooltip";
-import { EmptyState } from "@/components/ui/empty-state";
-import { PresetChips } from "@/components/ui/preset-chips";
+import { getPermissionModuleId, PermissionModuleId, PERMISSION_MODULES } from "@/lib/iconography";
 import { validateRequiredTrim } from "@/lib/formValidation";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CampoTexto } from "@/components/crear/campos";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FormModal } from "@/components/ui/form-modal";
+import { Input } from "@/components/ui/input";
+import { MenuAcciones } from "@/components/ui/menu-acciones";
+import { PageHeader } from "@/components/ui/page-header";
+import { RolesGridSkeleton } from "@/components/ui/page-skeletons";
+import { useToast } from "@/components/ui/toast";
 
 interface Permiso {
   id: number;
@@ -112,17 +96,6 @@ export default function RolesPage() {
     setDialogOpen(true);
   };
 
-  const selectModulePermissions = (moduleId: PermissionModuleId, onlyVer = false) => {
-    const ids = permisos
-      .filter((p) => getPermissionModuleId(p.clave) === moduleId)
-      .filter((p) => !onlyVer || p.clave.startsWith("ver_"))
-      .map((p) => p.id);
-    setFormData((prev) => ({
-      ...prev,
-      permisoIds: [...new Set([...prev.permisoIds, ...ids])],
-    }));
-  };
-
   const handleSave = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const nameErr = validateRequiredTrim(formData.nombre, "El nombre del rol");
@@ -135,17 +108,16 @@ export default function RolesPage() {
     try {
       if (editingRol) {
         await api.put(`/api/roles/${editingRol.id}`, formData);
-        toast.success("Rol actualizado", `Los permisos de "${formData.nombre}" se guardaron.`);
+        toast.success("Rol guardado", formData.nombre);
       } else {
         await api.post("/api/roles", formData);
-        toast.success("Rol creado", `"${formData.nombre}" ya está disponible para asignar.`);
+        toast.success("Rol creado", formData.nombre);
       }
       setDialogOpen(false);
       fetchData();
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al guardar rol";
       setError(msg);
-      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -153,24 +125,19 @@ export default function RolesPage() {
 
   const handleDelete = async (id: number, nombre: string) => {
     const ok = await confirm({
-      title: "Eliminar rol",
-      description: (
-        <span>
-          ¿Eliminar el rol <strong>"{nombre}"</strong>? Los usuarios que lo tenían asignado
-          perderán los permisos correspondientes. No podrás recuperarlo después.
-        </span>
-      ),
-      confirmLabel: "Sí, eliminar",
+      title: `Eliminar el rol ${nombre}`,
+      description: "Quienes lo tienen pierden sus permisos. No se puede recuperar.",
+      confirmLabel: "Eliminar rol",
       variant: "danger",
     });
     if (!ok) return;
     try {
       await api.delete(`/api/roles/${id}`);
-      toast.success("Rol eliminado", `"${nombre}" se eliminó del sistema.`);
+      toast.success("Rol eliminado", nombre);
       fetchData();
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al eliminar rol";
-      toast.error(msg);
+      toast.error("No se pudo eliminar", msg);
     }
   };
 
@@ -184,219 +151,117 @@ export default function RolesPage() {
   };
 
   return (
-    <div className="page-shell space-y-6 animate-fadeIn">
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <PageHeader
-          icon={PERMISSION_MODULES[PermissionModuleId.ROLES].icon}
-          title="Roles del Sistema"
-          description="Define qué puede hacer cada tipo de usuario en el workspace."
-          hintProps={{ maxWidth: 320 }}
-          hint={
-            <>
-              Los <strong>roles</strong> agrupan permisos. Asignas un rol a un usuario y este
-              hereda todas sus capacidades. Los roles <em>de sistema</em> (SuperAdmin,
-              Organizador, Jugador) no pueden eliminarse, pero sí editar sus permisos.
-            </>
-          }
-          actions={
-            <DialogTrigger asChild>
-              <Button
-                onClick={() => openDialog()}
-                className="h-9 px-3 gap-1.5 font-medium text-xs rounded-md shadow-none bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <Plus size={14} />
-                <span>Nuevo Rol</span>
-              </Button>
-            </DialogTrigger>
-          }
-        />
-          <DialogContent className="bg-popover border border-border shadow-none rounded-lg w-[calc(100vw-2rem)] max-w-[min(100%,28rem)] sm:max-w-md p-5 space-y-4">
-            <form onSubmit={handleSave}>
-            <DialogHeader className="border-b border-border pb-3">
-              <DialogTitle className="text-sm font-semibold tracking-tight">
-                {editingRol ? "Editar Rol" : "Nuevo Rol"}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-1">
-                {editingRol ? `Editando rol: ${editingRol.nombre}` : "Crear un nuevo rol en el sistema"}
-              </DialogDescription>
-            </DialogHeader>
-            {error && (
-              <div className="notion-callout border-destructive/20 bg-destructive/5 text-destructive p-3 rounded">
-                <div className="notion-callout-icon">
-                  <Shield size={14} className="shrink-0" />
-                </div>
-                <div className="text-xs font-medium leading-normal">{error}</div>
-              </div>
-            )}
-            <div className="space-y-3.5 py-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="nombre" className="text-xs font-semibold text-muted-foreground">Nombre del Rol</Label>
-                <Input
-                  id="nombre"
-                  value={formData.nombre}
-                  onChange={e => setFormData({ ...formData, nombre: e.target.value })}
-                  placeholder="Ej: Moderador"
-                  disabled={editingRol ? PROTECTED_ROLES.includes(editingRol.nombre) : false}
-                  className="h-9 text-xs border-border bg-background shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-border"
-                />
-              </div>
-              <div className="space-y-2.5">
-                <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">Permisos por Módulo</Label>
-                <PresetChips
-                  showIcon={false}
-                  options={[
-                    {
-                      id: "conv-all",
-                      label: "Todos convocatorias",
-                      onClick: () => selectModulePermissions(PermissionModuleId.CONVOCATORIAS),
-                    },
-                    {
-                      id: "conv-read",
-                      label: "Solo lectura conv.",
-                      onClick: () =>
-                        selectModulePermissions(PermissionModuleId.CONVOCATORIAS, true),
-                    },
-                  ]}
-                />
-                <div className="space-y-4 max-h-[min(50vh,300px)] overflow-y-auto overflow-x-hidden border border-border rounded-lg p-3 bg-secondary/10 pr-1 divide-y divide-border/30">
-                  {groupedPermisos.map(([moduleId, list]) => {
-                    const meta = PERMISSION_MODULES[moduleId];
-                    return (
-                    <div key={moduleId} className="space-y-2 pt-3 first:pt-0 first:border-0 border-t border-border/20">
-                      <h4 className="text-xs font-extrabold text-primary uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                        <ModuleIcon icon={meta.icon} size={12} className="p-0.5" />
-                        {meta.label}
-                      </h4>
-                      <div className="grid grid-cols-2 gap-2">
-                        {list.map((permiso: Permiso) => (
-                          <div key={permiso.id} className="flex items-center space-x-2.5 px-1 py-1 rounded hover:bg-secondary/40 transition-colors">
-                            <Checkbox
-                              id={`perm-${permiso.id}`}
-                              checked={formData.permisoIds.includes(permiso.id)}
-                              onCheckedChange={() => togglePermiso(permiso.id)}
-                              className="rounded border-border"
-                            />
-                            <Label
-                              htmlFor={`perm-${permiso.id}`}
-                              className="text-xs font-semibold text-foreground cursor-pointer flex-1 truncate"
-                              title={permiso.descripcion}
-                            >
-                              {permiso.clave}
-                            </Label>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-            <DialogFooter className="border-t border-border pt-3 gap-2">
-              <Button 
-                variant="outline" 
-                onClick={() => setDialogOpen(false)}
-                className="h-8 text-xs font-semibold px-3 border-border hover:bg-secondary shadow-none"
-              >
-                Cancelar
-              </Button>
-              <Button 
-                type="submit"
-                disabled={saving || !formData.nombre}
-                className="h-8 text-xs font-semibold px-3 shadow-none bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                {saving ? <Spinner size="sm" /> : editingRol ? "Actualizar" : "Crear"}
-              </Button>
-            </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+    <div className="page-shell space-y-6">
+      <PageHeader
+        title="Roles"
+        description="Cada rol junta permisos. Lo asignas a una persona y puede hacer todo eso."
+        actions={
+          <Button onClick={() => openDialog()}>
+            <Plus aria-hidden /> Crear rol
+          </Button>
+        }
+      />
 
       {loading ? (
         <RolesGridSkeleton />
+      ) : roles.length === 0 ? (
+        <EmptyState title="Todavía no hay roles" description="Crea uno para dar los mismos permisos a varias personas." />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {roles.map(rol => (
-            <div 
-              key={rol.id} 
-              className="bg-card border border-border rounded-lg shadow-none p-5 space-y-4 hover:border-muted-foreground/30 transition-colors flex flex-col justify-between"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-secondary rounded border border-border text-foreground">
-                      <Shield size={16} />
-                    </div>
-                    <h3 className="text-sm font-bold text-foreground">{rol.nombre}</h3>
-                  </div>
-                  {PROTECTED_ROLES.includes(rol.nombre) && (
-                    <Badge 
-                      variant="outline" 
-                      className="text-xs uppercase px-1.5 py-0.2 font-semibold bg-secondary/80 border-border text-muted-foreground rounded shadow-none"
-                    >
-                      Sistema
-                    </Badge>
-                  )}
+        <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {roles.map((rol) => {
+            const modulos = groupedPermisos
+              .map(([id, items]) => ({ id, total: items.length, n: items.filter((p) => rol.permisos.includes(p.clave)).length }))
+              .filter((m) => m.n > 0);
+            const fijo = PROTECTED_ROLES.includes(rol.nombre);
+            return (
+              <li key={rol.id} className="rounded-lg border border-border bg-card p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="titulo-seccion min-w-0 break-words">{rol.nombre}</h2>
+                  <MenuAcciones
+                    label={`Opciones de ${rol.nombre}`}
+                    acciones={[
+                      { label: "Editar permisos", icon: Pencil, onSelect: () => openDialog(rol) },
+                      !fijo && { label: "Eliminar rol", icon: Trash2, onSelect: () => handleDelete(rol.id, rol.nombre), peligro: true },
+                    ]}
+                  />
                 </div>
-                
-                <div className="flex flex-wrap gap-1 pt-1">
-                  {rol.permisos.map(perm => (
-                    <Badge 
-                      key={perm} 
-                      variant="outline" 
-                      className="text-xs uppercase px-1.5 py-0.2 font-semibold bg-secondary/30 border-border text-foreground rounded shadow-none flex items-center gap-1"
-                    >
-                      <Key size={8} className="text-muted-foreground" />
-                      <span>{perm}</span>
-                    </Badge>
-                  ))}
-                  {rol.permisos.length === 0 && (
-                    <span className="text-xs text-muted-foreground italic">Sin permisos asignados</span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-3 border-t border-border mt-auto">
-                <Tooltip content="Editar los permisos asignados a este rol">
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={() => openDialog(rol)}
-                    className="h-7 px-2 text-xs font-semibold rounded border-border hover:bg-secondary gap-1"
-                  >
-                    <Pencil size={11} /> Editar
-                  </Button>
-                </Tooltip>
-                {!PROTECTED_ROLES.includes(rol.nombre) && (
-                  <Tooltip content="Eliminar este rol (los usuarios perderán sus permisos)">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(rol.id, rol.nombre)}
-                      className="h-7 px-2 text-xs font-semibold rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 ml-auto gap-1"
-                    >
-                      <Trash2 size={11} /> Eliminar
-                    </Button>
-                  </Tooltip>
+                {modulos.length === 0 ? (
+                  <p className="mt-2 text-sm text-muted-foreground">Sin permisos.</p>
+                ) : (
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {modulos.map((m) => {
+                      const { icon: Icon, label } = PERMISSION_MODULES[m.id];
+                      return (
+                        <li key={m.id} className="flex items-center gap-2">
+                          <Icon size={18} className="shrink-0 text-muted-foreground" aria-hidden />
+                          <span className="min-w-0 flex-1">{label}</span>
+                          <span className="text-muted-foreground">{m.n === m.total ? "Todo" : `${m.n} de ${m.total}`}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
-              </div>
-            </div>
-          ))}
-        </div>
+                {fijo && <p className="mt-3 border-t border-border pt-3 text-sm text-muted-foreground">Viene con la app; no se puede eliminar.</p>}
+              </li>
+            );
+          })}
+        </ul>
       )}
 
-      {roles.length === 0 && !loading && (
-        <EmptyState
-          icon={<Shield size={32} />}
-          title="Sin roles definidos"
-          description="Crea un rol personalizado para agrupar permisos y asignárselos a varios usuarios de una vez."
-          action={
-            <Button onClick={() => openDialog()} className="h-8 text-xs">
-              <Plus size={12} className="mr-1" />Crear rol
-            </Button>
-          }
-        />
-      )}
+      <FormModal
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title={editingRol ? `Editar ${editingRol.nombre}` : "Crear rol"}
+        onSubmit={handleSave}
+        submitLabel={editingRol ? "Guardar" : "Crear rol"}
+        loading={saving}
+        disabled={!formData.nombre.trim()}
+        error={error}
+      >
+        {!(editingRol && PROTECTED_ROLES.includes(editingRol.nombre)) && (
+          <CampoTexto id="rol-nombre" label="Nombre">
+            <Input
+              id="rol-nombre"
+              value={formData.nombre}
+              onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+              placeholder="Entrenador"
+            />
+          </CampoTexto>
+        )}
+        {groupedPermisos.map(([moduleId, items]) => {
+          const ids = items.map((p) => p.id);
+          const todos = ids.every((id) => formData.permisoIds.includes(id));
+          return (
+            <fieldset key={moduleId} className="border-t border-border pt-3">
+              <legend className="sr-only">{PERMISSION_MODULES[moduleId].label}</legend>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold" aria-hidden>
+                  {PERMISSION_MODULES[moduleId].label}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setFormData((prev) => {
+                      const resto = prev.permisoIds.filter((id) => !ids.includes(id));
+                      return { ...prev, permisoIds: todos ? resto : [...resto, ...ids] };
+                    })
+                  }
+                >
+                  {todos ? "Quitar todos" : "Marcar todos"}
+                </Button>
+              </div>
+              {items.map((p) => (
+                <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:min-h-9">
+                  <Checkbox checked={formData.permisoIds.includes(p.id)} onCheckedChange={() => togglePermiso(p.id)} />
+                  {p.descripcion || p.clave}
+                </label>
+              ))}
+            </fieldset>
+          );
+        })}
+      </FormModal>
     </div>
   );
 }

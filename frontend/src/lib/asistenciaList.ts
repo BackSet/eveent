@@ -2,25 +2,16 @@ import type { Asistencia } from "@/types";
 import {
   type ConvocatoriaScheduleLike,
   type ConvocatoriaTimeGroup,
-  formatEventProximity,
   getTimeGroup,
   parseConvocatoriaDate,
 } from "@/lib/convocatoriaList";
 
-export type AsistenciaQuickFilter =
-  | "PROXIMAS"
-  | "SEMANA"
-  | "ASISTIRE"
-  | "PENDIENTES"
-  | "TODAS"
-  | "PASADAS";
+export type AsistenciaQuickFilter = "PROXIMAS" | "ASISTIRE" | "PENDIENTES" | "PASADAS";
 
 export const ASISTENCIA_FILTER_LABELS: Record<AsistenciaQuickFilter, string> = {
-  PROXIMAS: "Próximos partidos",
-  SEMANA: "Esta semana",
-  ASISTIRE: "Confirmé asistencia",
-  PENDIENTES: "Pendiente / espera",
-  TODAS: "Todas",
+  PROXIMAS: "Próximos",
+  ASISTIRE: "Voy",
+  PENDIENTES: "Por responder",
   PASADAS: "Historial",
 };
 
@@ -46,24 +37,6 @@ const GROUP_ORDER: ConvocatoriaTimeGroup[] = [
   "PASADAS",
 ];
 
-function startOfDay(d: Date): Date {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-
-function endOfDay(d: Date): Date {
-  const x = new Date(d);
-  x.setHours(23, 59, 59, 999);
-  return x;
-}
-
-function addDays(d: Date, days: number): Date {
-  const x = new Date(d);
-  x.setDate(x.getDate() + days);
-  return x;
-}
-
 function asistenciaSchedule(asis: Asistencia): ConvocatoriaScheduleLike {
   return {
     fechaHora: asis.convocatoriaFechaHora,
@@ -84,16 +57,11 @@ export function isPastAsistencia(asis: Asistencia, now = new Date()): boolean {
   return eventDate.getTime() < now.getTime();
 }
 
-export function formatAsistenciaEventProximity(asis: Asistencia, now = new Date()): string | null {
-  return formatEventProximity(asistenciaSchedule(asis), now);
-}
-
 export function matchesAsistenciaFilter(
   asis: Asistencia,
   filter: AsistenciaQuickFilter
 ): boolean {
   const now = new Date();
-  const eventDate = parseAsistenciaEventDate(asis);
 
   switch (filter) {
     case "ASISTIRE":
@@ -107,16 +75,6 @@ export function matchesAsistenciaFilter(
 
     case "PASADAS":
       return isPastAsistencia(asis, now);
-
-    case "SEMANA": {
-      if (isPastAsistencia(asis, now)) return false;
-      if (!eventDate) return false;
-      const weekEnd = endOfDay(addDays(startOfDay(now), 6));
-      return eventDate >= startOfDay(now) && eventDate <= weekEnd;
-    }
-
-    case "TODAS":
-      return true;
 
     case "PROXIMAS":
     default:
@@ -174,12 +132,7 @@ export function buildAsistenciaSections(
     items.sort(key === "PASADAS" ? compareAsistenciasPast : compareAsistencias);
   }
 
-  const order =
-    filter === "TODAS"
-      ? ([...GROUP_ORDER, "BORRADORES"] as ConvocatoriaTimeGroup[])
-      : GROUP_ORDER.filter((g) => g !== "BORRADORES");
-
-  return order
+  return GROUP_ORDER
     .map((id) => ({
       id,
       label: GROUP_LABELS[id],

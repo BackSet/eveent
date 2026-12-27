@@ -99,7 +99,7 @@ export function Tooltip({
   delay = 200,
   className,
   maxWidth = 260,
-  minWidth = 200,
+  minWidth = 0,
 }: TooltipProps) {
   const [visible, setVisible] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
@@ -182,9 +182,9 @@ export function Tooltip({
         style={tooltipStyle}
         className={cn(
           "tooltip-layer fixed z-[110] px-3 py-2 rounded-md",
-          "bg-popover text-popover-foreground text-xs font-medium leading-relaxed",
-          "shadow-lg border border-border pointer-events-none",
-          "animate-fadeIn whitespace-normal",
+          "bg-popover text-popover-foreground text-sm",
+          "shadow-float border border-border pointer-events-none",
+          "aparecer whitespace-normal",
           className
         )}
       >

@@ -2,27 +2,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import api from "@/services/api";
 import { getApiErrorMessage } from "@/lib/constants";
 import type { AutoAceptacionConfig, AutoAceptacionModo } from "@/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { PresetChips } from "@/components/ui/preset-chips";
-import { InfoHint } from "@/components/ui/info-hint";
 import { EventDateTimePicker } from "@/components/convocatoria/EventDateTimePicker";
+import { ProfileSectionCard } from "@/components/perfil/ProfileSectionCard";
 import { useToast } from "@/components/ui/toast";
-import { CalendarClock, ShieldAlert, Zap } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { cn, logError } from "@/lib/utils";
+import { logError } from "@/lib/utils";
 
 type ModoUi = AutoAceptacionModo | "OFF";
 
+const MODO_LABELS: Record<ModoUi, string> = {
+  OFF: "No",
+  HOY: "Hoy",
+  DIA: "Un día",
+  DESDE_FECHA_HORA: "Desde una fecha",
+};
+
 const MODO_HINTS: Record<ModoUi, string> = {
-  OFF: "No se confirmará ninguna convocatoria de forma automática.",
-  HOY: "Solo partidos cuyo día coincida con hoy (según la hora del servidor).",
-  DIA: "Confirma automáticamente los partidos que empiecen en el día que elijas.",
-  DESDE_FECHA_HORA:
-    "A partir de la fecha y hora indicada, las convocatorias en tu ventana se confirmarán solas.",
+  OFF: "Tú respondes cada invitación.",
+  HOY: "Decimos que vas a los partidos de hoy a los que te inviten.",
+  DIA: "Decimos que vas a los partidos de ese día.",
+  DESDE_FECHA_HORA: "Decimos que vas a todos los partidos desde ese momento.",
 };
 
 function toDateTimeLocal(iso?: string | null): string {
@@ -47,11 +50,8 @@ function toApiDateTime(local: string): string | undefined {
   return local.length === 16 ? `${local}:00` : local;
 }
 
-type AutoAceptacionCardProps = {
-  className?: string;
-};
-
-export function AutoAceptacionCard({ className }: AutoAceptacionCardProps) {
+/** Responder «Voy» automáticamente a las invitaciones que caen en los días elegidos. */
+export function AutoAceptacionCard() {
   const { user, updateUser } = useAuth();
   const toast = useToast();
   const toastRef = useRef(toast);
@@ -81,7 +81,7 @@ export function AutoAceptacionCard({ className }: AutoAceptacionCardProps) {
       if (!loadErrorToastShownRef.current) {
         loadErrorToastShownRef.current = true;
         toastRef.current.error(
-          getApiErrorMessage(err) || "No se pudo cargar la disponibilidad automática"
+          getApiErrorMessage(err) || "No pudimos cargar tus respuestas automáticas"
         );
       }
     } finally {
@@ -100,14 +100,14 @@ export function AutoAceptacionCard({ className }: AutoAceptacionCardProps) {
       if (modoUi === "DIA") {
         referencia = toApiDateTime(diaLocal);
         if (!referencia) {
-          toast.error("Selecciona el día en el que quieres confirmar automáticamente.");
+          toast.error("Elige el día.");
           setSaving(false);
           return;
         }
       } else if (modoUi === "DESDE_FECHA_HORA") {
         referencia = toApiDateTime(desdeLocal);
         if (!referencia) {
-          toast.error("Indica desde qué fecha y hora aplicas la disponibilidad.");
+          toast.error("Elige desde cuándo.");
           setSaving(false);
           return;
         }
@@ -126,202 +126,56 @@ export function AutoAceptacionCard({ className }: AutoAceptacionCardProps) {
       });
       if (aplicarPendientes && (data.pendientesAplicados ?? 0) > 0) {
         toast.success(
-          "Invitaciones confirmadas",
-          `Se confirmaron ${data.pendientesAplicados ?? 0} convocatoria(s) pendientes.`
+          "Respondimos por ti",
+          data.pendientesAplicados === 1 ? "Vas a 1 partido más." : `Vas a ${data.pendientesAplicados} partidos más.`
         );
       } else {
-        toast.success("Disponibilidad guardada", data.resumen);
+        toast.success("Guardado", MODO_HINTS[modoUi]);
       }
     } catch (err) {
-      toast.error(getApiErrorMessage(err) || "Error al guardar");
+      toast.error(getApiErrorMessage(err) || "No se guardó. Inténtalo otra vez.");
     } finally {
       setSaving(false);
     }
   };
 
-  const chipOptions = [
-    { id: "OFF", label: "Desactivado", onClick: () => setModoUi("OFF") },
-    { id: "HOY", label: "Hoy", onClick: () => setModoUi("HOY") },
-    { id: "DIA", label: "Elegir día", onClick: () => setModoUi("DIA") },
-    {
-      id: "DESDE_FECHA_HORA",
-      label: "Desde fecha y hora",
-      onClick: () => setModoUi("DESDE_FECHA_HORA"),
-    },
-  ];
-
-  const pendientes = config?.pendientesAplicables ?? 0;
-  const showPicker = modoUi === "DIA" || modoUi === "DESDE_FECHA_HORA";
+  const pendientes = modoUi === "OFF" ? 0 : (config?.pendientesAplicables ?? 0);
 
   return (
-    <section
-      className={cn(
-        "rounded-xl border border-border bg-card overflow-hidden shadow-sm shadow-black/5",
-        className
-      )}
-      aria-labelledby="auto-aceptacion-heading"
-    >
-      <div className="flex flex-col gap-3 border-b border-border/70 bg-secondary/20 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1 min-w-0">
-          <h3
-            id="auto-aceptacion-heading"
-            className="text-sm font-semibold tracking-tight flex items-center gap-2 flex-wrap"
-          >
-            <Zap size={15} className="text-primary shrink-0" aria-hidden />
-            <span>Disponibilidad automática</span>
-            <InfoHint side="right" maxWidth={340}>
-              Confirma automáticamente convocatorias <strong>invitadas</strong> o en las que te
-              inscribes si el partido cae en tu ventana. Respeta cupo (puede ser lista de espera).
-              Usa la hora del servidor.
-            </InfoHint>
-          </h3>
-          <p className="text-xs text-muted-foreground max-w-2xl">
-            Define cuándo quieres que el sistema responda &quot;Asistiré&quot; por ti en convocatorias
-            invitadas.
+    <ProfileSectionCard title="Responder por mí" description="Si ya sabes que puedes jugar, confirmamos tu plaza en cuanto te inviten.">
+      {isSuspended && <p className="callout tone-warning">Mientras dure tu suspensión, no respondemos por ti.</p>}
+      {loading ? (
+        <Spinner size="sm" />
+      ) : (
+        <>
+          <PresetChips
+            label="Cuándo responder por mí"
+            activeId={modoUi}
+            options={(["OFF", "HOY", "DIA", "DESDE_FECHA_HORA"] as const).map((id) => ({
+              id,
+              label: MODO_LABELS[id],
+              onClick: () => setModoUi(id),
+            }))}
+          />
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {MODO_HINTS[modoUi]}
           </p>
-        </div>
-        {loading ? (
-          <Spinner size="sm" className="shrink-0" />
-        ) : (
-          <Badge
-            variant="outline"
-            className={cn(
-              "shrink-0 self-start text-xs font-semibold uppercase tracking-wider",
-              config?.activa &&
-                "bg-success-muted text-success border-success/30"
+          {modoUi === "DIA" && (
+            <Input type="date" aria-label="Día" value={diaLocal} onChange={(e) => setDiaLocal(e.target.value)} className="max-w-xs" />
+          )}
+          {modoUi === "DESDE_FECHA_HORA" && <EventDateTimePicker value={desdeLocal} onChange={setDesdeLocal} />}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={saving} onClick={() => save(false)}>
+              {saving && <Spinner size="sm" />} Guardar
+            </Button>
+            {pendientes > 0 && (
+              <Button type="button" variant="ghost" disabled={saving} onClick={() => save(true)}>
+                {pendientes === 1 ? "Guardar y responder 1 pendiente" : `Guardar y responder ${pendientes} pendientes`}
+              </Button>
             )}
-          >
-            {config?.activa ? "Activa" : "Desactivada"}
-          </Badge>
-        )}
-      </div>
-
-      <div className="p-5">
-        {isSuspended && (
-          <div className="notion-callout tone-warning p-3 mb-5">
-            <div className="notion-callout-icon">
-              <ShieldAlert size={14} />
-            </div>
-            <div className="text-xs">
-              Estás suspendido: la disponibilidad automática no tendrá efecto hasta que finalice la
-              suspensión.
-            </div>
           </div>
-        )}
-
-        {loading ? (
-          <div className="grid gap-6 lg:grid-cols-12 min-h-[10rem]">
-            <div className="lg:col-span-7 flex items-center justify-center rounded-lg border border-dashed border-border bg-secondary/10">
-              <Spinner />
-            </div>
-            <div className="hidden lg:block lg:col-span-5 rounded-lg border border-dashed border-border bg-secondary/5" />
-          </div>
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 lg:items-start">
-            <div className="lg:col-span-7 space-y-4 min-w-0">
-              <div className="space-y-2">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  Modo
-                </span>
-                <PresetChips
-                  options={chipOptions}
-                  activeId={modoUi}
-                  showIcon={false}
-                  className="sm:flex-wrap"
-                />
-              </div>
-
-              <p className="text-xs text-muted-foreground leading-relaxed rounded-md border border-border/60 bg-secondary/10 px-3 py-2.5">
-                {MODO_HINTS[modoUi]}
-              </p>
-
-              {showPicker && (
-                <div className="rounded-lg border border-border bg-secondary/10 p-4 space-y-3">
-                  {modoUi === "DIA" && (
-                    <div className="space-y-1.5 max-w-sm">
-                      <Label
-                        htmlFor="auto-aceptacion-dia"
-                        className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"
-                      >
-                        <CalendarClock size={12} aria-hidden />
-                        Día del evento
-                      </Label>
-                      <Input
-                        id="auto-aceptacion-dia"
-                        type="date"
-                        value={diaLocal}
-                        onChange={(e) => setDiaLocal(e.target.value)}
-                        className="h-9 text-xs w-full"
-                      />
-                    </div>
-                  )}
-                  {modoUi === "DESDE_FECHA_HORA" && (
-                    <div className="min-w-0">
-                      <EventDateTimePicker value={desdeLocal} onChange={setDesdeLocal} />
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="lg:col-span-5 flex flex-col gap-4 lg:border-l lg:border-border/60 lg:pl-8 min-w-0">
-              <div className="space-y-2">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  Estado guardado
-                </span>
-                <div
-                  className={cn(
-                    "rounded-lg border px-3 py-3 text-xs leading-relaxed",
-                    config?.activa
-                      ? "border-success/25 bg-success-muted/50 text-foreground"
-                      : "border-border bg-secondary/10 text-muted-foreground"
-                  )}
-                >
-                  {config?.activa && config.resumen ? (
-                    config.resumen
-                  ) : (
-                    <span>
-                      La disponibilidad automática está desactivada. Elige un modo y pulsa
-                      Guardar para activarla.
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {pendientes > 0 && modoUi !== "OFF" && (
-                <p className="text-xs text-muted-foreground">
-                  Tienes{" "}
-                  <strong className="text-foreground font-semibold">{pendientes}</strong>{" "}
-                  convocatoria{pendientes !== 1 ? "s" : ""} pendiente
-                  {pendientes !== 1 ? "s" : ""} que encajan con esta configuración.
-                </p>
-              )}
-
-              <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap lg:flex-col lg:items-stretch">
-                <Button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => save(false)}
-                  className="h-9 text-xs font-semibold shadow-none w-full sm:w-auto lg:w-full"
-                >
-                  {saving ? <Spinner size="sm" /> : "Guardar"}
-                </Button>
-                {pendientes > 0 && modoUi !== "OFF" && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => save(true)}
-                    className="h-9 text-xs font-medium border-border shadow-none w-full sm:w-auto lg:w-full"
-                  >
-                    Aplicar a {pendientes} pendiente{pendientes !== 1 ? "s" : ""}
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
+        </>
+      )}
+    </ProfileSectionCard>
   );
 }

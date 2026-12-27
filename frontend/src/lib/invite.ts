@@ -3,6 +3,8 @@
  * plaza del invitado sin cuenta (código de cancelación) y archivo de calendario.
  */
 
+import { APP_NAME } from "@/lib/brand";
+
 const PENDING_INVITE_KEY = "event:pendingInvite";
 const GUEST_PLAZAS_KEY = "event:guestPlazas";
 
@@ -11,7 +13,7 @@ export function inviteUrl(token: string): string {
 }
 
 export function inviteShareText(titulo: string, url: string): string {
-  return `¡Te invito a "${titulo}"! Confirma aquí si vienes: ${url}`;
+  return `¿Vienes a jugar? ${titulo}. Confirma aquí: ${url}`;
 }
 
 export function whatsappShareUrl(text: string): string {
@@ -27,7 +29,7 @@ export function votacionUrl(token: string): string {
 }
 
 export function votacionShareText(titulo: string, url: string): string {
-  return `¿Qué horario te viene mejor para "${titulo}"? Vota aquí: ${url}`;
+  return `${titulo} Vota los horarios que te sirven: ${url}`;
 }
 
 /** Identificador aleatorio de este navegador para poder cambiar el voto sin cuenta. */
@@ -170,7 +172,7 @@ export function downloadIcs(evento: {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Event//Convocatorias//ES",
+    `PRODID:-//${APP_NAME}//Convocatorias//ES`,
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${start.getTime()}-${Math.random().toString(36).slice(2)}@event`,

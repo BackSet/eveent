@@ -7,7 +7,7 @@ import fs from 'fs'
 const DEFAULT_SITE_URL = 'http://localhost:5173'
 const DEFAULT_APP_NAME = 'Event'
 const DEFAULT_DESCRIPTION =
-  'Gestiona convocatorias deportivas, confirma asistencias y organiza alineaciones en un solo lugar.'
+  'Convoca el partido, mira quién va y arma los equipos en un solo lugar.'
 
 function getSeoEnv() {
   const siteUrl = (process.env.VITE_SITE_URL || DEFAULT_SITE_URL).replace(/\/$/, '')
@@ -73,7 +73,7 @@ function seoBuildPlugin(): Plugin {
       return replaceSeoPlaceholders(html)
     },
     closeBundle() {
-      const { siteUrl } = getSeoEnv()
+      const { siteUrl, appName } = getSeoEnv()
       const outDir = path.resolve(__dirname, 'dist')
       const robots = `User-agent: *
 Allow: /login
@@ -108,6 +108,11 @@ Sitemap: ${siteUrl}/sitemap.xml
 </urlset>
 `
       fs.mkdirSync(outDir, { recursive: true })
+      const manifestPath = path.join(outDir, 'manifest.webmanifest')
+      if (fs.existsSync(manifestPath)) {
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'))
+        fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, name: appName, short_name: appName }), 'utf-8')
+      }
       fs.writeFileSync(path.join(outDir, 'robots.txt'), robots, 'utf-8')
       fs.writeFileSync(path.join(outDir, 'sitemap.xml'), sitemap, 'utf-8')
     },

@@ -1,378 +1,121 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useApi } from "@/hooks/useApi";
-import { formatDateTime } from "@/lib/formatDate";
-import { Badge } from "@/components/ui/badge";
-import { AutoAceptadaBadge } from "@/components/ui/auto-aceptada-badge";
-import { DataListSkeleton } from "@/components/ui/page-skeletons";
-import { DeporteIcon } from "@/components/ui/page-icon";
-import { PageHeader } from "@/components/ui/page-header";
-import { PageIconKind } from "@/lib/iconography";
-import { Button } from "@/components/ui/button";
-import { PresetChips } from "@/components/ui/preset-chips";
-import { InfoHint } from "@/components/ui/info-hint";
-import { EmptyState } from "@/components/ui/empty-state";
-import {
-  DataListShell,
-  DataListHeader,
-  DataListBody,
-  DataListSection,
-  DataListRow,
-  DataListCell,
-  DataListActions,
-  type DataListColumns,
-} from "@/components/ui/data-list";
-import {
-  AsistenciaEstadoBadge,
-  ConvocatoriaEstadoBadge,
-  EventProximityPill,
-} from "@/components/ui/entity-badges";
+import type { Asistencia } from "@/types";
+import { formatDia, formatTime } from "@/lib/formatDate";
 import {
   ASISTENCIA_FILTER_LABELS,
   buildAsistenciaSections,
   matchesAsistenciaFilter,
   type AsistenciaQuickFilter,
 } from "@/lib/asistenciaList";
-import {
-  Calendar,
-  MapPin,
-  CheckCircle2,
-  XCircle,
-  Clock4,
-  Search,
-  Eye,
-  Users,
-} from "lucide-react";
-import type { Asistencia } from "@/types";
+import { AutoAceptadaBadge } from "@/components/ui/auto-aceptada-badge";
+import { Buscador } from "@/components/ui/buscador";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { AsistenciaEstadoBadge, ConvocatoriaEstadoBadge } from "@/components/ui/entity-badges";
+import { PageHeader } from "@/components/ui/page-header";
+import { InlineListSkeleton } from "@/components/ui/page-skeletons";
+import { PresetChips } from "@/components/ui/preset-chips";
 
-const ASIST_LIST_COLUMNS: DataListColumns = {
-  convocatoria: 4,
-  respuesta: 2,
-  cuando: 3,
-  estadoEvento: 2,
-  detalle: 1,
+const FILTROS = Object.keys(ASISTENCIA_FILTER_LABELS) as AsistenciaQuickFilter[];
+const MIN_PARA_BUSCAR = 8;
+
+const VACIO: Record<AsistenciaQuickFilter, { title: string; description: string }> = {
+  PROXIMAS: { title: "No tienes partidos por delante", description: "Mira los partidos abiertos y di si vas." },
+  ASISTIRE: { title: "Todavía no vas a ninguno", description: "Los partidos a los que digas que vas salen aquí." },
+  PENDIENTES: { title: "Estás al día", description: "No tienes invitaciones por responder." },
+  PASADAS: { title: "Aún no hay historial", description: "Tus partidos jugados quedan guardados aquí." },
 };
 
+/** A qué partidos dijiste que ibas, qué falta responder y lo que ya jugaste. */
 export default function MisAsistenciasPage() {
-  const { data: asistencias, loading } = useApi<Asistencia[]>("/api/asistencias/mis-asistencias");
-  const navigate = useNavigate();
-  const [quickFilter, setQuickFilter] = useState<AsistenciaQuickFilter>("PROXIMAS");
-  const [pastCollapsed, setPastCollapsed] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+  const { data, loading } = useApi<Asistencia[]>("/api/asistencias/mis-asistencias");
+  const [filtro, setFiltro] = useState<AsistenciaQuickFilter>("PROXIMAS");
+  const [busqueda, setBusqueda] = useState("");
 
-  const list = asistencias ?? [];
-
-  const counts = useMemo(
-    () => ({
-      asistire: list.filter((a) => a.estado === "ASISTIRE").length,
-      noAsistire: list.filter((a) => a.estado === "NO_ASISTIRE").length,
-      pendientes: list.filter(
-        (a) => a.estado === "PENDIENTE" || a.estado === "LISTA_ESPERA"
-      ).length,
-      proximas: list.filter((a) => matchesAsistenciaFilter(a, "PROXIMAS")).length,
-    }),
-    [list]
-  );
-
-  const searched = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (a) =>
-        (a.convocatoriaTitulo ?? "").toLowerCase().includes(q) ||
-        (a.convocatoriaLugar ?? "").toLowerCase().includes(q) ||
-        (a.convocatoriaDeporteNombre ?? "").toLowerCase().includes(q) ||
-        (a.bandoNombre ?? "").toLowerCase().includes(q)
-    );
-  }, [list, searchQuery]);
-
-  const sections = useMemo(
-    () => buildAsistenciaSections(searched, quickFilter),
-    [searched, quickFilter]
-  );
-
-  const totalVisible = sections.reduce((n, s) => n + s.items.length, 0);
-
-  const renderRow = (asis: Asistencia) => (
-    <DataListRow
-      key={asis.id}
-      onClick={() => navigate(`/convocatorias/${asis.convocatoriaId}`)}
-    >
-      <DataListCell label="Convocatoria" span={ASIST_LIST_COLUMNS.convocatoria} priority="primary">
-        <div className="flex items-start gap-3 min-w-0">
-          <DeporteIcon
-            nombre={asis.convocatoriaDeporteNombre}
-            size={20}
-            className="mt-0.5 text-foreground/80"
-          />
-          <div className="space-y-0.5 min-w-0">
-            <div className="text-sm font-semibold text-foreground group-hover:text-primary group-hover:underline decoration-1 underline-offset-2 transition-colors truncate">
-              {asis.convocatoriaTitulo ?? "Convocatoria"}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Respondiste el {formatDateTime(asis.fechaRespuesta)}
-            </p>
-            {asis.convocatoriaDeporteNombre && (
-              <span className="text-xs font-medium text-foreground bg-secondary px-2 py-0.5 rounded border border-border uppercase md:hidden">
-                {asis.convocatoriaDeporteNombre}
-              </span>
-            )}
-          </div>
-        </div>
-      </DataListCell>
-
-      <DataListCell label="Mi respuesta" span={ASIST_LIST_COLUMNS.respuesta} priority="primary">
-        <div className="flex flex-wrap gap-1.5 items-center">
-          <AsistenciaEstadoBadge estado={asis.estado} />
-          {asis.autoAceptada && <AutoAceptadaBadge />}
-          {asis.posicionPreferidaNombre && (
-            <Badge variant="outline" className="text-xs px-1 py-0 uppercase">
-              {asis.posicionPreferidaNombre}
-            </Badge>
-          )}
-        </div>
-      </DataListCell>
-
-      <DataListCell label="Cuándo y dónde" span={ASIST_LIST_COLUMNS.cuando} priority="secondary">
-        <div className="space-y-1 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Calendar size={12} className="opacity-70 shrink-0" />
-            <span className="font-medium text-foreground/90">
-              {asis.convocatoriaFechaHora
-                ? formatDateTime(asis.convocatoriaFechaHora)
-                : "Fecha por confirmar"}
-            </span>
-            <EventProximityPill
-              schedule={{
-                fechaHora: asis.convocatoriaFechaHora,
-                estado: asis.convocatoriaEstado,
-              }}
-            />
-          </div>
-          {asis.convocatoriaLugar && (
-            <div className="flex items-center gap-1.5">
-              <MapPin size={12} className="opacity-70 shrink-0" />
-              <span className="truncate max-w-[220px]">{asis.convocatoriaLugar}</span>
-            </div>
-          )}
-          {asis.bandoNombre && (
-            <div className="flex items-center gap-1.5">
-              <Users size={12} className="opacity-70 shrink-0" />
-              <span>
-                Bando: <span className="font-semibold text-foreground">{asis.bandoNombre}</span>
-              </span>
-            </div>
-          )}
-        </div>
-      </DataListCell>
-
-      <DataListCell label="Estado del evento" span={ASIST_LIST_COLUMNS.estadoEvento} align="right" priority="primary">
-        {asis.convocatoriaEstado ? (
-          <ConvocatoriaEstadoBadge estado={asis.convocatoriaEstado} />
-        ) : (
-          <span className="text-xs text-muted-foreground">—</span>
-        )}
-      </DataListCell>
-
-      <DataListActions span={ASIST_LIST_COLUMNS.detalle}>
-        <Link
-          to={`/convocatorias/${asis.convocatoriaId}`}
-          aria-label={`Ver detalle de ${asis.convocatoriaTitulo ?? "la convocatoria"}`}
-          className="h-10 w-10 sm:h-8 sm:w-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground group-hover:text-primary transition-colors"
-        >
-          <Eye size={16} />
-        </Link>
-      </DataListActions>
-    </DataListRow>
-  );
+  const lista = useMemo(() => data ?? [], [data]);
+  const secciones = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    const visibles = q
+      ? lista.filter((a) =>
+          [a.convocatoriaTitulo, a.convocatoriaLugar, a.convocatoriaDeporteNombre].some((t) => t?.toLowerCase().includes(q))
+        )
+      : lista;
+    return buildAsistenciaSections(visibles, filtro);
+  }, [lista, busqueda, filtro]);
 
   return (
-    <div className="page-shell space-y-6 animate-fadeIn">
-      <PageHeader
-        iconKind={PageIconKind.MIS_ASISTENCIAS}
-        title="Mis Asistencias"
-        description="Tus respuestas a convocatorias, ordenadas por la fecha del partido. Por defecto verás los eventos más cercanos."
-      />
+    <div className="page-shell page-shell--narrow space-y-6">
+      <PageHeader title="Mis asistencias" description="Tus respuestas, por fecha del partido." />
 
-      {list.length > 0 && (
-        <div className="grid gap-4 grid-cols-2 sm:grid-cols-4 border-t border-b border-border py-4 text-sm font-medium">
-          <div className="flex items-center gap-3 px-2">
-            <div className="stat-tile-icon stat-tile-icon--info">
-              <Calendar size={16} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
-                Próximos
-              </p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.proximas}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 px-2 border-t sm:border-t-0 sm:border-l border-border pt-3 sm:pt-0 sm:pl-4">
-            <div className="stat-tile-icon stat-tile-icon--success">
-              <CheckCircle2 size={16} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
-                Asistiré
-              </p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.asistire}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 px-2 border-t sm:border-t-0 sm:border-l border-border pt-3 sm:pt-0 sm:pl-4">
-            <div className="stat-tile-icon stat-tile-icon--warning">
-              <Clock4 size={16} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
-                Pendiente
-              </p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.pendientes}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 px-2 border-t sm:border-t-0 sm:border-l border-border pt-3 sm:pt-0 sm:pl-4">
-            <div className="h-8 w-8 rounded flex items-center justify-center shrink-0 bg-destructive/10 text-destructive">
-              <XCircle size={16} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold leading-none">
-                No asistiré
-              </p>
-              <p className="text-base font-extrabold mt-0.5 text-foreground">{counts.noAsistire}</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground/70" />
-          <input
-            type="text"
-            placeholder="Buscar por convocatoria, lugar o deporte..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 pr-3 py-1.5 h-9 w-full rounded-md border border-border bg-background text-xs font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-          />
-        </div>
-        <Link to="/convocatorias">
-          <Button variant="outline" size="sm" className="h-9 text-xs font-semibold shrink-0">
-            Ver convocatorias
-          </Button>
-        </Link>
-      </div>
-
-      <div className="flex flex-col gap-2">
+      <div className="space-y-3">
         <PresetChips
-          activeId={quickFilter}
-          showIcon={false}
-          options={(
-            ["PROXIMAS", "SEMANA", "ASISTIRE", "PENDIENTES", "TODAS", "PASADAS"] as AsistenciaQuickFilter[]
-          ).map((id) => ({
-            id,
-            label: ASISTENCIA_FILTER_LABELS[id],
-            onClick: () => {
-              setQuickFilter(id);
-              if (id === "PASADAS") setPastCollapsed(false);
-              if (id === "PROXIMAS") setPastCollapsed(true);
-            },
-          }))}
+          label="Filtrar asistencias"
+          activeId={filtro}
+          options={FILTROS.map((id) => {
+            const n = lista.filter((a) => matchesAsistenciaFilter(a, id)).length;
+            return {
+              id,
+              label: n > 0 ? `${ASISTENCIA_FILTER_LABELS[id]} (${n})` : ASISTENCIA_FILTER_LABELS[id],
+              onClick: () => setFiltro(id),
+            };
+          })}
         />
-        <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
-          <InfoHint side="right" maxWidth={300}>
-            La lista se ordena por la <strong>fecha del partido</strong>, no por cuándo respondiste.
-            Usa <strong>Próximos partidos</strong> para ver lo que viene y <strong>Historial</strong>{" "}
-            para partidos ya jugados o cancelados.
-          </InfoHint>
-          <span>
-            {totalVisible} resultado{totalVisible !== 1 ? "s" : ""}
-            {searchQuery ? " con tu búsqueda" : ` · «${ASISTENCIA_FILTER_LABELS[quickFilter]}»`}
-          </span>
-        </p>
+        {lista.length >= MIN_PARA_BUSCAR && (
+          <Buscador label="Buscar en mis asistencias" placeholder="Nombre, lugar o deporte" value={busqueda} onChange={setBusqueda} />
+        )}
       </div>
 
       {loading ? (
-        <DataListSkeleton
-          columns={ASIST_LIST_COLUMNS}
-          labels={{
-            convocatoria: "Convocatoria",
-            respuesta: "Mi respuesta",
-            cuando: "Cuándo y dónde",
-            estadoEvento: "Estado del evento",
-            detalle: "",
-          }}
-          rowCount={7}
+        <InlineListSkeleton rows={5} />
+      ) : secciones.length === 0 ? (
+        <EmptyState
+          title={busqueda ? "Nada con ese nombre" : VACIO[filtro].title}
+          description={busqueda ? undefined : VACIO[filtro].description}
+          action={
+            busqueda ? (
+              <Button variant="outline" onClick={() => setBusqueda("")}>
+                Borrar búsqueda
+              </Button>
+            ) : filtro === "PROXIMAS" ? (
+              <Button asChild>
+                <Link to="/convocatorias">Ver partidos</Link>
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
-        <DataListShell className="panel-shell text-[13px]">
-          <DataListHeader
-            columns={ASIST_LIST_COLUMNS}
-            labels={{
-              convocatoria: "Convocatoria",
-              respuesta: "Mi respuesta",
-              cuando: "Cuándo y dónde",
-              estadoEvento: "Estado del evento",
-              detalle: "",
-            }}
-          />
-          <DataListBody>
-            {sections.map((section) => {
-              const isPastSection = section.id === "PASADAS" && quickFilter === "TODAS";
-              const collapsed = isPastSection && pastCollapsed;
-              return (
-                <DataListSection
-                  key={section.id}
-                  title={section.label}
-                  count={section.items.length}
-                  collapsible={isPastSection}
-                  collapsed={collapsed}
-                  onToggleCollapse={
-                    isPastSection ? () => setPastCollapsed((v) => !v) : undefined
-                  }
-                >
-                  {!collapsed && section.items.map((asis) => renderRow(asis))}
-                </DataListSection>
-              );
-            })}
-
-            {totalVisible === 0 && (
-              <EmptyState
-                className="border-0 rounded-none py-12"
-                variant={searchQuery ? "search" : "default"}
-                icon={<Calendar size={32} />}
-                title={
-                  searchQuery
-                    ? "Sin resultados para tu búsqueda"
-                    : list.length === 0
-                      ? "Aún no has respondido a ninguna convocatoria"
-                      : "Ninguna asistencia con este filtro"
-                }
-                description={
-                  searchQuery
-                    ? "Prueba con otras palabras clave o limpia el campo de búsqueda."
-                    : list.length === 0
-                      ? "Cuando confirmes o rechaces tu asistencia en una convocatoria, quedará registrada aquí."
-                      : `Prueba otro filtro (p. ej. «${ASISTENCIA_FILTER_LABELS.TODAS}» o «${ASISTENCIA_FILTER_LABELS.PASADAS}»).`
-                }
-                action={
-                  list.length === 0 ? (
-                    <Link to="/convocatorias">
-                      <Button className="h-8 text-xs">Ver convocatorias disponibles</Button>
-                    </Link>
-                  ) : searchQuery ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setSearchQuery("")}
-                      className="h-8 px-3 text-xs font-semibold"
-                    >
-                      Limpiar búsqueda
-                    </Button>
-                  ) : undefined
-                }
-              />
-            )}
-          </DataListBody>
-        </DataListShell>
+        secciones.map((s) => (
+          <section key={s.id} aria-label={s.label} className="space-y-2">
+            {filtro !== "PASADAS" && <h2 className="font-semibold">{s.label}</h2>}
+            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+              {s.items.map((a) => (
+                <li key={a.id}>
+                  <Link to={`/convocatorias/${a.convocatoriaId}`} className="flex items-center gap-4 p-4 hover:bg-accent">
+                    <span className="w-[4.75rem] shrink-0 border-r border-border pr-3">
+                      <span className="marcador block text-lg leading-6">
+                        {a.convocatoriaFechaHora ? formatTime(a.convocatoriaFechaHora) : "--:--"}
+                      </span>
+                      <span className="block text-xs font-semibold text-muted-foreground">{formatDia(a.convocatoriaFechaHora)}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 break-words font-semibold">{a.convocatoriaTitulo ?? "Partido"}</span>
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {[a.convocatoriaLugar, a.posicionPreferidaNombre, a.bandoNombre].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <AsistenciaEstadoBadge estado={a.estado} />
+                      {a.autoAceptada && <AutoAceptadaBadge />}
+                      {a.convocatoriaEstado === "CANCELADA" && <ConvocatoriaEstadoBadge estado={a.convocatoriaEstado} />}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

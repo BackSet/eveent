@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, Lock, MapPin, Share2, Users, Vote, XCircle } from "lucide-react";
+import { ArrowRight, Lock, Share2, Vote, XCircle } from "lucide-react";
 import api from "@/services/api";
 import type { Votacion } from "@/types";
 import { getApiErrorMessage } from "@/lib/constants";
@@ -8,7 +8,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { BarraEnviar } from "@/components/crear/campos";
+import { formatDateTime } from "@/lib/formatDate";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { SeoHead } from "@/components/SeoHead";
@@ -73,20 +75,26 @@ export default function VotacionDetailPage() {
 
   if (error) {
     return (
-      <div className="page-shell mx-auto max-w-2xl px-4 sm:px-0">
-        <Alert variant="destructive" className="mt-6">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+      <div className="page-shell page-shell--narrow">
+        <EmptyState
+          title="No pudimos abrir la votación"
+          description={error}
+          action={
+            <Button asChild variant="outline">
+              <Link to="/dashboard">Ir al inicio</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
 
   if (!votacion) {
     return (
-      <div className="page-shell mx-auto max-w-2xl space-y-3 px-4 pt-6 sm:px-0" aria-busy="true">
-        <Skeleton className="h-8 w-60" />
-        <Skeleton className="h-20 w-full rounded-xl" />
-        <Skeleton className="h-20 w-full rounded-xl" />
+      <div className="page-shell page-shell--narrow space-y-3" aria-busy="true" aria-label="Cargando votación">
+        <Skeleton className="h-9 w-60" />
+        <Skeleton className="h-24 w-full rounded-lg" />
+        <Skeleton className="h-24 w-full rounded-lg" />
       </div>
     );
   }
@@ -99,15 +107,15 @@ export default function VotacionDetailPage() {
 
   async function cerrarAhora() {
     const ok = await confirm({
-      title: "¿Cerrar la votación ahora?",
+      title: "Terminar la votación",
       description:
         v.modoCierre === "AUTOMATICO"
           ? "Si hay un horario más votado se creará el partido con él; si hay empate, eliges tú."
           : "Nadie podrá votar más y podrás elegir el horario.",
-      confirmLabel: "Cerrar votación",
+      confirmLabel: "Terminar",
       variant: "warning",
     });
-    if (ok) run(() => api.post<Votacion>(`/api/votaciones/${v.id}/cerrar`, {}), "Votación cerrada");
+    if (ok) run(() => api.post<Votacion>(`/api/votaciones/${v.id}/cerrar`, {}), "Votación terminada");
   }
 
   async function elegir(opcionId: number) {
@@ -116,80 +124,74 @@ export default function VotacionDetailPage() {
     const { day, time } = formatHorario(o.fechaHora);
     const ok = await confirm({
       title: `¿Jugar el ${day.toLowerCase()} a las ${time}?`,
-      description: `Se creará el partido. Quienes votaron ese horario (${o.votos}) quedan confirmados y el resto del grupo, invitado.`,
+      description: `Se creará el partido. Quienes votaron ese horario (${o.votos}) quedan apuntados. Al resto del grupo le llega la invitación.`,
       confirmLabel: "Crear partido",
     });
-    if (ok) run(() => api.post<Votacion>(`/api/votaciones/${v.id}/resolver`, { opcionId }), "¡Partido creado!");
+    if (ok) run(() => api.post<Votacion>(`/api/votaciones/${v.id}/resolver`, { opcionId }), "Partido creado");
   }
 
   async function cancelar() {
     const ok = await confirm({
-      title: "¿Cancelar la votación?",
+      title: "Cancelar la votación",
       description: "No se creará ningún partido.",
       confirmLabel: "Cancelar votación",
-      cancelLabel: "Mantener",
       variant: "danger",
     });
     if (ok) run(() => api.post<Votacion>(`/api/votaciones/${v.id}/cancelar`, {}), "Votación cancelada");
   }
 
+  const ganador = elegida && formatHorario(elegida.fechaHora);
+
   return (
-    <div className="page-shell mx-auto max-w-2xl px-4 sm:px-0">
+    <div className="page-shell page-shell--narrow space-y-6">
       <SeoHead title={v.titulo} noindex canonicalPath={`/votaciones/${v.id}`} />
       <PageHeader
-        icon={Vote}
         title={v.titulo}
-        description={`${v.deporteNombre} · propuesto por ${v.creadoPorNombre}`}
+        description={[v.deporteNombre, v.lugar, v.grupoNombre].filter(Boolean).join(" · ")}
         actions={
           v.puedeGestionar && v.token && (abierta || pendiente) ? (
             <Button variant="outline" onClick={() => setShareOpen(true)}>
-              <Share2 size={16} aria-hidden /> Compartir enlace
+              <Share2 aria-hidden /> Compartir
             </Button>
           ) : undefined
         }
       />
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
         <VotacionEstado votacion={v} />
-        <span className="inline-flex items-center gap-1"><Users size={14} aria-hidden /> {v.grupoNombre}</span>
-        {v.lugar && <span className="inline-flex items-center gap-1"><MapPin size={14} aria-hidden /> {v.lugar}</span>}
-        <span>{v.totalVotantes} {v.totalVotantes === 1 ? "persona ha votado" : "personas han votado"}</span>
+        <span>
+          {v.totalVotantes === 1 ? "1 persona votó" : `${v.totalVotantes} personas votaron`}. Propuesta de {v.creadoPorNombre}.
+        </span>
       </div>
 
-      {v.estado === "RESUELTA" && elegida && (
-        <div role="status" className="mt-5 flex flex-col gap-3 rounded-xl border border-success/30 bg-success/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-foreground">
-            Se juega el <strong>{formatHorario(elegida.fechaHora).day.toLowerCase()} a las {formatHorario(elegida.fechaHora).time}</strong>.
+      {v.estado === "RESUELTA" && ganador && (
+        <div role="status" className="callout tone-success flex-wrap items-center">
+          <p className="min-w-0 flex-1 basis-56">
+            Se juega el <strong>{ganador.day.toLowerCase()}, {ganador.time}</strong>.
           </p>
           {v.convocatoriaId && (
-            <Button asChild size="sm">
-              <Link to={`/convocatorias/${v.convocatoriaId}`}>Ver el partido <ArrowRight size={14} aria-hidden /></Link>
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/convocatorias/${v.convocatoriaId}`}>
+                Ver el partido <ArrowRight aria-hidden />
+              </Link>
             </Button>
           )}
         </div>
       )}
-
-      {pendiente && v.puedeGestionar && (
-        <Alert className="mt-5">
-          <AlertDescription>
-            {v.ganadoraIds.length > 1
-              ? "Hay empate entre los horarios más votados. Toca el que prefieras para crear el partido."
+      {pendiente && (
+        <p className="callout tone-warning" role="status">
+          {!v.puedeGestionar
+            ? `La votación terminó. Falta que ${v.creadoPorNombre} elija el horario.`
+            : v.ganadoraIds.length > 1
+              ? "Hay empate. Toca el horario que prefieras para crear el partido."
               : v.ganadoraIds.length === 0
-                ? "Nadie votó. Puedes elegir un horario igualmente o cancelar la votación."
-                : "La votación terminó. Toca el horario con el que quieres crear el partido."}
-          </AlertDescription>
-        </Alert>
-      )}
-      {pendiente && !v.puedeGestionar && (
-        <p className="mt-5 rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
-          La votación terminó: {v.creadoPorNombre} elegirá el horario en breve.
+                ? "Nadie votó. Toca un horario para crear el partido, o cancela la votación."
+                : "La votación terminó. Toca un horario para crear el partido."}
         </p>
       )}
 
-      <section className="mt-5 space-y-3" aria-label="Horarios">
-        {abierta && v.puedeVotar && (
-          <p className="text-sm text-muted-foreground">Marca <strong className="text-foreground">todos</strong> los horarios que te sirven.</p>
-        )}
+      <section className="space-y-3" aria-label="Horarios">
+        {abierta && v.puedeVotar && <p className="font-semibold">Marca todos los horarios que te sirven</p>}
         <VotacionOpciones
           opciones={v.opciones}
           seleccion={seleccion}
@@ -200,56 +202,49 @@ export default function VotacionDetailPage() {
           mostrarVotantes
           onElegir={pendiente && v.puedeGestionar && !busy ? elegir : undefined}
         />
-
-        {abierta && v.puedeVotar && (
-          <div className="sticky bottom-[calc(var(--tabbar-height,0px)+env(safe-area-inset-bottom)+0.5rem)] z-10 lg:static">
-            <Button
-              className="h-12 w-full text-base shadow-lg lg:shadow-none"
-              disabled={busy || !cambios}
-              onClick={() =>
-                run(
-                  () => api.put<Votacion>(`/api/votaciones/${v.id}/voto`, { opcionIds: seleccion }),
-                  seleccion.length ? "Voto guardado" : "Voto retirado"
-                )
-              }
-            >
-              {busy ? <Spinner size="sm" /> : <Vote size={18} aria-hidden />}
-              {v.yaVote ? (seleccion.length ? "Actualizar mi voto" : "Retirar mi voto") : "Guardar voto"}
-            </Button>
-          </div>
-        )}
       </section>
 
       {v.puedeGestionar && (abierta || pendiente) && (
-        <section className="mt-8 space-y-3 rounded-xl border border-border bg-muted/20 p-4" aria-label="Gestionar votación">
-          <h2 className="text-sm font-semibold text-foreground">Organizador</h2>
-          <p className="text-xs text-muted-foreground">
+        <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label="Organizar la votación">
+          <p className="text-sm text-muted-foreground">
+            {abierta && v.cierraEn && `Termina: ${formatDateTime(v.cierraEn)}. `}
             {v.modoCierre === "AUTOMATICO"
-              ? "Al cerrar se crea el partido con el horario más votado (si hay empate, eliges tú)."
-              : "Al cerrar eliges tú el horario."}
-            {v.cierraEn && abierta && ` Se cierra sola el ${new Date(v.cierraEn).toLocaleString("es-ES", { weekday: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}.`}
+              ? "Al terminar se crea el partido con el horario más votado. Si empatan, eliges tú."
+              : "Al terminar, eliges tú el horario."}
           </p>
           <div className="flex flex-wrap gap-2">
             {abierta && (
-              <Button variant="outline" disabled={busy} onClick={cerrarAhora}>
-                <Lock size={16} aria-hidden /> Cerrar ahora
+              <Button variant="outline" size="sm" disabled={busy} onClick={cerrarAhora}>
+                <Lock aria-hidden /> Terminar ahora
               </Button>
             )}
-            <Button variant="ghost" disabled={busy} onClick={cancelar} className="text-destructive hover:text-destructive">
-              <XCircle size={16} aria-hidden /> Cancelar votación
+            <Button variant="ghost" size="sm" disabled={busy} onClick={cancelar} className="text-destructive">
+              <XCircle aria-hidden /> Cancelar votación
             </Button>
           </div>
         </section>
       )}
 
+      {abierta && v.puedeVotar && (
+        <BarraEnviar>
+          <Button
+            size="lg"
+            disabled={busy || !cambios}
+            onClick={() =>
+              run(
+                () => api.put<Votacion>(`/api/votaciones/${v.id}/voto`, { opcionIds: seleccion }),
+                seleccion.length ? "Voto guardado" : "Voto retirado"
+              )
+            }
+          >
+            {busy ? <Spinner /> : <Vote aria-hidden />}
+            {!v.yaVote ? "Votar" : seleccion.length ? "Guardar mi voto" : "Retirar mi voto"}
+          </Button>
+        </BarraEnviar>
+      )}
+
       {v.token && (
-        <VotacionShareDialog
-          open={shareOpen}
-          onOpenChange={setShareOpen}
-          token={v.token}
-          titulo={v.titulo}
-          grupoNombre={v.grupoNombre}
-        />
+        <VotacionShareDialog open={shareOpen} onOpenChange={setShareOpen} token={v.token} titulo={v.titulo} grupoNombre={v.grupoNombre} />
       )}
     </div>
   );

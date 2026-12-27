@@ -141,10 +141,10 @@ export function GoogleSignInButton({ onCredential, text = "continue_with", disab
         aria-busy={status === "loading"}
       />
       {status === "loading" && (
-        <div className="-mt-11 h-11 w-full animate-pulse rounded-md border border-border bg-muted/40" aria-hidden />
+        <div className="-mt-11 h-11 w-full animate-pulse rounded-md border border-border bg-muted" aria-hidden />
       )}
       {status === "error" && (
-        <p className="mt-2 text-center text-xs text-muted-foreground">
+        <p className="mt-2 text-center text-sm text-muted-foreground">
           No se pudo cargar el acceso con Google. Revisa tu conexión o usa tu correo.
         </p>
       )}

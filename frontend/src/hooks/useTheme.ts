@@ -1,48 +1,58 @@
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark" | "system";
 
+const STORAGE_KEY = "theme";
+const listeners = new Set<() => void>();
+
+function readStoredTheme(): Theme {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored === "light" || stored === "dark" ? stored : "system";
+  } catch {
+    return "system";
+  }
+}
+
+let theme: Theme = readStoredTheme();
+
 /** Aplica la clase de tema y ajusta la barra del sistema (theme-color) en móviles y apps instaladas. */
-function applyResolvedTheme(resolved: "light" | "dark") {
-  const root = window.document.documentElement;
+function applyTheme() {
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const resolved = theme === "system" ? (systemDark ? "dark" : "light") : theme;
+  const root = document.documentElement;
   root.classList.remove("light", "dark");
   root.classList.add(resolved);
   root.style.colorScheme = resolved;
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (!meta) return;
-  const bg = getComputedStyle(root).getPropertyValue("--background").trim();
-  meta.content = bg ? `hsl(${bg})` : resolved === "dark" ? "#09090b" : "#fafaf9";
+  document
+    .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    ?.setAttribute("content", resolved === "dark" ? "#0b1512" : "#f4f7f1");
+}
+
+/** Se llama una vez al arrancar, para que el tema valga también en las pantallas sin sesión. */
+export function initTheme() {
+  applyTheme();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+}
+
+function setTheme(next: Theme) {
+  theme = next;
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    /* almacenamiento no disponible (modo privado) */
+  }
+  applyTheme();
+  listeners.forEach((notify) => notify());
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
 }
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("theme") as Theme;
-      return stored || "system";
-    }
-    return "system";
-  });
-
-  useEffect(() => {
-    if (theme === "system") {
-      applyResolvedTheme(window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    } else {
-      applyResolvedTheme(theme);
-    }
-
-    localStorage.setItem("theme", theme);
-  }, [theme]);
-
-  // Listen to system theme changes in real time if theme is set to 'system'
-  useEffect(() => {
-    if (theme !== "system") return;
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => applyResolvedTheme(mediaQuery.matches ? "dark" : "light");
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [theme]);
-
-  return { theme, setTheme };
+  return { theme: useSyncExternalStore(subscribe, () => theme), setTheme };
 }

@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Event">
-  <rect width="32" height="32" rx="8" fill="#09090b"/>
-  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.25" fill="none" stroke="#52525b" stroke-width="1.5"/>
-  <path
-    fill="#fafafa"
-    d="M8 8.5h16v3.5h-10.5v2h9v3.5h-9v2H24v3.5H8V8.5z"
-  />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Event"><rect width="512" height="512" rx="112" fill="#0B3D2E"/><g transform="translate(102.875 81.0) scale(5.46875)"><path fill="#F4F7F1" d="M0 0H56V15H16V24.5H31V39.5H16V49H56V64H0Z"/><circle cx="46" cy="32" r="10" fill="#F2600C"/></g></svg>

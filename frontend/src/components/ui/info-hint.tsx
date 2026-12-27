@@ -27,10 +27,10 @@ interface InfoHintProps {
 export function InfoHint({
   children,
   variant = "info",
-  size = 12,
+  size = 16,
   side = "top",
   maxWidth = 300,
-  minWidth = 200,
+  minWidth = 0,
   className,
 }: InfoHintProps) {
   const Icon = variant === "help" ? HelpCircle : Info;
@@ -42,7 +42,7 @@ export function InfoHint({
         tabIndex={0}
         aria-label="Más información"
         className={cn(
-          "inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground transition-colors cursor-help align-middle",
+          "inline-flex items-center justify-center -m-1.5 rounded-full p-1.5 align-middle text-muted-foreground hover:text-foreground pointer-coarse:-m-3 pointer-coarse:p-3",
           className
         )}
       >

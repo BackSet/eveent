@@ -8,12 +8,14 @@ import com.event.backend.exception.ForbiddenException;
 import com.event.backend.exception.NotFoundException;
 import com.event.backend.model.Convocatoria;
 import com.event.backend.model.Deporte;
+import com.event.backend.model.EstadoAsistencia;
 import com.event.backend.model.EstadoConvocatoria;
 import com.event.backend.model.Grupo;
 import com.event.backend.model.ModoFormacion;
 import com.event.backend.model.RolGrupo;
 import com.event.backend.model.TipoInvitacion;
 import com.event.backend.model.Usuario;
+import com.event.backend.repository.AsistenciaRepository;
 import com.event.backend.repository.ConvocatoriaRepository;
 import com.event.backend.repository.DeporteRepository;
 import com.event.backend.repository.GrupoRepository;
@@ -25,7 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -34,6 +38,7 @@ import java.util.List;
 public class ConvocatoriaService {
 
     private final ConvocatoriaRepository convocatoriaRepository;
+    private final AsistenciaRepository asistenciaRepository;
     private final DeporteRepository deporteRepository;
     private final GrupoRepository grupoRepository;
     private final SecurityService securityService;
@@ -50,13 +55,13 @@ public class ConvocatoriaService {
     public List<ConvocatoriaResponse> findAll() {
         if (!convocatoriaAccessService.canManageAny()) {
             Long userId = securityService.getCurrentUserId();
-            return convocatoriaRepository.findByCreadoPorId(userId).stream()
+            return conResumenAsistencias(convocatoriaRepository.findByCreadoPorId(userId).stream()
                     .map(this::toResponse)
-                    .toList();
+                    .toList());
         }
-        return convocatoriaRepository.findAll().stream()
+        return conResumenAsistencias(convocatoriaRepository.findAll().stream()
                 .map(this::toResponse)
-                .toList();
+                .toList());
     }
 
     @Transactional(readOnly = true)
@@ -67,9 +72,9 @@ public class ConvocatoriaService {
                 .filter(c -> c.getEstado() == EstadoConvocatoria.BORRADOR);
         java.util.stream.Stream<Convocatoria> visibles = convocatoriaRepository.findByEstadoNot(EstadoConvocatoria.BORRADOR).stream()
                 .filter(c -> convocatoriaAccessService.canView(c, userId));
-        return java.util.stream.Stream.concat(propiosBorradores, visibles)
+        return conResumenAsistencias(java.util.stream.Stream.concat(propiosBorradores, visibles)
                 .map(c -> toResponse(c, true))
-                .toList();
+                .toList());
     }
 
     @Transactional(readOnly = true)
@@ -77,17 +82,17 @@ public class ConvocatoriaService {
         Long userId = securityService.getCurrentUserId();
         boolean canManageAny = convocatoriaAccessService.canManageAny();
 
-        return convocatoriaRepository.findByEstado(estado).stream()
+        return conResumenAsistencias(convocatoriaRepository.findByEstado(estado).stream()
                 .filter(c -> canManageAny || convocatoriaAccessService.canView(c, userId))
                 .map(c -> toResponse(c, true))
-                .toList();
+                .toList());
     }
 
     @Transactional(readOnly = true)
     public List<ConvocatoriaResponse> findByCreador(Long usuarioId) {
-        return convocatoriaRepository.findByCreadoPorId(usuarioId).stream()
+        return conResumenAsistencias(convocatoriaRepository.findByCreadoPorId(usuarioId).stream()
                 .map(this::toResponse)
-                .toList();
+                .toList());
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +101,7 @@ public class ConvocatoriaService {
                 .orElseThrow(() -> new NotFoundException("Convocatoria no encontrada con id: " + id));
         Long userId = securityService.getCurrentUserId();
         convocatoriaAccessService.assertCanView(convocatoria, userId);
-        return toResponse(convocatoria, true);
+        return conResumenAsistencias(List.of(toResponse(convocatoria, true))).get(0);
     }
 
     public ConvocatoriaResponse create(ConvocatoriaRequest request) {
@@ -352,6 +357,33 @@ public class ConvocatoriaService {
             grupoIds.addAll(request.getGrupoEquipoIds());
         }
         return grupoIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+    }
+
+    /** Añade cuántos van y la respuesta de quien consulta con dos consultas para toda la lista. */
+    private List<ConvocatoriaResponse> conResumenAsistencias(List<ConvocatoriaResponse> responses) {
+        if (responses.isEmpty()) {
+            return responses;
+        }
+        List<Long> ids = responses.stream().map(ConvocatoriaResponse::getId).toList();
+
+        Map<Long, Long> confirmados = new HashMap<>();
+        for (Object[] fila : asistenciaRepository.countByConvocatoriaIdsAndEstado(ids, EstadoAsistencia.ASISTIRE)) {
+            confirmados.put((Long) fila[0], (Long) fila[1]);
+        }
+        Map<Long, Object[]> respuestas = new HashMap<>();
+        for (Object[] fila : asistenciaRepository.findRespuestasDeUsuario(ids, securityService.getCurrentUserId())) {
+            respuestas.put((Long) fila[0], fila);
+        }
+
+        for (ConvocatoriaResponse response : responses) {
+            response.setConfirmados(confirmados.getOrDefault(response.getId(), 0L));
+            Object[] respuesta = respuestas.get(response.getId());
+            if (respuesta != null) {
+                response.setMiAsistenciaId((Long) respuesta[1]);
+                response.setMiEstado((EstadoAsistencia) respuesta[2]);
+            }
+        }
+        return responses;
     }
 
     private ConvocatoriaResponse toResponse(Convocatoria c) {

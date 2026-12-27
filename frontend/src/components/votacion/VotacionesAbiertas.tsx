@@ -36,11 +36,11 @@ export function VotacionesAbiertas({ grupoId, className }: VotacionesAbiertasPro
   if (activas.length === 0) return null;
 
   return (
-    <section aria-labelledby="votaciones-abiertas" className={cn("rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5", className)}>
-      <h2 id="votaciones-abiertas" className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Vote size={16} aria-hidden className="text-primary" /> Votaciones de horario
+    <section aria-labelledby="votaciones-abiertas" className={cn("space-y-3", className)}>
+      <h2 id="votaciones-abiertas" className="titulo-seccion">
+        Votaciones de horario
       </h2>
-      <ul className="mt-3 divide-y divide-border">
+      <ul className="divide-y divide-border rounded-lg border border-border bg-card">
         {activas.map((v) => {
           const falta = v.estado === "ABIERTA" && v.puedeVotar && !v.yaVote;
           const decidir = v.estado === "PENDIENTE_DECISION";
@@ -48,19 +48,21 @@ export function VotacionesAbiertas({ grupoId, className }: VotacionesAbiertasPro
             <li key={v.id}>
               <Link
                 to={`/votaciones/${v.id}`}
-                className="flex items-center gap-3 py-2.5 text-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-accent focus-visible:outline-offset-[-2px]"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-foreground">{v.titulo}</p>
-                  <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>{v.grupoNombre}</span>
-                    <span>· {v.opciones.length} horarios · {v.totalVotantes} votos</span>
-                    <VotacionEstado votacion={v} />
+                <Vote size={20} aria-hidden className="shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="font-semibold">{v.titulo}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {v.grupoNombre}. {v.opciones.length} horarios, {v.totalVotantes}{" "}
+                    {v.totalVotantes === 1 ? "persona votó" : "personas votaron"}.
                   </p>
                 </div>
-                {falta && <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">Vota</span>}
-                {decidir && <span className="shrink-0 rounded-full bg-warning/20 px-2.5 py-0.5 text-xs font-semibold text-warning">Elige horario</span>}
-                <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+                <VotacionEstado votacion={v} />
+                <span className="flex items-center gap-1 text-sm font-semibold text-primary-text">
+                  {falta ? "Votar" : decidir ? "Elegir horario" : "Ver"}
+                  <ChevronRight size={18} aria-hidden />
+                </span>
               </Link>
             </li>
           );

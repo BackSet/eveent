@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { UserRoundPlus } from "lucide-react";
 
 export type PlayerIdentityVariant = "compact" | "lineup" | "card" | "list" | "profile" | "chip";
 
@@ -8,8 +7,8 @@ export interface PlayerIdentityProps {
   username?: string | null;
   nombreExterno?: string | null;
   invitadoPorNombre?: string | null;
-  /** Correo u otro detalle terciario (listas de miembros) */
-  email?: string | null;
+  /** Dato extra en la segunda línea: correo, posición… */
+  detalle?: string | null;
   variant?: PlayerIdentityVariant;
   /** @deprecated Usa variant="compact" */
   size?: "sm" | "md";
@@ -79,115 +78,50 @@ function resolveVariant(props: PlayerIdentityProps): PlayerIdentityVariant {
   return "compact";
 }
 
-/** Etiqueta compacta para chips y resúmenes */
-export function PlayerIdentityChip({
+function initials(label: string): string {
+  const words = label.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return ((words[0]?.[0] ?? "?") + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+/** Círculo con iniciales; punteado si es un invitado sin cuenta. */
+export function PlayerAvatar({
   nombre,
   username,
-  nombreExterno,
-  invitadoPorNombre,
+  invitado,
   className,
-}: Omit<PlayerIdentityProps, "variant" | "size" | "layout" | "email">) {
-  const data = resolveIdentity({
-    nombre,
-    username,
-    nombreExterno,
-    invitadoPorNombre,
-  });
-
+}: {
+  nombre?: string | null;
+  username?: string | null;
+  invitado?: boolean;
+  className?: string;
+}) {
   return (
-    <span
-      className={cn("player-identity-chip", className)}
-      title={[data.username && `@${data.username}`, data.fullName, data.invitedBy && `Invitado por ${data.invitedBy}`]
-        .filter(Boolean)
-        .join(" · ")}
-    >
-      <span className="player-identity-chip-main">
-        {data.username ? (
-          <span className="player-identity-chip-user">@{data.username}</span>
-        ) : data.guestLabel ? (
-          <span className="player-identity-chip-guest">{data.guestLabel}</span>
-        ) : (
-          <span className="player-identity-chip-user">{data.fallbackLabel}</span>
-        )}
-        {data.fullName && (
-          <span className="player-identity-chip-name">{data.fullName}</span>
-        )}
-      </span>
-      {data.invitedBy && (
-        <span className="player-identity-chip-invited">· Inv. {data.invitedBy}</span>
-      )}
+    <span className={cn("player-avatar", invitado && "player-avatar--invitado", className)} aria-hidden>
+      {initials(nombre?.trim() || username?.trim() || "?")}
     </span>
   );
 }
 
-/**
- * Identidad de jugador: @username destacado, nombre completo y “invitado por” legibles.
- */
-export function PlayerIdentity({
-  nombre,
-  username,
-  nombreExterno,
-  invitadoPorNombre,
-  email,
-  variant: variantProp,
-  size,
-  layout,
-  className,
-}: PlayerIdentityProps) {
-  const variant = resolveVariant({
-    nombre,
-    username,
-    nombreExterno,
-    invitadoPorNombre,
-    variant: variantProp,
-    size,
-    layout,
-  });
-  const data = resolveIdentity({ nombre, username, nombreExterno, invitadoPorNombre });
+/** Quién es una persona: nombre primero; @usuario y quién la invitó, debajo. */
+export function PlayerIdentity({ detalle, className, ...props }: PlayerIdentityProps) {
+  const variant = resolveVariant(props);
+  const data = resolveIdentity(props);
+  const invitado = !!data.guestLabel;
+  const name = data.fullName ?? data.guestLabel ?? data.fallbackLabel;
+  const meta = [
+    data.username && data.username !== name && `@${data.username}`,
+    invitado && !data.invitedBy && "Invitado",
+    data.invitedBy && `Invitado por ${data.invitedBy}`,
+    detalle,
+  ].filter(Boolean);
 
   return (
-    <div
-      className={cn("player-identity", `player-identity--${variant}`, className)}
-    >
-      <div className="player-identity-head">
-        {data.username ? (
-          <span className="player-identity-username" title={`@${data.username}`}>
-            @{data.username}
-          </span>
-        ) : data.guestLabel ? (
-          <>
-            <span className="player-identity-guest-badge">Invitado</span>
-            <span className="player-identity-guest-name" title={data.guestLabel}>
-              {data.guestLabel}
-            </span>
-          </>
-        ) : (
-          <span className="player-identity-username player-identity-username--solo" title={data.fallbackLabel}>
-            {data.fallbackLabel}
-          </span>
-        )}
+    <div className={cn("player-identity", `player-identity--${variant}`, className)}>
+      <PlayerAvatar nombre={name} username={data.username} invitado={invitado} />
+      <div className="player-identity-text">
+        <span className="player-identity-name">{name}</span>
+        {meta.length > 0 && <span className="player-identity-meta">{meta.join(" · ")}</span>}
       </div>
-
-      {data.fullName && (
-        <p className="player-identity-fullname" title={data.fullName}>
-          {data.fullName}
-        </p>
-      )}
-
-      {data.invitedBy && (
-        <p className="player-identity-invited" title={`Invitado por ${data.invitedBy}`}>
-          <UserRoundPlus className="player-identity-invited-icon" aria-hidden />
-          <span>
-            Invitado por <strong>{data.invitedBy}</strong>
-          </span>
-        </p>
-      )}
-
-      {email && (variant === "list" || variant === "compact" || variant === "profile") && (
-        <p className="player-identity-email" title={email}>
-          {email}
-        </p>
-      )}
     </div>
   );
 }

@@ -30,25 +30,25 @@ export type ConvocatoriaTimeGroup =
   | "SIN_FECHA";
 
 export const QUICK_FILTER_LABELS: Record<ConvocatoriaQuickFilter, string> = {
-  PROXIMAS: "Próximas",
+  PROXIMAS: "Próximos",
   SEMANA: "Esta semana",
-  ABIERTAS: "Abiertas",
+  ABIERTAS: "Abiertos",
   BORRADORES: "Borradores",
-  TODAS: "Todas",
+  TODAS: "Todos",
   PASADAS: "Historial",
-  VENCIDOS: "Vencidos",
+  VENCIDOS: "Borradores vencidos",
 };
 
 const GROUP_LABELS: Record<ConvocatoriaTimeGroup, string> = {
-  EN_JUEGO: "En juego ahora",
+  EN_JUEGO: "Se está jugando",
   HOY: "Hoy",
   MANANA: "Mañana",
   ESTA_SEMANA: "Esta semana",
   PROXIMAMENTE: "Más adelante",
   BORRADORES: "Borradores",
   BORRADORES_VENCIDOS: "Borradores vencidos",
-  PASADAS: "Pasadas y canceladas",
-  SIN_FECHA: "Sin fecha programada",
+  PASADAS: "Pasados y cancelados",
+  SIN_FECHA: "Sin fecha",
 };
 
 const GROUP_ORDER: ConvocatoriaTimeGroup[] = [
@@ -257,7 +257,7 @@ export function buildConvocatoriaSections(
     }
 
     return sorted.length
-      ? [{ id: "PROXIMAMENTE", label: "Convocatorias", items: sorted }]
+      ? [{ id: "PROXIMAMENTE", label: "Partidos", items: sorted }]
       : [];
   }
 
@@ -277,29 +277,4 @@ export function buildConvocatoriaSections(
     label: GROUP_LABELS[id],
     items: buckets.get(id) ?? [],
   })).filter((s) => s.items.length > 0);
-}
-
-/** Etiqueta temporal junto a la fecha: Hoy, Mañana, En 3 días… (no duplica el badge de estado). */
-export function formatEventProximity(conv: ConvocatoriaScheduleLike, now = new Date()): string | null {
-  if (
-    conv.estado === "BORRADOR" ||
-    conv.estado === "CANCELADA" ||
-    conv.estado === "FINALIZADA" ||
-    conv.estado === "EN_PROGRESO"
-  ) {
-    return null;
-  }
-
-  const eventDate = parseConvocatoriaDate(conv);
-  if (!eventDate) return null;
-
-  const todayStart = startOfDay(now);
-  const diffMs = startOfDay(eventDate).getTime() - todayStart.getTime();
-  const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
-
-  if (diffDays < 0) return "Pasado";
-  if (diffDays === 0) return "Hoy";
-  if (diffDays === 1) return "Mañana";
-  if (diffDays <= 7) return `En ${diffDays} días`;
-  return null;
 }

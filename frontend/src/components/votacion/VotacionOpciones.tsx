@@ -1,5 +1,6 @@
-import { Check, Crown } from "lucide-react";
+import { Check } from "lucide-react";
 import type { VotacionOpcion } from "@/types";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const LOCALE = "es-ES";
@@ -44,91 +45,73 @@ export function VotacionOpciones({
       {opciones.map((o) => {
         const { day, time } = formatHorario(o.fechaHora);
         const marcada = seleccion.includes(o.id);
-        const ganadora = !elegidaId && ganadoraIds.includes(o.id) && o.votos > 0;
         const elegida = elegidaId === o.id;
-        const deshabilitada = o.vencida;
-        const content = (
+        const ganadora = !elegidaId && ganadoraIds.includes(o.id) && o.votos > 0;
+        const contenido = (
           <>
-            <div className="flex items-center gap-3">
+            <span className="flex items-center gap-3">
               {editable && (
                 <span
                   aria-hidden
                   className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
-                    marcada ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background"
+                    "grid size-[22px] shrink-0 place-items-center rounded-sm border",
+                    marcada ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"
                   )}
                 >
-                  {marcada && <Check size={14} strokeWidth={3} />}
+                  {marcada && <Check size={16} />}
                 </span>
               )}
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                  <span className="text-lg font-bold tabular-nums text-foreground">{time}</span>
-                  <span className="text-muted-foreground">{day}</span>
-                  {elegida && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
-                      <Check size={12} aria-hidden /> Elegido
-                    </span>
-                  )}
-                  {!elegida && ganadora && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                      <Crown size={12} aria-hidden /> Más votado
-                    </span>
-                  )}
-                  {deshabilitada && <span className="text-xs text-muted-foreground">(ya no disponible)</span>}
-                </p>
-              </div>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                {o.votos} <span className="font-normal text-muted-foreground">{o.votos === 1 ? "voto" : "votos"}</span>
+              <span className="min-w-0 flex-1">
+                <span className="marcador block text-xl leading-[1.625rem]">{time}</span>
+                <span className="block text-sm text-muted-foreground">{day}</span>
               </span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-              <div
-                className={cn("h-full rounded-full transition-all", ganadora || elegida ? "bg-primary" : "bg-primary/40")}
+              <span className="shrink-0 text-right text-sm">
+                <span className="marcador">{o.votos}</span> <span className="text-muted-foreground">{o.votos === 1 ? "voto" : "votos"}</span>
+              </span>
+            </span>
+            <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden>
+              <span
+                className={cn("block h-full rounded-full", elegida ? "bg-success" : ganadora ? "bg-primary" : "bg-muted-foreground")}
                 style={{ width: `${(o.votos / max) * 100}%` }}
               />
-            </div>
-            {mostrarVotantes && o.votantes.length > 0 && (
-              <p className="mt-1.5 text-xs text-muted-foreground">{o.votantes.join(", ")}</p>
+            </span>
+            {(elegida || ganadora || o.vencida || (mostrarVotantes && o.votantes.length > 0)) && (
+              <span className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                {elegida && (
+                  <Badge variant="success">
+                    <Check aria-hidden /> Elegido
+                  </Badge>
+                )}
+                {ganadora && <Badge variant="secondary">Va ganando</Badge>}
+                {o.vencida && <Badge variant="secondary">Ya pasó</Badge>}
+                {mostrarVotantes && <span className="min-w-0 break-words">{o.votantes.join(", ")}</span>}
+              </span>
             )}
           </>
         );
         const base = cn(
-          "block w-full rounded-xl border p-3 text-left transition-colors",
-          elegida ? "border-success/60 bg-success/5" : marcada ? "border-primary/60 bg-primary/5" : "border-border bg-card",
-          deshabilitada && "opacity-60"
+          "block w-full rounded-lg border p-4 text-left transition-colors",
+          marcada ? "border-primary-text bg-primary-soft" : "border-border bg-card",
+          o.vencida && "opacity-60"
         );
-        if (onElegir) {
-          return (
-            <li key={o.id}>
+        const accion = onElegir ?? (editable ? onToggle : undefined);
+        return (
+          <li key={o.id} className={accion ? undefined : base}>
+            {accion ? (
               <button
                 type="button"
-                disabled={deshabilitada}
-                onClick={() => onElegir(o.id)}
-                className={cn(base, "hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed")}
+                {...(onElegir ? {} : { role: "checkbox", "aria-checked": marcada })}
+                disabled={o.vencida}
+                onClick={() => accion(o.id)}
+                className={cn(base, !marcada && "hover:bg-accent", "disabled:cursor-not-allowed")}
               >
-                {content}
+                {contenido}
               </button>
-            </li>
-          );
-        }
-        if (editable) {
-          return (
-            <li key={o.id}>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={marcada}
-                disabled={deshabilitada}
-                onClick={() => onToggle?.(o.id)}
-                className={cn(base, "hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed")}
-              >
-                {content}
-              </button>
-            </li>
-          );
-        }
-        return <li key={o.id} className={base}>{content}</li>;
+            ) : (
+              contenido
+            )}
+          </li>
+        );
       })}
     </ul>
   );

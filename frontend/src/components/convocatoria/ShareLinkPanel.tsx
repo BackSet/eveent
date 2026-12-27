@@ -31,7 +31,7 @@ export function ShareLinkPanel({ url, titulo, shareText, qrLabel, downloadName, 
       type: "svg",
       margin: 1,
       errorCorrectionLevel: "M",
-      color: { dark: "#0a0a0a", light: "#ffffff" },
+      color: { dark: "#0a1f18", light: "#ffffff" },
     }).then((svg) => {
       if (!cancelled) setQrSvg(svg);
     }).catch(() => {});
@@ -73,48 +73,48 @@ export function ShareLinkPanel({ url, titulo, shareText, qrLabel, downloadName, 
 
   return (
     <div className="min-w-0 space-y-4">
-      <div className="mx-auto w-full max-w-[16rem]">
-        {qrSvg && url ? (
-          <div
-            role="img"
-            aria-label={qrLabel}
-            className="aspect-square overflow-hidden rounded-xl border border-border bg-white p-2 shadow-sm [&>svg]:h-full [&>svg]:w-full"
-            dangerouslySetInnerHTML={{ __html: qrSvg }}
-          />
-        ) : (
-          <Skeleton className="aspect-square w-full rounded-xl" />
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2">
+      <div className="flex items-center gap-2 rounded-md border border-input bg-card p-1 pl-2">
         <input
           readOnly
           size={1}
           value={url}
           aria-label="Enlace"
           onFocus={(e) => e.currentTarget.select()}
-          className="min-w-0 flex-1 truncate bg-transparent px-1 text-sm text-foreground outline-none"
+          className="min-w-0 flex-1 truncate bg-transparent px-1 text-sm text-foreground"
         />
-        <Button type="button" size="sm" variant="secondary" onClick={copyLink} disabled={!url} className="shrink-0">
+        <Button type="button" size="sm" variant="ghost" onClick={copyLink} disabled={!url} className="shrink-0">
           {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
           {copied ? "Copiado" : "Copiar"}
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="flex flex-wrap gap-2 [&>*]:flex-1">
         {canShare && (
-          <Button type="button" onClick={share} disabled={!url} className="h-11 sm:h-9">
+          <Button type="button" onClick={share} disabled={!url}>
             <Share2 size={16} aria-hidden /> Compartir
           </Button>
         )}
-        <Button asChild variant="outline" className="h-11 sm:h-9">
+        <Button asChild variant="outline">
           <a href={url ? whatsappShareUrl(shareText) : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!url}>
             <MessageCircle size={16} aria-hidden /> WhatsApp
           </a>
         </Button>
-        <Button type="button" variant="outline" onClick={downloadQr} disabled={!url} className="h-11 sm:h-9">
-          <Download size={16} aria-hidden /> QR
+        <Button type="button" variant="outline" onClick={downloadQr} disabled={!url}>
+          <Download aria-hidden /> Guardar QR
         </Button>
+      </div>
+
+      <div className="mx-auto w-full max-w-[12rem] sm:max-w-[14rem]">
+        {qrSvg && url ? (
+          <div
+            role="img"
+            aria-label={qrLabel}
+            className="aspect-square overflow-hidden rounded-lg border border-border bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
+            dangerouslySetInnerHTML={{ __html: qrSvg }}
+          />
+        ) : (
+          <Skeleton className="aspect-square w-full rounded-lg" />
+        )}
       </div>
 
       {children}

@@ -21,7 +21,6 @@ const MisAsistenciasPage = lazy(() => import('./pages/MisAsistenciasPage'))
 const PerfilPage = lazy(() => import('./pages/PerfilPage'))
 const UsuariosPage = lazy(() => import('./pages/UsuariosPage'))
 const GruposPage = lazy(() => import('./pages/GruposPage'))
-const MisGruposPage = lazy(() => import('./pages/MisGruposPage'))
 const RolesPage = lazy(() => import('./pages/RolesPage'))
 const PermisosPage = lazy(() => import('./pages/PermisosPage'))
 const InvitacionPage = lazy(() => import('./pages/InvitacionPage'))
@@ -107,11 +106,10 @@ function AppWithApiSetup() {
             <Route path="/usuarios" element={
               <ProtectedRoute requiredPermission="ver_usuarios"><UsuariosPage /></ProtectedRoute>
             } />
-            <Route path="/grupos" element={
-              <ProtectedRoute requiredPermission="crear_grupos"><GruposPage /></ProtectedRoute>
-            } />
+            {/* Dirección antigua: ver y organizar grupos es ahora la misma pantalla. */}
+            <Route path="/grupos" element={<Navigate to="/mis-grupos" replace />} />
             <Route path="/mis-grupos" element={
-              <ProtectedRoute requiredPermission="ver_grupos"><MisGruposPage /></ProtectedRoute>
+              <ProtectedRoute requiredPermission="ver_grupos"><GruposPage /></ProtectedRoute>
             } />
             <Route path="/roles" element={
               <ProtectedRoute requiredPermission="ver_roles"><RolesPage /></ProtectedRoute>

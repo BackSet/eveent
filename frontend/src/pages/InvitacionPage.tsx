@@ -1,19 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  AlertTriangle,
-  CalendarPlus,
-  CalendarX2,
-  CheckCircle2,
-  Clock,
-  Hourglass,
-  LogIn,
-  MapPin,
-  Phone,
-  User,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, Hourglass, MapPin, X } from "lucide-react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import type { AceptarInvitacionResult, InvitacionPublica, InvitadoExternoResult } from "@/types";
@@ -30,6 +17,14 @@ import {
 } from "@/lib/invite";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SeoHead } from "@/components/SeoHead";
+import { CampoTexto } from "@/components/crear/campos";
+import { Cancha } from "@/components/partido/Cancha";
+import { CupoMeter } from "@/components/partido/CupoMeter";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DeporteIcon } from "@/components/ui/page-icon";
+import { EmptyState } from "@/components/ui/empty-state";
+import { formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,30 +34,9 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
-const LOCALE = "es-ES";
-
-function formatEventDate(iso?: string | null) {
-  if (!iso) return "Fecha por confirmar";
-  const d = new Date(iso);
-  const day = d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
-  const time = d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false });
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${time}`;
-}
-
-function formatShort(iso: string) {
-  return new Date(iso).toLocaleString(LOCALE, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-
 const ESTADO_MENSAJE: Record<string, { title: string; text: string }> = {
-  CERRADA: { title: "Las confirmaciones están cerradas", text: "Pasó la fecha límite para apuntarse a este partido." },
-  CANCELADA: { title: "Este partido se canceló", text: "El organizador canceló la convocatoria." },
+  CERRADA: { title: "Las confirmaciones están cerradas", text: "Ya pasó la fecha para apuntarse." },
+  CANCELADA: { title: "Este partido se canceló", text: "Quien organiza lo canceló." },
   CADUCADA: { title: "Este partido ya no admite confirmaciones", text: "Ya empezó o terminó." },
   NO_PUBLICADA: { title: "Todavía no está publicado", text: "Vuelve a abrir el enlace más tarde." },
   INACTIVA: { title: "Este enlace ya no está activo", text: "Pide un enlace nuevo a quien te invitó." },
@@ -130,7 +104,7 @@ export default function InvitacionPage() {
         { unirseAlGrupo: joinGroup }
       );
       setAccepted(data);
-      toast.success(data.estado === "LISTA_ESPERA" ? "Estás en lista de espera" : "¡Asistencia confirmada!");
+      toast.success(data.estado === "LISTA_ESPERA" ? "Estás en lista de espera" : "Vas al partido");
     } catch (err) {
       setActionError(getApiErrorMessage(err) || "No pudimos confirmar tu asistencia.");
     } finally {
@@ -174,10 +148,9 @@ export default function InvitacionPage() {
   async function cancelarPlaza() {
     if (!plaza) return;
     const ok = await confirm({
-      title: "¿Cancelar tu plaza?",
-      description: "Dejarás tu sitio libre para otra persona.",
-      confirmLabel: "Sí, cancelar",
-      cancelLabel: "Mantener",
+      title: "Dejar tu plaza",
+      description: "Tu sitio queda libre para otra persona.",
+      confirmLabel: "No voy",
       variant: "danger",
     });
     if (!ok) return;
@@ -187,7 +160,7 @@ export default function InvitacionPage() {
         `/api/invitaciones/${encodeURIComponent(token)}/invitado/${plaza.asistenciaId}/cancelar`,
         { codigo: plaza.codigo }
       );
-      toast.success("Plaza cancelada", "Gracias por avisar.");
+      toast.success("Avisamos que no vas", "Gracias por avisar.");
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
       if (status !== 404) {
@@ -219,14 +192,15 @@ export default function InvitacionPage() {
     return (
       <AuthShell>
         <SeoHead title="Invitación" noindex canonicalPath={path} />
-        <div className="space-y-4 rounded-xl border border-border bg-card p-6 text-center shadow-sm">
-          <AlertTriangle className="mx-auto text-warning" size={32} aria-hidden />
-          <h1 className="text-xl font-bold text-foreground">No encontramos esta invitación</h1>
-          <p className="text-sm text-muted-foreground">{loadError}</p>
-          <Button asChild variant="outline">
-            <Link to={isAuthenticated ? "/dashboard" : "/login"}>{isAuthenticated ? "Ir al inicio" : "Iniciar sesión"}</Link>
-          </Button>
-        </div>
+        <EmptyState
+          title="No encontramos esta invitación"
+          description={loadError}
+          action={
+            <Button asChild variant="outline">
+              <Link to={isAuthenticated ? "/dashboard" : "/login"}>{isAuthenticated ? "Ir al inicio" : "Iniciar sesión"}</Link>
+            </Button>
+          }
+        />
       </AuthShell>
     );
   }
@@ -236,7 +210,7 @@ export default function InvitacionPage() {
       <AuthShell>
         <div className="space-y-4" aria-busy="true" aria-label="Cargando invitación">
           <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-lg" />
           <Skeleton className="h-11 w-full" />
           <Skeleton className="h-11 w-full" />
         </div>
@@ -244,77 +218,58 @@ export default function InvitacionPage() {
     );
   }
 
-  const cupoLibre = inv.cupoMaximo ? Math.max(0, inv.cupoMaximo - inv.confirmados) : null;
   const countdown = deadlineCountdown(inv.fechaLimiteInscripcion);
   const bloqueo = ESTADO_MENSAJE[inv.estado];
   const completa = inv.estado === "COMPLETA";
   const puedeResponder = inv.estado === "VALIDA" || (completa && inv.listaEspera);
-  const grupoMsg = inv.grupoNombre
+  const ventajaCuenta = inv.grupoNombre
     ? inv.unionDirecta
-      ? `Si te registras te unes al grupo «${inv.grupoNombre}» y te llegarán sus próximas convocatorias.`
-      : `Si te registras, pediremos al organizador que te una al grupo «${inv.grupoNombre}» para sus próximas convocatorias.`
-    : "Con una cuenta confirmas en un toque los próximos partidos y ves quién más va.";
+      ? `Entras al grupo ${inv.grupoNombre} y te enteras de sus próximos partidos.`
+      : `Pedimos que te sumen al grupo ${inv.grupoNombre} para sus próximos partidos.`
+    : "Confirmas con un toque y ves quién más va.";
+  const nombreCorto = plaza?.nombre.split(" ")[0];
 
-  const eventCard = (
-    <section
-      aria-labelledby={`${ids}-titulo`}
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-    >
-      <div className="space-y-1 border-b border-border bg-primary/5 px-5 py-4">
-        <p className="text-xs font-medium text-primary">
-          {inv.invitadoPorNombre} te invita{inv.deporteNombre ? ` · ${inv.deporteNombre}` : ""}
-        </p>
-        <h1 id={`${ids}-titulo`} className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          {inv.titulo}
-        </h1>
-      </div>
-      <ul className="space-y-2.5 px-5 py-4 text-sm">
-        <li className="flex items-start gap-2.5">
-          <Clock size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-          <span className="text-foreground">{formatEventDate(inv.fechaHora)}</span>
-        </li>
+  const tarjeta = (
+    <Cancha aria-labelledby={`${ids}-titulo`} className="p-5">
+      <p className="text-sm font-semibold">{inv.invitadoPorNombre} te invita</p>
+      <p className="marcador mt-3 text-[3.25rem] leading-none">{inv.fechaHora ? formatTime(inv.fechaHora) : "--:--"}</p>
+      <p className="mt-2 font-semibold">{formatDiaLargo(inv.fechaHora)}</p>
+      <h1 id={`${ids}-titulo`} className="mt-4 break-words font-display text-2xl font-extrabold leading-tight">
+        {inv.titulo}
+      </h1>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {inv.deporteNombre && (
+          <li className="flex items-center gap-1.5">
+            <DeporteIcon nombre={inv.deporteNombre} className="text-current" /> {inv.deporteNombre}
+          </li>
+        )}
         {inv.lugar && (
-          <li className="flex items-start gap-2.5">
-            <MapPin size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
+          <li>
             <a
-              className="text-foreground underline-offset-2 hover:underline"
+              className="flex items-center gap-1.5 rounded-sm underline underline-offset-4"
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(inv.lugar)}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              {inv.lugar}
+              <MapPin size={16} aria-hidden /> {inv.lugar}
             </a>
           </li>
         )}
-        <li className="flex items-start gap-2.5">
-          <Users size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-          <span className="text-foreground">
-            {inv.confirmados} confirmado{inv.confirmados === 1 ? "" : "s"}
-            {inv.cupoMaximo ? (
-              <span className="text-muted-foreground">
-                {" "}· {cupoLibre === 0 ? "completo" : `quedan ${cupoLibre} plaza${cupoLibre === 1 ? "" : "s"}`}
-              </span>
-            ) : null}
-          </span>
-        </li>
-        {inv.fechaLimiteInscripcion && (
-          <li className="flex items-start gap-2.5">
-            <Hourglass size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-            <span className="text-foreground">
-              Confirma antes del {formatShort(inv.fechaLimiteInscripcion)}
-              {countdown && (
-                <span className="ml-2 inline-flex rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
-                  {countdown}
-                </span>
-              )}
-            </span>
-          </li>
-        )}
       </ul>
-      {inv.descripcion && (
-        <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground">{inv.descripcion}</p>
+      <CupoMeter confirmados={inv.confirmados} cupoMaximo={inv.cupoMaximo} sobreCancha className="mt-5" />
+      {countdown && (
+        <p className="mt-3 flex items-center gap-1.5 text-sm">
+          <Hourglass size={16} aria-hidden /> {countdown}
+        </p>
       )}
-    </section>
+      {inv.descripcion && <p className="mt-4 whitespace-pre-line break-words text-sm">{inv.descripcion}</p>}
+    </Cancha>
+  );
+
+  const calendario = (
+    <Button type="button" variant="outline" onClick={addToCalendar} disabled={!inv.fechaHora}>
+      <CalendarPlus aria-hidden /> Al calendario
+    </Button>
   );
 
   // Invitado sin cuenta ya apuntado en este dispositivo.
@@ -323,34 +278,28 @@ export default function InvitacionPage() {
     return (
       <AuthShell>
         <SeoHead title={inv.titulo} noindex canonicalPath={path} />
-        <div className="space-y-5">
-          <div role="status" className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/10 p-4">
-            <CheckCircle2 className="mt-0.5 shrink-0 text-success" size={22} aria-hidden />
+        <div className="space-y-4">
+          <div role="status" className={cn("callout", enEspera ? "tone-info" : "tone-success")}>
+            <CheckCircle2 size={20} className="callout-icon" aria-hidden />
+            <p>
+              <strong>{enEspera ? `Estás en lista de espera, ${nombreCorto}.` : `Vas al partido, ${nombreCorto}.`}</strong>{" "}
+              {enEspera ? "Si alguien se baja, entras tú." : `${inv.invitadoPorNombre} ya te ve en la lista.`}
+            </p>
+          </div>
+          {tarjeta}
+          <div className="grid grid-cols-2 gap-2 [&>*]:px-3">
+            {calendario}
+            <Button type="button" variant="outline" onClick={cancelarPlaza} disabled={busy}>
+              <X aria-hidden /> Ya no voy
+            </Button>
+          </div>
+          <div className="space-y-3 rounded-lg border border-border bg-card p-4">
             <div>
-              <p className="font-semibold text-foreground">
-                {enEspera ? `Estás en lista de espera, ${plaza.nombre.split(" ")[0]}` : `¡Estás dentro, ${plaza.nombre.split(" ")[0]}!`}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {enEspera
-                  ? "Si se libera una plaza, entras automáticamente."
-                  : `${inv.invitadoPorNombre} ya te ve en la lista.`}
-              </p>
+              <p className="font-semibold">¿Juegas seguido?</p>
+              <p className="text-sm text-muted-foreground">Con una cuenta: {ventajaCuenta.charAt(0).toLowerCase() + ventajaCuenta.slice(1)}</p>
             </div>
-          </div>
-          {eventCard}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Button type="button" variant="outline" className="h-11" onClick={addToCalendar} disabled={!inv.fechaHora}>
-              <CalendarPlus size={16} aria-hidden /> Añadir al calendario
-            </Button>
-            <Button type="button" variant="ghost" className="h-11 text-destructive hover:text-destructive" onClick={cancelarPlaza} disabled={busy}>
-              <CalendarX2 size={16} aria-hidden /> No puedo ir
-            </Button>
-          </div>
-          <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
-            <p className="text-sm font-semibold text-foreground">¿Te gustaría jugar más seguido?</p>
-            <p className="text-sm text-muted-foreground">{grupoMsg}</p>
-            <Button type="button" className="h-11 w-full" onClick={() => goToAuth("register")}>
-              <UserPlus size={16} aria-hidden /> Crear mi cuenta
+            <Button type="button" variant="outline" className="w-full" onClick={() => goToAuth("register")}>
+              Crear cuenta
             </Button>
           </div>
         </div>
@@ -361,187 +310,132 @@ export default function InvitacionPage() {
   // Usuario con cuenta que acaba de confirmar o ya estaba confirmado.
   if (isAuthenticated && (accepted || inv.yaConfirmado)) {
     const enEspera = accepted?.estado === "LISTA_ESPERA";
-    const grupoTexto =
-      accepted?.grupo === "UNIDO"
-        ? `Ahora eres parte de «${accepted.grupoNombre}». Te llegarán sus próximas convocatorias.`
-        : accepted?.grupo === "SOLICITUD_ENVIADA"
-          ? `Pedimos al organizador que te una a «${accepted.grupoNombre}». Te avisaremos al aprobarlo.`
-          : null;
     return (
       <AuthShell>
         <SeoHead title={inv.titulo} noindex canonicalPath={path} />
-        <div className="space-y-5">
-          <div role="status" className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/10 p-4">
-            <CheckCircle2 className="mt-0.5 shrink-0 text-success" size={22} aria-hidden />
-            <div>
-              <p className="font-semibold text-foreground">
-                {enEspera ? "Estás en lista de espera" : accepted ? "¡Asistencia confirmada!" : "Ya estás apuntado a este partido"}
-              </p>
-              {grupoTexto && <p className="text-sm text-muted-foreground">{grupoTexto}</p>}
-            </div>
+        <div className="space-y-4">
+          <div role="status" className={cn("callout", enEspera ? "tone-info" : "tone-success")}>
+            <CheckCircle2 size={20} className="callout-icon" aria-hidden />
+            <p>
+              <strong>{enEspera ? "Estás en lista de espera." : "Vas al partido."}</strong>
+              {accepted?.grupo === "UNIDO" && ` Ya estás en el grupo ${accepted.grupoNombre}.`}
+              {accepted?.grupo === "SOLICITUD_ENVIADA" && ` Pedimos que te sumen al grupo ${accepted.grupoNombre}.`}
+            </p>
           </div>
-          {eventCard}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Button asChild className="h-11">
+          {tarjeta}
+          <div className="grid grid-cols-2 gap-2 [&>*]:px-3">
+            <Button asChild>
               <Link to={`/convocatorias/${inv.convocatoriaId}`}>Ver el partido</Link>
             </Button>
-            <Button type="button" variant="outline" className="h-11" onClick={addToCalendar} disabled={!inv.fechaHora}>
-              <CalendarPlus size={16} aria-hidden /> Añadir al calendario
-            </Button>
+            {calendario}
           </div>
         </div>
       </AuthShell>
     );
   }
 
+  const textoVoy = completa ? "Entrar en espera" : "Voy";
+
   return (
     <AuthShell>
       <SeoHead title={inv.titulo} noindex canonicalPath={path} />
-      <div className="space-y-5">
-        {eventCard}
+      <div className="space-y-4">
+        {tarjeta}
 
-        {bloqueo ? (
-          <div role="status" className="space-y-1 rounded-xl border border-warning/40 bg-warning/10 p-4">
-            <p className="font-semibold text-foreground">{bloqueo.title}</p>
-            <p className="text-sm text-muted-foreground">{bloqueo.text}</p>
-          </div>
-        ) : completa && !inv.listaEspera ? (
-          <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 p-4">
-            <p className="font-semibold text-foreground">El partido está completo</p>
-            <p className="text-sm text-muted-foreground">No quedan plazas libres.</p>
-          </div>
-        ) : completa ? (
-          <p role="status" className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
-            El partido está completo: si te apuntas, entras en <strong className="text-foreground">lista de espera</strong>.
-          </p>
-        ) : null}
-
-        {actionError && (
-          <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-            {actionError}
+        {(bloqueo || completa) && (
+          <p role="status" className="callout tone-warning">
+            <span>
+              <strong>{bloqueo ? `${bloqueo.title}.` : "El partido está completo."}</strong>{" "}
+              {bloqueo ? bloqueo.text : inv.listaEspera ? "Si te apuntas, quedas en lista de espera." : "No quedan plazas."}
+            </span>
           </p>
         )}
 
+        {actionError && (
+          <Alert variant="destructive">
+            <AlertDescription>{actionError}</AlertDescription>
+          </Alert>
+        )}
+
         {puedeResponder && isAuthenticated && (
-          <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm">
-            <p className="text-sm text-muted-foreground">
-              Vas a confirmar como <strong className="text-foreground">{user?.nombre}</strong>.
-            </p>
+          <>
             {inv.grupoNombre && !inv.yaMiembroGrupo && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                <input
-                  type="checkbox"
-                  checked={joinGroup}
-                  onChange={(e) => setJoinGroup(e.target.checked)}
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]"
-                />
-                <span className="text-sm">
-                  <span className="font-medium text-foreground">Unirme al grupo «{inv.grupoNombre}»</span>
+              <label className="flex cursor-pointer items-start gap-3 text-sm">
+                <Checkbox checked={joinGroup} onCheckedChange={(v) => setJoinGroup(v === true)} />
+                <span>
+                  <span className="block font-semibold">Entrar también al grupo {inv.grupoNombre}</span>
                   <span className="block text-muted-foreground">
-                    {inv.unionDirecta
-                      ? "Recibirás sus próximas convocatorias."
-                      : "El organizador recibirá tu solicitud."}
+                    {inv.unionDirecta ? "Te enteras de sus próximos partidos." : "Quien organiza tiene que aprobarlo."}
                   </span>
                 </span>
               </label>
             )}
-            <Button type="button" className="h-12 w-full text-base" onClick={aceptar} disabled={busy}>
-              {busy ? <Spinner size="sm" /> : <CheckCircle2 size={18} aria-hidden />}
-              {completa ? "Apuntarme a la lista de espera" : "Confirmar asistencia"}
+            <Button type="button" size="lg" className="w-full" onClick={aceptar} disabled={busy}>
+              {busy ? <Spinner /> : <Check aria-hidden />} {textoVoy}
             </Button>
-          </div>
+            <p className="text-center text-sm text-muted-foreground">Confirmas como {user?.nombre}.</p>
+          </>
         )}
 
         {puedeResponder && !isAuthenticated && (
-          <div className="space-y-3">
-            <div className="space-y-3 rounded-xl border border-primary/40 bg-card p-5 shadow-sm">
-              <div className="space-y-1">
-                <p className="font-semibold text-foreground">Crear cuenta y unirme</p>
-                <p className="text-sm text-muted-foreground">{grupoMsg}</p>
+          <>
+            {inv.permiteSinRegistro &&
+              (showGuestForm ? (
+                <form onSubmit={apuntarInvitado} noValidate className="space-y-4 rounded-lg border border-border bg-card p-4">
+                  <CampoTexto id={`${ids}-nombre`} label="Tu nombre">
+                    <Input
+                      id={`${ids}-nombre`}
+                      autoComplete="name"
+                      autoFocus
+                      maxLength={80}
+                      value={nombre}
+                      onChange={(e) => setNombre(e.target.value)}
+                      aria-invalid={!!errors.nombre}
+                      aria-describedby={errors.nombre ? `${ids}-nombre-err` : undefined}
+                    />
+                    <FieldError id={`${ids}-nombre-err`} message={errors.nombre} />
+                  </CampoTexto>
+                  <CampoTexto id={`${ids}-telefono`} label="Tu teléfono">
+                    <Input
+                      id={`${ids}-telefono`}
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      maxLength={20}
+                      value={telefono}
+                      onChange={(e) => setTelefono(e.target.value)}
+                      aria-invalid={!!errors.telefono}
+                      aria-describedby={`${ids}-telefono-hint${errors.telefono ? ` ${ids}-telefono-err` : ""}`}
+                    />
+                    <p id={`${ids}-telefono-hint`} className="text-sm text-muted-foreground">
+                      Solo lo ve {inv.invitadoPorNombre}, por si hay cambios.
+                    </p>
+                    <FieldError id={`${ids}-telefono-err`} message={errors.telefono} />
+                  </CampoTexto>
+                  <Button type="submit" size="lg" className="w-full" disabled={busy}>
+                    {busy ? <Spinner /> : <Check aria-hidden />} {textoVoy}
+                  </Button>
+                </form>
+              ) : (
+                <Button type="button" size="lg" className="w-full" onClick={() => setShowGuestForm(true)}>
+                  <Check aria-hidden /> {completa ? textoVoy : "Voy, sin crear cuenta"}
+                </Button>
+              ))}
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+              <div>
+                <p className="font-semibold">{inv.permiteSinRegistro ? "O con una cuenta" : "Necesitas una cuenta"}</p>
+                <p className="text-sm text-muted-foreground">{ventajaCuenta}</p>
               </div>
-              <Button type="button" className="h-11 w-full" onClick={() => goToAuth("register")}>
-                <UserPlus size={16} aria-hidden /> Crear cuenta gratis
-              </Button>
-              <button
-                type="button"
-                onClick={() => goToAuth("login")}
-                className="flex w-full items-center justify-center gap-1.5 py-1 text-sm font-medium text-primary hover:underline"
-              >
-                <LogIn size={14} aria-hidden /> Ya tengo cuenta
-              </button>
+              <div className="grid grid-cols-2 gap-2 [&>*]:px-3">
+                <Button type="button" variant={inv.permiteSinRegistro ? "outline" : "default"} onClick={() => goToAuth("register")}>
+                  Crear cuenta
+                </Button>
+                <Button type="button" variant="outline" onClick={() => goToAuth("login")}>
+                  Ya tengo
+                </Button>
+              </div>
             </div>
-
-            {inv.permiteSinRegistro && (
-              <div className="rounded-xl border border-border bg-card shadow-sm">
-                {!showGuestForm ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowGuestForm(true)}
-                    aria-expanded={false}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-5 py-3 text-left"
-                  >
-                    <span>
-                      <span className="block font-semibold text-foreground">Solo esta vez, sin registrarme</span>
-                      <span className="block text-sm text-muted-foreground">Solo te pedimos nombre y teléfono.</span>
-                    </span>
-                    <span aria-hidden className="text-muted-foreground">›</span>
-                  </button>
-                ) : (
-                  <form onSubmit={apuntarInvitado} noValidate className="space-y-4 p-5">
-                    <p className="font-semibold text-foreground">Solo esta vez, sin registrarme</p>
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${ids}-nombre`} className="text-sm font-medium text-foreground">
-                        Tu nombre
-                      </label>
-                      <div className="relative">
-                        <User size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          id={`${ids}-nombre`}
-                          autoComplete="name"
-                          autoFocus
-                          maxLength={80}
-                          value={nombre}
-                          onChange={(e) => setNombre(e.target.value)}
-                          aria-invalid={!!errors.nombre}
-                          aria-describedby={errors.nombre ? `${ids}-nombre-err` : undefined}
-                          className={cn("pl-9", errors.nombre && "border-destructive")}
-                        />
-                      </div>
-                      <FieldError id={`${ids}-nombre-err`} message={errors.nombre} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${ids}-telefono`} className="text-sm font-medium text-foreground">
-                        Teléfono
-                      </label>
-                      <div className="relative">
-                        <Phone size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          id={`${ids}-telefono`}
-                          type="tel"
-                          inputMode="tel"
-                          autoComplete="tel"
-                          maxLength={20}
-                          value={telefono}
-                          onChange={(e) => setTelefono(e.target.value)}
-                          aria-invalid={!!errors.telefono}
-                          aria-describedby={`${ids}-telefono-hint${errors.telefono ? ` ${ids}-telefono-err` : ""}`}
-                          className={cn("pl-9", errors.telefono && "border-destructive")}
-                        />
-                      </div>
-                      <p id={`${ids}-telefono-hint`} className="text-xs text-muted-foreground">
-                        Solo lo verá {inv.invitadoPorNombre} por si necesita avisarte.
-                      </p>
-                      <FieldError id={`${ids}-telefono-err`} message={errors.telefono} />
-                    </div>
-                    <Button type="submit" className="h-11 w-full" disabled={busy}>
-                      {busy ? <Spinner size="sm" /> : <CheckCircle2 size={16} aria-hidden />}
-                      {completa ? "Apuntarme a la lista de espera" : "Confirmar que voy"}
-                    </Button>
-                  </form>
-                )}
-              </div>
-            )}
-          </div>
+          </>
         )}
       </div>
     </AuthShell>

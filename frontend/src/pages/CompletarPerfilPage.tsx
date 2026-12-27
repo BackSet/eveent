@@ -44,7 +44,7 @@ export default function CompletarPerfilPage() {
         numeroCamiseta: parseInt(numeroCamiseta, 10),
         posicionIds: selectedPositions.map((p) => p.id),
       });
-      toast.success("¡Perfil listo!", "Ya puedes confirmar asistencia a convocatorias.");
+      toast.success("Perfil listo", "Ya puedes apuntarte a partidos.");
       navigate(takePendingInvite() ?? "/dashboard", { replace: true });
     } catch (err) {
       setFormError(getApiErrorMessage(err) || "No pudimos guardar tu perfil.");
@@ -56,15 +56,15 @@ export default function CompletarPerfilPage() {
       <SeoHead title="Completa tu perfil" noindex canonicalPath="/completar-perfil" />
       <div className="space-y-6">
         <header className="space-y-1.5 text-center lg:text-left">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Hola, {user?.nombre?.split(" ")[0] ?? "jugador"} 👋
+          <h1 className="titulo-pagina">
+            Hola, {user?.nombre?.split(" ")[0] ?? "qué tal"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Un último paso: elige cómo te verán tus compañeros en las convocatorias.
+            Último paso: elige cómo te verán en los partidos.
           </p>
         </header>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-lg border border-border bg-card p-5 sm:p-6">
           <PlayerProfileFields
             username={username}
             onUsernameChange={setUsername}
@@ -76,13 +76,13 @@ export default function CompletarPerfilPage() {
           />
 
           {formError && (
-            <div role="alert" className="flex gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-              <ShieldAlert size={18} className="mt-0.5 shrink-0" aria-hidden />
+            <div role="alert" className="callout tone-danger">
+              <ShieldAlert size={18} className="callout-icon" aria-hidden />
               <span>{formError}</span>
             </div>
           )}
 
-          <Button type="submit" disabled={isLoading} className="h-11 w-full gap-2 text-sm font-semibold">
+          <Button type="submit" disabled={isLoading} className="w-full">
             {isLoading && <Spinner size="sm" />}
             Guardar y entrar
           </Button>

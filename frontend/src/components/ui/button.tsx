@@ -4,26 +4,32 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer shadow-sm",
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent text-sm font-semibold transition-colors disabled:pointer-events-none disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-[18px] [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/95 hover:shadow-lg hover:shadow-primary/20",
+          "bg-primary text-primary-foreground hover:bg-primary-hover",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/95 hover:shadow-lg hover:shadow-destructive/20",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-input bg-card/50 hover:bg-primary/5 hover:text-primary hover:border-primary/30",
+          "border-input bg-card text-foreground hover:bg-accent",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-primary/5 hover:text-primary",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-secondary text-secondary-foreground hover:bg-accent",
+        ghost: "text-foreground hover:bg-accent disabled:bg-transparent",
+        link: "text-primary-text underline underline-offset-4 disabled:bg-transparent",
+        /** Respuesta afirmativa ya dada. */
+        voy: "border-success bg-success-muted text-success hover:bg-success-muted/70",
+        /** Respuesta negativa ya dada. */
+        novoy:
+          "border-destructive bg-destructive-muted text-destructive hover:bg-destructive-muted/70",
       },
       size: {
-        default: "h-10.5 px-4.5 py-2.5",
-        sm: "h-9 rounded-lg px-3.5 text-xs",
-        lg: "h-12 rounded-2xl px-8 text-base",
-        icon: "h-10.5 w-10.5 rounded-xl",
+        default: "min-h-11 px-5",
+        /** Compacto con ratón; en pantallas táctiles vuelve a 44 px. */
+        sm: "min-h-9 px-3.5 pointer-coarse:min-h-11",
+        lg: "min-h-12 px-6 text-base",
+        icon: "size-11 shrink-0",
       },
     },
     defaultVariants: {
