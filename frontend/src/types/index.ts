@@ -388,8 +388,8 @@ export interface PartidoPendiente {
 
 // ── Cuentas y caja chica ────────────────────────────────────────────
 
-/** PARTIDO: la cancha. EVENTO: una cena o un paseo. FONDO: recaudación para la caja. */
-export type TipoCobro = "PARTIDO" | "EVENTO" | "FONDO";
+/** PARTIDO: la cancha. EVENTO: una cena o un paseo. FONDO: recaudación para la caja. CUMPLEANOS: un pastel, sorpresa. */
+export type TipoCobro = "PARTIDO" | "EVENTO" | "FONDO" | "CUMPLEANOS";
 export type TipoMovimientoCaja = "INGRESO" | "GASTO";
 
 export interface PersonaCobro {
@@ -421,6 +421,9 @@ export interface Cobro {
   grupoId: number;
   grupoNombre: string;
   convocatoriaId?: number | null;
+  /** Quién cumple años. A esa persona el servidor nunca le manda este cobro. */
+  homenajeadoId?: number | null;
+  homenajeadoNombre?: string | null;
   nombre: string;
   /** Día sin hora. */
   fecha?: string | null;
@@ -471,9 +474,27 @@ export interface Cuentas {
 
 export interface CuentaPartido {
   cobro?: Cobro | null;
+  /** Pasteles que se pagan en este partido. */
+  festejos?: Cobro[];
   /** Grupos en los que se puede anotar, si aún no tiene cobro. */
   grupos: { id: number; nombre: string; ultimoCosto?: number | null; ultimaCuota?: number | null }[];
   previstas?: number | null;
+}
+
+/** Cumpleaños de alguien de mis grupos, nunca el mío. */
+export interface Cumpleanos {
+  usuarioId: number;
+  nombre: string;
+  /** Día sin hora. */
+  fecha: string;
+  festejos: { id: number; grupoId: number }[];
+  /** Grupos en los que puedo organizarlo; vacío si ya se está organizando. */
+  grupos: {
+    id: number;
+    nombre: string;
+    /** El partido más cercano, para celebrarlo ahí. */
+    partido?: { id: number; fechaHora: string; personas: number; cuota?: number | null } | null;
+  }[];
 }
 
 // ── Votación de horarios ────────────────────────────────────────────

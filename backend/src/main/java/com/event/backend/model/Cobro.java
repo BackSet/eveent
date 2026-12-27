@@ -11,8 +11,7 @@ import java.time.LocalDateTime;
 
 /** Dinero que un grupo junta entre varias personas para un partido, un evento o su caja. */
 @Entity
-@Table(name = "cobros",
-        uniqueConstraints = @UniqueConstraint(name = "ux_cobros_convocatoria", columnNames = "convocatoria_id"))
+@Table(name = "cobros")
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor
 @Builder
@@ -27,7 +26,7 @@ public class Cobro {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Grupo grupo;
 
-    /** Solo en los cobros de tipo PARTIDO; null si el partido se eliminó. */
+    /** El partido que se cobra o en el que se celebra un cumpleaños; null si se eliminó. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "convocatoria_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
@@ -36,6 +35,12 @@ public class Cobro {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private TipoCobro tipo;
+
+    /** Solo en los cumpleaños: a quién se le esconde este cobro. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "homenajeado_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private Usuario homenajeado;
 
     @Column(nullable = false, length = 150)
     private String nombre;
@@ -71,5 +76,18 @@ public class Cobro {
 
     public boolean isCerrado() {
         return cerradoEn != null;
+    }
+
+    public boolean isFestejo() {
+        return tipo == TipoCobro.CUMPLEANOS;
+    }
+
+    /** True si paga quien va al partido; si no, la lista de personas es fija. */
+    public boolean isPagaQuienVa() {
+        return tipo == TipoCobro.PARTIDO || convocatoria != null;
+    }
+
+    public boolean esPara(Long usuarioId) {
+        return homenajeado != null && homenajeado.getId().equals(usuarioId);
     }
 }

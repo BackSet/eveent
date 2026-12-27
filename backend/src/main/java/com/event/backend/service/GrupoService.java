@@ -24,6 +24,7 @@ import com.event.backend.repository.UsuarioRepository;
 import com.event.backend.repository.UsuarioPosicionRepository;
 import com.event.backend.security.SecurityService;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -223,6 +224,15 @@ public class GrupoService {
 
     public boolean esMiembro(Grupo grupo, Long usuarioId) {
         return grupo.getMiembros().stream().anyMatch(u -> u.getId().equals(usuarioId));
+    }
+
+    public Set<Long> organizadorIds(Grupo grupo) {
+        Set<Long> ids = grupoJugadorRepository.findByIdGrupoIdOrderByUsuarioNombreAsc(grupo.getId()).stream()
+                .filter(gj -> gj.getRolGrupo() != RolGrupo.JUGADOR)
+                .map(gj -> gj.getUsuario().getId())
+                .collect(Collectors.toSet());
+        ids.add(grupo.getCreadoPor().getId());
+        return ids;
     }
 
     /** Une al jugador como miembro (invitación del organizador). No cambia el rol de quien ya es miembro. */

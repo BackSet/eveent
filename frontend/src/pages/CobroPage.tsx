@@ -27,6 +27,13 @@ function efectoEnCaja(recaudado: number, costo: number, cerrado: boolean): strin
   return `${formatDinero(-queda)} ${cerrado ? "salieron" : "salen"} de la caja.`;
 }
 
+/** El pastel se paga aparte: lo que sobre o falte no pasa por la caja. */
+function efectoAparte(recaudado: number, costo: number): string {
+  const queda = restar(recaudado, costo);
+  if (queda === 0) return "Alcanza justo.";
+  return queda > 0 ? `Sobran ${formatDinero(queda)}.` : `Faltan ${formatDinero(-queda)}.`;
+}
+
 /** Un cobro: cuánto cuesta, quién ha pagado y cuándo se cierra. */
 export default function CobroPage() {
   const { grupoId, cobroId } = useParams<{ grupoId: string; cobroId: string }>();
@@ -76,6 +83,10 @@ export default function CobroPage() {
   }
 
   const esFondo = cobro.tipo === "FONDO";
+  const festejado = cobro.homenajeadoNombre;
+  const esCumple = cobro.tipo === "CUMPLEANOS";
+  const efecto = (recaudado: number, costo: number, yaCerrado: boolean) =>
+    esCumple ? efectoAparte(recaudado, costo) : efectoEnCaja(recaudado, costo, yaCerrado);
   const cerrado = !!cobro.cerradoEn;
   const deben = (cobro.personas ?? []).filter((p) => p.debe > 0).length;
 
@@ -109,7 +120,7 @@ export default function CobroPage() {
   async function cerrar(costo?: number) {
     const { data } = await api.post<Cobro>(`${url}/cerrar`, { costo });
     setCobro(data);
-    toast.success(esFondo ? "Recaudación terminada" : "Cuentas cerradas", esFondo ? undefined : efectoEnCaja(data.recaudado, data.costo, true));
+    toast.success(esFondo ? "Recaudación terminada" : "Cuentas cerradas", esFondo ? undefined : efecto(data.recaudado, data.costo, true));
   }
 
   async function terminarFondo() {
@@ -133,7 +144,7 @@ export default function CobroPage() {
     const ok = await confirm({
       title: "Cerrar cuentas",
       description:
-        `Costó ${formatDinero(costo)} y juntaron ${formatDinero(recaudado)}. ${efectoEnCaja(recaudado, costo, false)}` +
+        `Costó ${formatDinero(costo)} y juntaron ${formatDinero(recaudado)}. ${efecto(recaudado, costo, false)}` +
         (deben > 0 ? ` Faltan por pagar ${personas(deben)}: podrás anotar sus pagos después.` : ""),
       confirmLabel: "Cerrar cuentas",
       variant: "info",
@@ -162,7 +173,7 @@ export default function CobroPage() {
     try {
       await api.delete(url);
       toast.success("Cuenta eliminada");
-      navigate(`/mis-grupos/${cobro!.grupoId}/cuentas`, { replace: true });
+      navigate(esCumple ? "/dashboard" : `/mis-grupos/${cobro!.grupoId}/cuentas`, { replace: true });
     } catch (err) {
       toast.error("No se pudo eliminar", getApiErrorMessage(err));
     }
@@ -171,6 +182,12 @@ export default function CobroPage() {
   return (
     <div className="page-shell page-shell--narrow space-y-6">
       <PageHeader title={cobro.nombre} description={detalleCobro(cobro)} />
+
+      {festejado && (
+        <p className="callout tone-info">
+          Es sorpresa: {festejado} no ve nada de esto. No lo compartas en un chat donde esté.
+        </p>
+      )}
 
       <div className="space-y-4">
         <div className="flex items-start gap-2">
@@ -196,8 +213,8 @@ export default function CobroPage() {
         )}
         {cerrado && !esFondo && (
           <p className="text-sm">
-            <span className="font-semibold">Cuentas cerradas.</span> {efectoEnCaja(cobro.recaudado, cobro.costo, true)}
-            {deben > 0 && cobro.puedeGestionar && " Lo que paguen ahora va directo a la caja."}
+            <span className="font-semibold">Cuentas cerradas.</span> {efecto(cobro.recaudado, cobro.costo, true)}
+            {deben > 0 && cobro.puedeGestionar && !esCumple && " Lo que paguen ahora va directo a la caja."}
           </p>
         )}
         {cerrado && esFondo && <p className="text-sm font-semibold">Esta recaudación ya terminó.</p>}
@@ -227,7 +244,8 @@ export default function CobroPage() {
 
       {cobro.cancelado && cobro.puedeGestionar && cobro.recaudado > 0 && !cerrado && (
         <p className="callout tone-warning">
-          El partido se canceló. Si devuelves el dinero, anula los pagos. Si lo dejan en la caja, cierra las cuentas con costo 0.
+          El partido se canceló. Si devuelves el dinero, anula los pagos.
+          {esCumple ? " Si ya compraron el pastel, cierra las cuentas." : " Si lo dejan en la caja, cierra las cuentas con costo 0."}
         </p>
       )}
 
@@ -247,13 +265,13 @@ export default function CobroPage() {
         open={cerrando}
         onOpenChange={setCerrando}
         title="Cerrar cuentas"
-        label="¿Cuánto cobró la cancha?"
+        label={esCumple ? "¿Cuánto costó el pastel?" : "¿Cuánto cobró la cancha?"}
         submitLabel="Cerrar cuentas"
         inicial={0}
         permiteCero
         resumen={(costo) => (
           <p className={`callout ${costo > cobro.recaudado ? "tone-warning" : "tone-success"}`}>
-            Juntaron {formatDinero(cobro.recaudado)}. {efectoEnCaja(cobro.recaudado, costo, false)}
+            Juntaron {formatDinero(cobro.recaudado)}. {efecto(cobro.recaudado, costo, false)}
           </p>
         )}
         onGuardar={cerrar}

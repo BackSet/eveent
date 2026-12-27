@@ -15,6 +15,9 @@ public class CobroResponse {
     private Long grupoId;
     private String grupoNombre;
     private Long convocatoriaId;
+    /** Quién cumple años. Esa persona nunca recibe este cobro. */
+    private Long homenajeadoId;
+    private String homenajeadoNombre;
     private String nombre;
     private LocalDate fecha;
     /** El partido se canceló: ya nadie debe nada. */

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import api from "@/services/api";
-import type { Cobro, CuentaPartido, GrupoMiembro, TipoCobro } from "@/types";
+import type { Cobro, CuentaPartido, Cumpleanos, GrupoMiembro, TipoCobro } from "@/types";
 import { CampoTexto, Pregunta } from "@/components/crear/campos";
 import { CampoDinero } from "@/components/cuentas/CampoDinero";
 import { Button } from "@/components/ui/button";
@@ -12,18 +12,21 @@ import { PlayerIdentity } from "@/components/ui/player-identity";
 import { PresetChips } from "@/components/ui/preset-chips";
 import { useToast } from "@/components/ui/toast";
 import { getApiErrorMessage } from "@/lib/constants";
-import { diferencia, dineroEditable, formatDinero, leerDinero, personas, restar, sugerirCuotas } from "@/lib/dinero";
+import { diferencia, dineroEditable, formatDinero, leerDinero, personas, restar, sugerirCuotas, sumar } from "@/lib/dinero";
+import { formatDia } from "@/lib/formatDate";
 
 interface CobroDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tipo: TipoCobro;
   /** Uno, o varios si el partido se puede anotar en más de un grupo. */
-  grupos: CuentaPartido["grupos"];
+  grupos: (CuentaPartido["grupos"][number] & Pick<Cumpleanos["grupos"][number], "partido">)[];
   /** Null = nuevo. */
   cobro?: Cobro | null;
   /** Solo en partidos: cuál es y entre cuántas personas se reparte, según la convocatoria. */
   partido?: { id: number; personas: number };
+  /** Solo en cumpleaños nuevos: de quién y qué día. */
+  cumple?: Pick<Cumpleanos, "usuarioId" | "nombre" | "fecha">;
   /** Dinero libre en la caja, para los eventos. */
   disponible?: number;
   onGuardado: (cobro: Cobro) => void;
@@ -38,16 +41,18 @@ const TITULOS: Record<TipoCobro, [nuevo: string, editar: string]> = {
   PARTIDO: ["Costo del partido", "Costo del partido"],
   EVENTO: ["Crear evento", "Editar evento"],
   FONDO: ["Recaudar fondos", "Editar recaudación"],
+  CUMPLEANOS: ["Organizar cumpleaños", "Editar cumpleaños"],
 };
 
 const DESCRIPCIONES: Record<TipoCobro, string> = {
   PARTIDO: "Paga cada persona que va. Lo que sobre queda en la caja del grupo.",
   EVENTO: "Una cena, un paseo, lo que quieran. Pueden usar la caja y completar entre todos.",
   FONDO: "Todo lo que pongan entra en la caja del grupo.",
+  CUMPLEANOS: "",
 };
 
 /** Poner o cambiar cuánto cuesta algo y cuánto paga cada quien. */
-export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, disponible = 0, onGuardado }: CobroDialogProps) {
+export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, cumple, disponible = 0, onGuardado }: CobroDialogProps) {
   const toast = useToast();
   const [grupoId, setGrupoId] = useState<number>();
   const [nombre, setNombre] = useState("");
@@ -55,6 +60,8 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
   const [costo, setCosto] = useState("");
   const [cuota, setCuota] = useState("");
   const [aporteCaja, setAporteCaja] = useState("");
+  /** Un cumpleaños se celebra en el partido cercano, si lo hay, o aparte. */
+  const [enPartido, setEnPartido] = useState(true);
   const [miembros, setMiembros] = useState<GrupoMiembro[]>([]);
   const [elegidos, setElegidos] = useState<number[]>([]);
   const [invitados, setInvitados] = useState<Invitado[]>([]);
@@ -65,14 +72,20 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
   const [error, setError] = useState("");
 
   const esPartido = tipo === "PARTIDO";
+  const esCumple = tipo === "CUMPLEANOS";
   const grupo = grupos.find((g) => g.id === grupoId) ?? grupos[0];
+  const cercano = esCumple && !cobro ? grupo?.partido : null;
+  const dondeSeCobra = partido ?? (cercano && enPartido ? cercano : undefined);
+  const pagaQuienVa = esPartido || !!dondeSeCobra;
+  const festejado = cobro?.homenajeadoNombre ?? cumple?.nombre;
 
   useEffect(() => {
     if (!open) return;
     const ultimo = grupos[0];
     setGrupoId(ultimo?.id);
     setNombre(cobro?.nombre ?? "");
-    setFecha(cobro?.fecha ?? "");
+    setFecha(cobro?.fecha ?? cumple?.fecha ?? "");
+    setEnPartido(true);
     setCosto(dineroEditable(cobro ? cobro.costo : esPartido ? ultimo?.ultimoCosto : null));
     setCuota(dineroEditable(cobro ? cobro.cuota : esPartido ? ultimo?.ultimaCuota : null));
     setAporteCaja(dineroEditable(cobro?.aporteCaja));
@@ -81,14 +94,17 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
     setNuevoInvitado("");
     setVerLista(false);
     setError("");
-    setListo(esPartido);
-    if (esPartido) return;
+    setListo(false);
+  }, [open]);
 
+  useEffect(() => {
+    if (!open || pagaQuienVa || !grupo) return;
     let cancelado = false;
     api
-      .get<GrupoMiembro[]>(`/api/grupos/${ultimo.id}/jugadores`)
-      .then(({ data }) => {
+      .get<GrupoMiembro[]>(`/api/grupos/${grupo.id}/jugadores`)
+      .then(({ data: todos }) => {
         if (cancelado) return;
+        const data = todos.filter((m) => m.id !== (cumple?.usuarioId ?? cobro?.homenajeadoId));
         // Quien dejó el grupo pero sigue en el evento también tiene que verse.
         const fuera = (cobro?.personas ?? [])
           .filter((p) => p.usuarioId && !data.some((m) => m.id === p.usuarioId))
@@ -102,18 +118,19 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
       cancelado = true;
     };
     // Solo al abrir: una recarga de fondo no debe pisar lo que se está escribiendo.
-  }, [open]);
+  }, [open, pagaQuienVa, grupo?.id]);
 
   function elegirGrupo(id: number) {
     const g = grupos.find((x) => x.id === id);
     setGrupoId(id);
+    if (esCumple) return;
     setCosto(dineroEditable(g?.ultimoCosto));
     setCuota(dineroEditable(g?.ultimaCuota));
   }
 
   const invitadoPendiente = nuevoInvitado.trim();
   const listaInvitados = invitadoPendiente ? [...invitados, { nombre: invitadoPendiente }] : invitados;
-  const n = esPartido ? (partido?.personas ?? 0) : elegidos.length + listaInvitados.length;
+  const n = pagaQuienVa ? (dondeSeCobra?.personas ?? 0) : elegidos.length + listaInvitados.length;
   const montoCosto = leerDinero(costo) ?? 0;
   const montoCuota = leerDinero(cuota) ?? 0;
   const montoCaja = tipo === "EVENTO" ? (leerDinero(aporteCaja) ?? 0) : 0;
@@ -121,7 +138,8 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
   const cajaExcedida = montoCaja > maximoCaja;
   const sugeridas = tipo === "FONDO" ? [] : sugerirCuotas(restar(montoCosto, montoCaja), n);
   const queda = diferencia({ costo: montoCosto, aporteCaja: montoCaja, cuota: montoCuota, personas: n });
-  const valido = listo && !cajaExcedida && (tipo === "FONDO" || montoCosto > 0) && (esPartido || (!!nombre.trim() && n > 0));
+  const valido =
+    (listo || pagaQuienVa) && !cajaExcedida && (tipo === "FONDO" || montoCosto > 0) && (pagaQuienVa || ((esCumple ? !!fecha : !!nombre.trim()) && n > 0));
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
@@ -129,20 +147,21 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
     setError("");
     const datos = {
       tipo,
-      convocatoriaId: partido?.id,
+      convocatoriaId: dondeSeCobra?.id,
+      homenajeadoId: cumple?.usuarioId,
       nombre: nombre.trim(),
       fecha: fecha || null,
       costo: montoCosto,
       cuota: montoCuota,
       aporteCaja: montoCaja,
-      ...(!esPartido && { usuarioIds: elegidos, invitados: listaInvitados }),
+      ...(!pagaQuienVa && { usuarioIds: elegidos, invitados: listaInvitados }),
     };
     try {
       const { data } = cobro
         ? await api.put<Cobro>(`/api/cuentas/cobros/${cobro.id}`, datos)
         : await api.post<Cobro>(`/api/grupos/${grupo.id}/cuentas/cobros`, datos);
       onOpenChange(false);
-      toast.success(cobro ? "Cambios guardados" : esPartido ? "Costo guardado" : tipo === "EVENTO" ? "Evento creado" : "Recaudación creada");
+      toast.success(cobro ? "Cambios guardados" : esPartido ? "Costo guardado" : esCumple ? "Cumpleaños organizado" : tipo === "EVENTO" ? "Evento creado" : "Recaudación creada");
       onGuardado(data);
     } catch (err) {
       setError(getApiErrorMessage(err));
@@ -162,9 +181,9 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
       open={open}
       onOpenChange={onOpenChange}
       title={TITULOS[tipo][cobro ? 1 : 0]}
-      description={DESCRIPCIONES[tipo]}
+      description={esCumple ? `Es sorpresa: ${festejado} no verá nada de esto.` : DESCRIPCIONES[tipo]}
       onSubmit={guardar}
-      submitLabel={cobro || esPartido ? "Guardar" : tipo === "EVENTO" ? "Crear evento" : "Empezar"}
+      submitLabel={cobro || esPartido || esCumple ? "Guardar" : tipo === "EVENTO" ? "Crear evento" : "Empezar"}
       disabled={!valido}
       loading={guardando}
       error={error}
@@ -187,7 +206,18 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
         </CampoTexto>
       )}
 
-      {!esPartido && (
+      {cercano && (
+        <PresetChips
+          label="¿Dónde se celebra?"
+          activeId={enPartido ? "partido" : "aparte"}
+          options={[
+            { id: "partido", label: `En el partido: ${formatDia(cercano.fechaHora)}`, onClick: () => setEnPartido(true) },
+            { id: "aparte", label: "Otro día", onClick: () => setEnPartido(false) },
+          ]}
+        />
+      )}
+
+      {!esPartido && !esCumple && (
         <CampoTexto id="cobro-nombre" label="Nombre">
           <Input
             id="cobro-nombre"
@@ -199,14 +229,14 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
         </CampoTexto>
       )}
 
-      {tipo === "EVENTO" && (
-        <CampoTexto id="cobro-fecha" label="Día" opcional>
+      {(tipo === "EVENTO" || (esCumple && !pagaQuienVa)) && (
+        <CampoTexto id="cobro-fecha" label="Día" opcional={!esCumple}>
           <Input id="cobro-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-44" />
         </CampoTexto>
       )}
 
       {tipo !== "FONDO" && (
-        <CampoTexto id="cobro-costo" label={esPartido ? "Cuesta la cancha" : "Cuesta en total"}>
+        <CampoTexto id="cobro-costo" label={esPartido ? "Cuesta la cancha" : esCumple ? "Cuesta el pastel" : "Cuesta en total"}>
           <CampoDinero id="cobro-costo" value={costo} onChange={setCosto} />
         </CampoTexto>
       )}
@@ -227,11 +257,11 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
         </div>
       )}
 
-      {!esPartido && !verLista && listo && (
+      {!pagaQuienVa && !verLista && listo && (
         <div className="flex items-center justify-between gap-3">
           <p>
             <span className="font-semibold">Participan</span>{" "}
-            {elegidos.length === miembros.length && listaInvitados.length === 0 ? `todo el grupo (${n})` : personas(n)}
+            {elegidos.length === miembros.length && listaInvitados.length === 0 ? `${esCumple ? "todos los demás" : "todo el grupo"} (${n})` : personas(n)}
           </p>
           <Button type="button" variant="outline" size="sm" onClick={() => setVerLista(true)}>
             Cambiar
@@ -239,7 +269,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
         </div>
       )}
 
-      {!esPartido && verLista && (
+      {!pagaQuienVa && verLista && (
         <Pregunta titulo={`¿Quiénes participan?${n > 0 ? ` (${n})` : ""}`}>
           {miembros.length > 0 && (
             <>
@@ -299,7 +329,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
       )}
 
       <div className="space-y-2">
-        <CampoTexto id="cobro-cuota" label="Pone cada persona" opcional={tipo === "FONDO"}>
+        <CampoTexto id="cobro-cuota" label={esCumple && dondeSeCobra ? "Pone cada persona, además de la cancha" : "Pone cada persona"} opcional={tipo === "FONDO"}>
           <CampoDinero id="cobro-cuota" value={cuota} onChange={setCuota} />
         </CampoTexto>
         {tipo === "FONDO" && <p className="text-sm text-muted-foreground">Déjalo vacío si cada quien pone lo que quiera.</p>}
@@ -316,10 +346,13 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
             ? `Si pagan ${personas(n)}, entran ${formatDinero(queda)} en la caja.`
             : `Si pagan ${personas(n)}, juntan ${formatDinero(montoCuota * n)}. ` +
               (queda > 0
-                ? `Alcanza y ${formatDinero(queda)} van a la caja.`
+                ? esCumple
+                  ? `Alcanza y sobran ${formatDinero(queda)}.`
+                  : `Alcanza y ${formatDinero(queda)} van a la caja.`
                 : queda === 0
                   ? "Alcanza justo."
-                  : `Faltan ${formatDinero(-queda)}, que saldrían de la caja.`)}
+                  : `Faltan ${formatDinero(-queda)}${esCumple ? "." : ", que saldrían de la caja."}`)}
+          {!!cercano?.cuota && enPartido && ` Con la cancha, cada persona pone ${formatDinero(sumar(cercano.cuota, montoCuota))}.`}
         </p>
       )}
     </FormModal>

@@ -18,6 +18,8 @@ public class UsuarioResponse {
     private String email;
     private String username;
     private Integer numeroCamiseta;
+    /** Solo en el perfil propio. */
+    private String cumpleanos;
     private List<String> roles;
     private List<String> permissions;
     private List<UsuarioPosicionDto> posiciones;

@@ -32,6 +32,12 @@ public interface ConvocatoriaRepository extends JpaRepository<Convocatoria, Long
     @Query("SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END FROM Convocatoria c WHERE c.configuracionRecurrente.id = :configuracionId AND c.fechaHora = :fechaHora")
     boolean existsByConfiguracionRecurrenteIdAndFechaHora(@Param("configuracionId") Long configuracionId, @Param("fechaHora") LocalDateTime fechaHora);
 
+    /** Partidos de un grupo, solos o por equipos, entre dos fechas. */
+    @Query("SELECT c FROM Convocatoria c WHERE c.estado IN :estados AND c.fechaHora BETWEEN :desde AND :hasta AND (c.grupo.id = :grupoId "
+            + "OR EXISTS (SELECT 1 FROM ConvocatoriaGrupoEquipo e WHERE e.convocatoria = c AND e.grupo.id = :grupoId)) ORDER BY c.fechaHora")
+    List<Convocatoria> findDeGrupoEntre(@Param("grupoId") Long grupoId, @Param("estados") List<EstadoConvocatoria> estados,
+                                        @Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
+
     @Query("SELECT c FROM Convocatoria c WHERE c.configuracionRecurrente.id = :configuracionId")
     List<Convocatoria> findByConfiguracionRecurrenteId(@Param("configuracionId") Long configuracionId);
 

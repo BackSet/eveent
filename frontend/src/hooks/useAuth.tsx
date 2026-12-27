@@ -10,6 +10,8 @@ interface User {
   permissions: string[];
   username?: string;
   numeroCamiseta?: number;
+  /** "MM-dd"; null si no lo ha puesto. */
+  cumpleanos?: string | null;
   fechaFinSuspension?: string | null;
   motivoSuspension?: string | null;
   autoAceptacionModo?: string;

@@ -13,8 +13,11 @@ import java.util.List;
 public class CobroRequest {
     /** No cambia después de crearlo. */
     private TipoCobro tipo;
-    /** Solo en los cobros de un partido, al crearlo. */
+    /** Solo al crear el cobro de un partido o un cumpleaños que se celebra en uno. */
     private Long convocatoriaId;
+
+    /** Quién cumple años; solo al crear un cumpleaños. */
+    private Long homenajeadoId;
     @Size(max = 150, message = "El nombre puede tener como máximo 150 caracteres")
     private String nombre;
     private LocalDate fecha;

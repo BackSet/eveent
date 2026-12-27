@@ -3,6 +3,7 @@ import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/constants";
 import { validateDorsal, validateEmail, validateRequiredTrim } from "@/lib/formValidation";
+import { CampoCumpleanos } from "@/components/cumpleanos/CampoCumpleanos";
 import { AutoAceptacionCard } from "@/components/perfil/AutoAceptacionCard";
 import { PasswordChangeCard } from "@/components/perfil/PasswordChangeCard";
 import { PosicionesCard } from "@/components/perfil/PosicionesCard";
@@ -25,6 +26,8 @@ export default function PerfilPage() {
     email: user?.email || "",
     username: user?.username || "",
     numeroCamiseta: user?.numeroCamiseta?.toString() ?? "",
+    /** Sin definir hasta que se cambia, para no borrar uno que aún no ha cargado. */
+    cumpleanos: undefined as string | undefined,
   });
   const [errores, setErrores] = useState<{ nombre?: string | null; email?: string | null; dorsal?: string | null }>({});
   const [error, setError] = useState("");
@@ -41,6 +44,10 @@ export default function PerfilPage() {
     setErrores(nuevos);
     setError("");
     if (nuevos.nombre || nuevos.email || nuevos.dorsal) return;
+    if (datos.cumpleanos && !/^\d{2}-\d{2}$/.test(datos.cumpleanos)) {
+      setError("Elige el día y el mes de tu cumpleaños.");
+      return;
+    }
     setGuardando(true);
     try {
       const { data } = await api.put("/api/usuarios/me", {
@@ -48,6 +55,7 @@ export default function PerfilPage() {
         email: datos.email,
         username: datos.username || null,
         numeroCamiseta: datos.numeroCamiseta ? parseInt(datos.numeroCamiseta, 10) : null,
+        cumpleanos: datos.cumpleanos,
       });
       updateUser(data);
       toast.success("Datos guardados");
@@ -108,6 +116,7 @@ export default function PerfilPage() {
                 </CampoTexto>
               </div>
               <FieldError message={errores.dorsal} />
+              <CampoCumpleanos valor={datos.cumpleanos ?? user?.cumpleanos ?? ""} onChange={(cumpleanos) => cambiar({ cumpleanos })} />
               <CampoTexto id="email" label="Correo">
                 <Input
                   id="email"
