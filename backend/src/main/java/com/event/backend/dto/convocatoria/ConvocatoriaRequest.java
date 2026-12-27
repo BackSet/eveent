@@ -36,4 +36,7 @@ public class ConvocatoriaRequest {
     private ModoFormacion modoFormacion;
     private Long grupoId;
     private List<Long> grupoEquipoIds;
+    /** Reglas propias del partido; null = no tocarlas. */
+    @jakarta.validation.Valid
+    private List<com.event.backend.dto.regla.ReglaRequest> reglas;
 }

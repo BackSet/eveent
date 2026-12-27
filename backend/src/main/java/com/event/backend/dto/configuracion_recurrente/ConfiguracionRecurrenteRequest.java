@@ -27,6 +27,9 @@ public class ConfiguracionRecurrenteRequest {
     @jakarta.validation.constraints.Max(value = 168, message = "El cierre puede ser como máximo una semana antes")
     private Integer horasLimiteAntes;
     private Boolean publicarAutomaticamente;
+    /** Reglas de todos los partidos generados; null = no tocarlas. */
+    @jakarta.validation.Valid
+    private List<com.event.backend.dto.regla.ReglaRequest> reglas;
 
     @Data @NoArgsConstructor @AllArgsConstructor
     public static class HorarioDiaRequest {

@@ -24,6 +24,9 @@ public class InvitacionPublicaResponse {
     private Boolean listaEspera;
     private LocalDateTime fechaLimiteInscripcion;
     private String invitadoPorNombre;
+    private Integer minutosAntes;
+    private java.util.List<com.event.backend.dto.regla.ReglaResponse> reglas;
+    private java.util.List<com.event.backend.dto.aviso.AvisoResponse> avisos;
     private Long grupoId;
     private String grupoNombre;
     private Boolean unionDirecta;

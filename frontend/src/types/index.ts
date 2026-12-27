@@ -103,6 +103,8 @@ export interface Convocatoria {
   /** Mi respuesta; ausente si todavía no tengo registro */
   miEstado?: EstadoAsistencia | null;
   miAsistenciaId?: number | null;
+  /** Cuántos minutos antes hay que llegar, si las reglas lo piden */
+  minutosAntes?: number | null;
 }
 
 export interface ConvocatoriaGrupoEquipo {
@@ -230,6 +232,8 @@ export interface ConfiguracionRecurrente {
   horasLimiteAntes?: number | null;
   /** Publicar cada partido solo a su hora de apertura */
   publicarAutomaticamente?: boolean;
+  /** Solo al consultar una en concreto */
+  reglas?: Regla[];
   creadoPorId?: number;
   fechaCreacion?: string;
 }
@@ -272,6 +276,9 @@ export interface InvitacionPublica {
   listaEspera: boolean;
   fechaLimiteInscripcion?: string | null;
   invitadoPorNombre: string;
+  minutosAntes?: number | null;
+  reglas: Regla[];
+  avisos: Aviso[];
   grupoId?: number | null;
   grupoNombre?: string | null;
   unionDirecta: boolean;
@@ -313,6 +320,66 @@ export interface UsuarioPosicionDto {
   deporteId: number;
   deporteNombre: string;
   prioridad: number;
+}
+
+// ── Reglas y avisos ─────────────────────────────────────────────────
+
+export type TipoRegla = "LLEGADA" | "TRAER" | "NO_TRAER" | "OTRA";
+
+export interface Regla {
+  id: number;
+  tipo: TipoRegla;
+  texto?: string | null;
+  motivo?: string | null;
+  minutosAntes?: number | null;
+  obligatoria: boolean;
+  /** De dónde sale: del propio partido, del partido fijo o del grupo. */
+  origen: "PARTIDO" | "FIJO" | "GRUPO";
+  grupoNombre?: string | null;
+}
+
+/** Regla en un formulario; sin `id` si es nueva. */
+export interface ReglaEditable {
+  id?: number;
+  tipo: TipoRegla;
+  texto: string;
+  motivo: string;
+  minutosAntes: number | null;
+  obligatoria: boolean;
+}
+
+export interface Aviso {
+  id: number;
+  texto: string;
+  importante: boolean;
+  /** Lo creó la aplicación al cambiar la hora o el lugar. */
+  automatico: boolean;
+  autorNombre?: string | null;
+  fecha: string;
+}
+
+export interface InformacionPartido {
+  reglas: Regla[];
+  avisos: Aviso[];
+  minutosAntes?: number | null;
+  ultimoCambio?: string | null;
+  /** Hay algo que todavía no he marcado como leído. */
+  pendiente: boolean;
+  puedeGestionar: boolean;
+  puedeAvisar: boolean;
+  puedeEditarReglas: boolean;
+  /** Los tres siguientes, solo para quien organiza. */
+  enterados?: number | null;
+  faltan?: string[] | null;
+  sinCuenta?: string[] | null;
+}
+
+export interface PartidoPendiente {
+  convocatoriaId: number;
+  titulo: string;
+  fechaHora?: string | null;
+  avisos: Aviso[];
+  reglasNuevas: boolean;
 }
 
 // ── Votación de horarios ────────────────────────────────────────────

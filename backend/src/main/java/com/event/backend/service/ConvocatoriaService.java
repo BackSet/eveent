@@ -27,8 +27,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Slf4j
@@ -46,6 +49,11 @@ public class ConvocatoriaService {
     private final ConvocatoriaGrupoEquipoService convocatoriaGrupoEquipoService;
     private final GrupoJugadorRepository grupoJugadorRepository;
     private final com.event.backend.repository.InvitacionRepository invitacionRepository;
+    private final ReglaService reglaService;
+    private final AvisoService avisoService;
+
+    private static final DateTimeFormatter FECHA_AVISO =
+            DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'a las' HH:mm", Locale.of("es"));
 
     public boolean canManageAny() {
         return convocatoriaAccessService.canManageAny();
@@ -157,6 +165,9 @@ public class ConvocatoriaService {
                     convocatoria,
                     request.getGrupoEquipoIds());
         }
+        if (request.getReglas() != null) {
+            reglaService.guardarDeConvocatoria(convocatoria, request.getReglas());
+        }
         return toResponse(convocatoria, true);
     }
 
@@ -172,6 +183,9 @@ public class ConvocatoriaService {
 
         validateSchedule(request, convocatoria);
         assertCanUseGruposEnUpdate(convocatoria, request);
+
+        LocalDateTime fechaAnterior = convocatoria.getFechaHora();
+        String lugarAnterior = convocatoria.getLugar();
 
         if (request.getTitulo() != null) convocatoria.setTitulo(request.getTitulo());
         if (request.getDescripcion() != null) convocatoria.setDescripcion(request.getDescripcion());
@@ -212,7 +226,29 @@ public class ConvocatoriaService {
         } else {
             convocatoriaGrupoEquipoService.clearForConvocatoria(convocatoria.getId());
         }
+        if (request.getReglas() != null) {
+            reglaService.guardarDeConvocatoria(convocatoria, request.getReglas());
+        }
+        avisarCambios(convocatoria, fechaAnterior, lugarAnterior);
         return toResponse(convocatoria, true);
+    }
+
+    /** Si un partido ya publicado cambia de hora o de lugar, quien va tiene que enterarse. */
+    private void avisarCambios(Convocatoria c, LocalDateTime fechaAnterior, String lugarAnterior) {
+        if (c.getEstado() != EstadoConvocatoria.ABIERTA) return;
+        List<String> cambios = new java.util.ArrayList<>();
+        if (fechaAnterior != null && c.getFechaHora() != null
+                && !fechaAnterior.truncatedTo(ChronoUnit.MINUTES).equals(c.getFechaHora().truncatedTo(ChronoUnit.MINUTES))) {
+            cambios.add("Cambió la hora: ahora es el " + FECHA_AVISO.format(c.getFechaHora()) + ".");
+        }
+        String antes = lugarAnterior == null ? "" : lugarAnterior.trim();
+        String ahora = c.getLugar() == null ? "" : c.getLugar().trim();
+        if (!antes.equalsIgnoreCase(ahora)) {
+            cambios.add(ahora.isEmpty() ? "El lugar queda por confirmar." : "El lugar es ahora: " + ahora + ".");
+        }
+        if (!cambios.isEmpty()) {
+            avisoService.avisarCambio(c, String.join(" ", cambios));
+        }
     }
 
     public ConvocatoriaResponse abrir(Long id) {
@@ -383,6 +419,7 @@ public class ConvocatoriaService {
                 response.setMiEstado((EstadoAsistencia) respuesta[2]);
             }
         }
+        reglaService.conMinutosAntes(responses);
         return responses;
     }
 

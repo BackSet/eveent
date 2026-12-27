@@ -40,6 +40,8 @@ class InvitacionServiceTest {
     @Mock GrupoService grupoService;
     @Mock ConvocatoriaAccessService convocatoriaAccessService;
     @Mock SecurityService securityService;
+    @Mock ReglaService reglaService;
+    @Mock AvisoService avisoService;
 
     @InjectMocks InvitacionService service;
 

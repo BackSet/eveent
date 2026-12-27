@@ -33,6 +33,7 @@ public class ConfiguracionRecurrenteService {
     private final GrupoRepository grupoRepository;
     private final SecurityService securityService;
     private final ConvocatoriaAccessService convocatoriaAccessService;
+    private final ReglaService reglaService;
 
     @Transactional(readOnly = true)
     public List<ConfiguracionRecurrenteResponse> findAll() {
@@ -54,7 +55,7 @@ public class ConfiguracionRecurrenteService {
         if (!canManageRecurrente(config)) {
             throw new ForbiddenException("No tienes permiso para ver esta configuracion");
         }
-        return toResponse(config);
+        return conReglas(config);
     }
 
     public ConfiguracionRecurrenteResponse create(ConfiguracionRecurrenteRequest request) {
@@ -98,7 +99,20 @@ public class ConfiguracionRecurrenteService {
                 .build();
 
         config = configuracionRepository.save(config);
-        return toResponse(config);
+        guardarReglas(config, request);
+        return conReglas(config);
+    }
+
+    private void guardarReglas(ConfiguracionRecurrente config, ConfiguracionRecurrenteRequest request) {
+        if (request.getReglas() != null) {
+            reglaService.guardarDeConfiguracion(config, request.getReglas());
+        }
+    }
+
+    private ConfiguracionRecurrenteResponse conReglas(ConfiguracionRecurrente config) {
+        ConfiguracionRecurrenteResponse response = toResponse(config);
+        response.setReglas(reglaService.deConfiguracion(config.getId()));
+        return response;
     }
 
     public ConfiguracionRecurrenteResponse update(Long id, ConfiguracionRecurrenteRequest request) {
@@ -164,7 +178,8 @@ public class ConfiguracionRecurrenteService {
         }
 
         config = configuracionRepository.save(config);
-        return toResponse(config);
+        guardarReglas(config, request);
+        return conReglas(config);
     }
 
     /** Valida y normaliza los grupos participantes (mínimo 2, sin duplicados) para equipos por grupo. */

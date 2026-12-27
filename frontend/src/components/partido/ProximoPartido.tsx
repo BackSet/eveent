@@ -7,6 +7,7 @@ import { puedeResponder } from "@/components/partido/PartidoCard";
 import { resumenPartido } from "@/lib/convocatoriaList";
 import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { deadlineCountdown } from "@/lib/invite";
+import { horaLlegada } from "@/lib/reglas";
 
 interface ProximoPartidoProps {
   conv: Convocatoria;
@@ -19,6 +20,7 @@ interface ProximoPartidoProps {
 export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: ProximoPartidoProps) {
   const completo = !!conv.cupoMaximo && (conv.confirmados ?? 0) >= conv.cupoMaximo;
   const dia = formatDia(conv.fechaHora);
+  const llegada = horaLlegada(conv.fechaHora, conv.minutosAntes);
   const cierre = conv.inscripcionCerrada ? "Confirmaciones cerradas" : deadlineCountdown(conv.fechaLimiteInscripcion);
 
   return (
@@ -35,6 +37,7 @@ export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: Prox
           <p className="marcador mt-2 text-[3.25rem] leading-none sm:text-6xl">
             {conv.fechaHora ? formatTime(conv.fechaHora) : "--:--"}
           </p>
+          {llegada && <p className="mt-2 text-sm font-semibold">Llega a las {llegada}</p>}
           <h2 id="proximo-partido" className="mt-4 break-words text-xl font-bold">
             {/* Todo el panel lleva al partido; los botones quedan por encima. */}
             <Link to={`/convocatorias/${conv.id}`} className="after:absolute after:inset-0">

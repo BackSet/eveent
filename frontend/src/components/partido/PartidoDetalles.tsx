@@ -1,8 +1,9 @@
 import { CalendarPlus, Repeat } from "lucide-react";
-import type { Convocatoria } from "@/types";
+import type { Convocatoria, InformacionPartido } from "@/types";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatTime } from "@/lib/formatDate";
 import { downloadIcs } from "@/lib/invite";
+import { resumenTexto } from "@/lib/reglas";
 
 const CATEGORIAS: Record<string, string> = {
   LIBRE: "Libre",
@@ -21,7 +22,15 @@ function quienPuedeEntrar(conv: Convocatoria): string {
 }
 
 /** Los datos del partido que no hacen falta a primera vista. */
-export function PartidoDetalles({ conv, conCalendario }: { conv: Convocatoria; conCalendario: boolean }) {
+export function PartidoDetalles({
+  conv,
+  info,
+  conCalendario,
+}: {
+  conv: Convocatoria;
+  info: InformacionPartido | null;
+  conCalendario: boolean;
+}) {
   const datos: [string, string | null | undefined | false][] = [
     ["Hora", conv.fechaHora && `${formatTime(conv.fechaHora)}${conv.fechaHoraFin ? ` a ${formatTime(conv.fechaHoraFin)}` : ""}`],
     ["Confirmar hasta", conv.fechaLimiteInscripcion && formatDateTime(conv.fechaLimiteInscripcion)],
@@ -60,7 +69,7 @@ export function PartidoDetalles({ conv, conCalendario }: { conv: Convocatoria; c
               fechaHora: conv.fechaHora!,
               duracionMinutos: conv.duracionEstimadaMinutos,
               lugar: conv.lugar,
-              descripcion: conv.descripcion,
+              descripcion: [conv.descripcion, info && resumenTexto(info, conv.fechaHora)].filter(Boolean).join("\n\n"),
               url: window.location.href,
             })
           }

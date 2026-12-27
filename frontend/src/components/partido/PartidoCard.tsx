@@ -6,6 +6,7 @@ import { ConvocatoriaEstadoCell } from "@/components/ui/entity-badges";
 import { RsvpButtons, type Respuesta } from "@/components/partido/RsvpButtons";
 import { resumenPartido } from "@/lib/convocatoriaList";
 import { formatDia, formatTime } from "@/lib/formatDate";
+import { horaLlegada } from "@/lib/reglas";
 import { cn } from "@/lib/utils";
 
 interface PartidoCardProps {
@@ -56,7 +57,9 @@ export function PartidoCard({ conv, onResponder, guardando, bloqueado, menu, acc
   const abierto = conv.estado === "ABIERTA" || conv.estado === "EN_PROGRESO";
   const contestado = !!conv.miEstado && conv.miEstado !== "PENDIENTE";
   const responde = onResponder && puedeResponder(conv) && !contestado;
-  const resumen = resumenPartido(conv);
+  const llegada = conv.estado === "ABIERTA" ? horaLlegada(conv.fechaHora, conv.minutosAntes) : null;
+  // La hora de llegada va primero para que no se corte en el celular.
+  const resumen = [llegada && `Llega a las ${llegada}`, resumenPartido(conv)].filter(Boolean).join(" · ");
   const faltan = cupo - confirmados;
   const plazas =
     !abierto || conv.confirmados == null
