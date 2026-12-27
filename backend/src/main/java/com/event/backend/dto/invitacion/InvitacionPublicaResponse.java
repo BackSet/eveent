@@ -25,6 +25,8 @@ public class InvitacionPublicaResponse {
     private LocalDateTime fechaLimiteInscripcion;
     private String invitadoPorNombre;
     private Integer minutosAntes;
+    /** Lo que paga cada persona, si hay que pagar. */
+    private java.math.BigDecimal cuota;
     private java.util.List<com.event.backend.dto.regla.ReglaResponse> reglas;
     private java.util.List<com.event.backend.dto.aviso.AvisoResponse> avisos;
     private Long grupoId;

@@ -22,6 +22,7 @@ import { PartidoMenu } from "@/components/partido/PartidoMenu";
 import { RsvpButtons, type Respuesta } from "@/components/partido/RsvpButtons";
 import { AceptarReglasDialog } from "@/components/reglas/AceptarReglasDialog";
 import { AntesDeIr } from "@/components/reglas/AntesDeIr";
+import { CuentaDelPartido } from "@/components/cuentas/CuentaDelPartido";
 import { useAuth } from "@/hooks/useAuth";
 import { useConvocatoriaCapabilities } from "@/hooks/useConvocatoriaCapabilities";
 import { usePartidoAcciones } from "@/hooks/usePartidoAcciones";
@@ -321,6 +322,11 @@ export default function ConvocatoriaDetailPage() {
         />
       )}
 
+      <CuentaDelPartido
+        conv={conv}
+        version={asistencias.map((a) => `${a.id}:${a.estado}`).join()}
+      />
+
       {(puedeInvitar || puedeLlevarInvitado) && (
         <div className="flex gap-2">
           {puedeInvitar && (
@@ -407,6 +413,7 @@ export default function ConvocatoriaDetailPage() {
         onOpenChange={(abierto) => setBandoDialog((d) => ({ ...d, abierto }))}
         convocatoriaId={conv.id}
         bando={bandoDialog.bando}
+        existentes={bandos}
         onGuardado={cargar}
       />
       {info && (

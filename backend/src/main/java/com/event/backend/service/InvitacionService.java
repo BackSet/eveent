@@ -50,6 +50,7 @@ public class InvitacionService {
     private final SecurityService securityService;
     private final ReglaService reglaService;
     private final AvisoService avisoService;
+    private final CajaService cajaService;
 
     // ── Crear enlace ────────────────────────────────────────────────────
 
@@ -145,6 +146,7 @@ public class InvitacionService {
                 .listaEspera("LISTA_ESPERA".equals(c.getManejoExcedente()))
                 .fechaLimiteInscripcion(c.getFechaLimiteInscripcion())
                 .invitadoPorNombre(invitacion.getCreadoPor().getNombre())
+                .cuota(cajaService.cuotaDePartido(c.getId()))
                 .minutosAntes(AvisoService.minutosAntes(reglas))
                 .reglas(ReglaService.toResponses(reglas))
                 .avisos(avisoService.avisosDe(c.getId()))

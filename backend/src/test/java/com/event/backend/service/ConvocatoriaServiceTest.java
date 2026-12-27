@@ -37,6 +37,7 @@ class ConvocatoriaServiceTest {
     @Mock private ConvocatoriaGrupoEquipoService convocatoriaGrupoEquipoService;
     @Mock private ReglaService reglaService;
     @Mock private AvisoService avisoService;
+    @Mock private CajaService cajaService;
 
     @InjectMocks private ConvocatoriaService convocatoriaService;
 

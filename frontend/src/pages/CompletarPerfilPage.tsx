@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { LogOut, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/constants";
-import { validateDorsal } from "@/lib/formValidation";
+import { suggestUsername, validateDorsal } from "@/lib/formValidation";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
@@ -106,7 +106,3 @@ export default function CompletarPerfilPage() {
   );
 }
 
-function suggestUsername(email?: string) {
-  if (!email) return "";
-  return email.split("@")[0].replace(/[^A-Za-z0-9._-]/g, "").slice(0, 50);
-}

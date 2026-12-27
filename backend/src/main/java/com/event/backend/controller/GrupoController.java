@@ -59,7 +59,7 @@ public class GrupoController {
     @GetMapping("/{id}/reglas")
     @PreAuthorize("hasAuthority('ver_grupos')")
     public ResponseEntity<List<ReglaResponse>> findReglas(@PathVariable Long id) {
-        grupoService.assertPuedeVer(id);
+        grupoService.cargarVisible(id);
         return ResponseEntity.ok(reglaService.deGrupo(id));
     }
 

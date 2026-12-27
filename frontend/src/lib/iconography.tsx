@@ -166,6 +166,7 @@ const ROUTES: [RegExp, RouteMeta][] = [
   [/^\/convocatorias/, { title: "Partidos" }],
   [/^\/votaciones/, { title: "Votación de horario", parent: { label: "Inicio", path: "/dashboard" } }],
   [/^\/mis-asistencias/, { title: "Mis asistencias" }],
+  [/^\/mis-grupos\/\d+\/cuentas/, { title: "Cuentas del grupo" }],
   [/^\/mis-grupos/, { title: "Grupos" }],
   [/^\/perfil/, { title: "Mi perfil" }],
   [/^\/deportes/, { title: "Deportes y posiciones" }],
@@ -176,6 +177,13 @@ const ROUTES: [RegExp, RouteMeta][] = [
 
 export function getRouteMeta(pathname: string): RouteMeta | undefined {
   const meta = ROUTES.find(([re]) => re.test(pathname))?.[1];
+  const cuentas = pathname.match(/^\/mis-grupos\/(\d+)\/cuentas(\/\d+)?/);
+  if (meta && cuentas) {
+    const parent = cuentas[2]
+      ? { label: "Cuentas del grupo", path: `/mis-grupos/${cuentas[1]}/cuentas` }
+      : { label: "Grupos", path: `/mis-grupos?grupo=${cuentas[1]}` };
+    return { ...meta, parent };
+  }
   const edit = pathname.match(/^(\/convocatorias\/\d+)\/edit/);
   return meta && edit ? { ...meta, parent: { label: "Volver al partido", path: edit[1] } } : meta;
 }

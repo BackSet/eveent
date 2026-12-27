@@ -21,6 +21,8 @@ const MisAsistenciasPage = lazy(() => import('./pages/MisAsistenciasPage'))
 const PerfilPage = lazy(() => import('./pages/PerfilPage'))
 const UsuariosPage = lazy(() => import('./pages/UsuariosPage'))
 const GruposPage = lazy(() => import('./pages/GruposPage'))
+const CuentasPage = lazy(() => import('./pages/CuentasPage'))
+const CobroPage = lazy(() => import('./pages/CobroPage'))
 const RolesPage = lazy(() => import('./pages/RolesPage'))
 const PermisosPage = lazy(() => import('./pages/PermisosPage'))
 const InvitacionPage = lazy(() => import('./pages/InvitacionPage'))
@@ -110,6 +112,12 @@ function AppWithApiSetup() {
             <Route path="/grupos" element={<Navigate to="/mis-grupos" replace />} />
             <Route path="/mis-grupos" element={
               <ProtectedRoute requiredPermission="ver_grupos"><GruposPage /></ProtectedRoute>
+            } />
+            <Route path="/mis-grupos/:grupoId/cuentas" element={
+              <ProtectedRoute requiredPermission="ver_grupos"><CuentasPage /></ProtectedRoute>
+            } />
+            <Route path="/mis-grupos/:grupoId/cuentas/:cobroId" element={
+              <ProtectedRoute requiredPermission="ver_grupos"><CobroPage /></ProtectedRoute>
             } />
             <Route path="/roles" element={
               <ProtectedRoute requiredPermission="ver_roles"><RolesPage /></ProtectedRoute>

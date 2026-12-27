@@ -25,6 +25,9 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, Long> {
     @EntityGraph(value = "Asistencia.withRelations")
     List<Asistencia> findByConvocatoriaIdAndEstado(Long convocatoriaId, EstadoAsistencia estado);
 
+    @EntityGraph(value = "Asistencia.withRelations")
+    List<Asistencia> findByConvocatoriaIdInAndEstado(java.util.Collection<Long> convocatoriaIds, EstadoAsistencia estado);
+
     long countByConvocatoriaIdAndEstado(Long convocatoriaId, EstadoAsistencia estado);
 
     /** Pares [convocatoriaId, total] en una sola consulta, para no contar convocatoria por convocatoria. */

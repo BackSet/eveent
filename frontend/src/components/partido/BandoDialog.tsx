@@ -15,6 +15,8 @@ interface BandoDialogProps {
   convocatoriaId: number;
   /** Si viene, se edita; si no, se crea. */
   bando: BandoConvocatoria | null;
+  /** Los que ya hay: el nuevo toma el siguiente nombre y color libres. */
+  existentes: BandoConvocatoria[];
   onGuardado: () => void;
 }
 
@@ -26,7 +28,7 @@ const SUGERENCIAS = [
 ];
 
 /** Nombre y color de peto de un equipo. */
-export function BandoDialog({ open, onOpenChange, convocatoriaId, bando, onGuardado }: BandoDialogProps) {
+export function BandoDialog({ open, onOpenChange, convocatoriaId, bando, existentes, onGuardado }: BandoDialogProps) {
   const toast = useToast();
   const [form, setForm] = useState({ nombre: "", color: "" });
   const [guardando, setGuardando] = useState(false);
@@ -34,7 +36,8 @@ export function BandoDialog({ open, onOpenChange, convocatoriaId, bando, onGuard
 
   useEffect(() => {
     if (!open) return;
-    setForm({ nombre: bando?.nombre ?? "", color: bando?.color ? getTeamColorHex(bando.color) : "" });
+    const libre = SUGERENCIAS.find((s) => !existentes.some((b) => b.nombre === s.nombre || (b.color && getTeamColorHex(b.color) === s.color)));
+    setForm(bando ? { nombre: bando.nombre, color: bando.color ? getTeamColorHex(bando.color) : "" } : (libre ?? { nombre: "", color: "" }));
     setError("");
   }, [open, bando]);
 

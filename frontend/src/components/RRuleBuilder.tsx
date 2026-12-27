@@ -40,6 +40,8 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
   const [bymonthday, setBymonthday] = useState<number>(parsed.bymonthday ?? 1);
   const [monthlyDay, setMonthlyDay] = useState<string>(parsed.byday.length > 0 ? parsed.byday[0] : "MO");
 
+  const [porDia, setPorDia] = useState(false);
+
   useEffect(() => {
     const p = parseRrule(value || "FREQ=WEEKLY");
     setFreq(p.freq);
@@ -49,6 +51,9 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     setMonthlyDay(p.byday.length > 0 ? p.byday[0] : "MO");
     setMonthlyMode(p.bysetpos !== null ? "bysetpos" : "bymonthday");
   }, [value]);
+
+  /** Un día nuevo empieza con el horario que ya se puso. */
+  const horarioBase = () => horariosPorDia[byday[0]] ?? Object.values(horariosPorDia)[0] ?? DEFAULT_HORARIO;
 
   const emitRrule = (newFreq: string, newByday: string[], newBymonthday: number | null, newBysetpos: number | null) => {
     onRruleChange(buildRrule(newFreq, newByday, newBymonthday, newBysetpos));
@@ -63,7 +68,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
       const days = RRULE_DAYS.map(d => d.value);
       const newHorarios = { ...horariosPorDia };
       for (const d of days) {
-        if (!newHorarios[d]) newHorarios[d] = { ...DEFAULT_HORARIO };
+        if (!newHorarios[d]) newHorarios[d] = { ...horarioBase() };
       }
       onHorariosChange(newHorarios);
       emitRrule(newFreq, [], null, null);
@@ -72,7 +77,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
         const today = RRULE_DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1].value;
         setByday([today]);
         const newHorarios = { ...horariosPorDia };
-        if (!newHorarios[today]) newHorarios[today] = { ...DEFAULT_HORARIO };
+        if (!newHorarios[today]) newHorarios[today] = { ...horarioBase() };
         onHorariosChange(newHorarios);
         emitRrule(newFreq, [today], null, null);
       } else {
@@ -80,7 +85,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
       }
     } else if (newFreq === "MONTHLY") {
       const newHorarios = { ...horariosPorDia };
-      if (!newHorarios["DEFAULT"]) newHorarios["DEFAULT"] = { ...DEFAULT_HORARIO };
+      if (!newHorarios["DEFAULT"]) newHorarios["DEFAULT"] = { ...horarioBase() };
       onHorariosChange(newHorarios);
       emitRrule(newFreq, [monthlyDay], bymonthday, monthlyMode === "bysetpos" ? bysetpos : null);
     }
@@ -94,7 +99,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     if (!newByday.includes(day)) {
       delete newHorarios[day];
     } else if (!newHorarios[day]) {
-      newHorarios[day] = { ...DEFAULT_HORARIO };
+      newHorarios[day] = { ...horarioBase() };
     }
     onHorariosChange(newHorarios);
     emitRrule(freq, newByday, null, null);
@@ -102,7 +107,9 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
 
   const updateHorario = (key: string, field: keyof HorarioDia, value: string | number) => {
     const newHorarios = { ...horariosPorDia };
-    newHorarios[key] = { ...(newHorarios[key] || DEFAULT_HORARIO), [field]: value };
+    for (const dia of mismoHorario ? dayKeys : [key]) {
+      newHorarios[dia] = { ...(newHorarios[dia] || DEFAULT_HORARIO), [field]: value };
+    }
     onHorariosChange(newHorarios);
   };
 
@@ -122,6 +129,9 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
   };
 
   const dayKeys = getDaysForHorarios();
+  // Si todos los días van igual, el horario se pide una sola vez.
+  const iguales = new Set(dayKeys.map((d) => JSON.stringify(Object.entries(horariosPorDia[d] ?? DEFAULT_HORARIO).sort()))).size <= 1;
+  const mismoHorario = iguales && !porDia;
   const proximas = nextOccurrences(value, horariosPorDia, 3);
 
   /** Atajos habituales: fija los días y conserva el horario del primer día configurado. */
@@ -151,6 +161,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     for (const key of dayKeys) {
       newHorarios[key] = { ...source };
     }
+    setPorDia(false);
     onHorariosChange(newHorarios);
   };
 
@@ -235,9 +246,9 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
 
       {opcionesDia > 0 && (
         <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-          {dayKeys.map((dayKey) => {
+          {(mismoHorario ? dayKeys.slice(0, 1) : dayKeys).map((dayKey) => {
             const h = horariosPorDia[dayKey] || DEFAULT_HORARIO;
-            const nombre = DAY_NAMES[dayKey];
+            const nombre = mismoHorario && dayKeys.length > 1 ? "Todos esos días" : DAY_NAMES[dayKey];
             return (
               <fieldset key={dayKey} className="py-4">
                 <legend className="contents">
@@ -271,8 +282,8 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
         </div>
       )}
       {opcionesDia > 1 && (
-        <Button type="button" variant="outline" size="sm" onClick={copyFirstScheduleToAll}>
-          Usar el mismo horario todos los días
+        <Button type="button" variant="outline" size="sm" onClick={mismoHorario ? () => setPorDia(true) : copyFirstScheduleToAll}>
+          {mismoHorario ? "Un horario distinto cada día" : "Usar el mismo horario todos los días"}
         </Button>
       )}
 

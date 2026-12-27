@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CalendarPlus, Check, CheckCircle2, Hourglass, MapPin, X } from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, HandCoins, Hourglass, MapPin, X } from "lucide-react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import type { AceptarInvitacionResult, InvitacionPublica, InvitadoExternoResult } from "@/types";
@@ -9,9 +9,11 @@ import {
   deadlineCountdown,
   downloadIcs,
   getGuestPlaza,
+  getVotanteNombre,
   inviteUrl,
   removeGuestPlaza,
   saveGuestPlaza,
+  saveVotanteNombre,
   setPendingInvite,
   type GuestPlaza,
 } from "@/lib/invite";
@@ -26,6 +28,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DeporteIcon } from "@/components/ui/page-icon";
 import { EmptyState } from "@/components/ui/empty-state";
+import { formatDinero } from "@/lib/dinero";
 import { formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,7 +64,7 @@ export default function InvitacionPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [showGuestForm, setShowGuestForm] = useState(false);
-  const [nombre, setNombre] = useState("");
+  const [nombre, setNombre] = useState(getVotanteNombre);
   const [telefono, setTelefono] = useState("");
   const [errors, setErrors] = useState<{ nombre?: string | null; telefono?: string | null }>({});
 
@@ -91,6 +94,7 @@ export default function InvitacionPage() {
       state: {
         from: path,
         mode,
+        nombre: plaza?.nombre || nombre.trim(),
         invite: inv
           ? { titulo: inv.titulo, grupoNombre: inv.grupoNombre, unionDirecta: inv.unionDirecta }
           : undefined,
@@ -139,6 +143,7 @@ export default function InvitacionPage() {
         estado: data.estado,
       };
       saveGuestPlaza(token, saved);
+      saveVotanteNombre(saved.nombre);
       setPlaza(saved);
       load();
     } catch (err) {
@@ -278,6 +283,11 @@ export default function InvitacionPage() {
         )}
       </ul>
       <CupoMeter confirmados={inv.confirmados} cupoMaximo={inv.cupoMaximo} sobreCancha className="mt-5" />
+      {!!inv.cuota && (
+        <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold">
+          <HandCoins size={16} aria-hidden /> Cada persona paga {formatDinero(inv.cuota)}
+        </p>
+      )}
       {countdown && (
         <p className="mt-3 flex items-center gap-1.5 text-sm">
           <Hourglass size={16} aria-hidden /> {countdown}

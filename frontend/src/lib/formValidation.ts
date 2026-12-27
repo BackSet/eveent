@@ -59,3 +59,8 @@ export function validateInscripcionDeadline(
   }
   return null;
 }
+
+/** Un usuario a partir del correo, para no pedir otro dato más. */
+export function suggestUsername(email?: string): string {
+  return (email ?? "").split("@")[0].replace(/[^A-Za-z0-9._-]/g, "").slice(0, 50);
+}
