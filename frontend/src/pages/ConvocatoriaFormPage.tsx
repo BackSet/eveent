@@ -13,7 +13,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import type { Convocatoria, Deporte, Grupo, HorarioDia, InformacionPartido, Regla, ReglaEditable } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
 import { useUsuarioDirectory, MIN_BUSQUEDA_USUARIOS } from "@/hooks/useUsuarioDirectory";
-import { hasAnyPermission } from "@/lib/permissions";
 import { useToast } from "@/components/ui/toast";
 import { PlayerIdentity } from "@/components/ui/player-identity";
 import { EventDateTimePicker } from "@/components/convocatoria/EventDateTimePicker";
@@ -126,12 +125,11 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
   const [userSearchQuery, setUserSearchQuery] = useState("");
   const directorio = useUsuarioDirectory(userSearchQuery);
-  const { hasPermission, user } = useAuth();
+  const { user } = useAuth();
   // Lo escrito en otra forma de crear el partido, si se viene de ahí.
   const escrito = (useLocation().state as { datos?: DatosPartido } | null)?.datos;
-  // Un evento solo puede dirigirse a grupos que la persona organiza (salvo gestores globales).
-  const canUseAnyGrupo = hasAnyPermission(hasPermission, "editar_convocatorias", "editar_grupos");
-  const gruposOrganizados = canUseAnyGrupo ? grupos : grupos.filter((g) => g.puedeGestionar);
+  // Un evento solo puede dirigirse a grupos que la persona organiza.
+  const gruposOrganizados = grupos.filter((g) => g.puedeGestionar);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -157,7 +155,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
             cupoMaximo: datos.cupoMaximo ?? 10,
             titulo: datos.titulo ?? "",
           };
-          const grupo = gruposRes.data.find((g) => g.id === datos.grupoId && (canUseAnyGrupo || g.puedeGestionar));
+          const grupo = gruposRes.data.find((g) => g.id === datos.grupoId && g.puedeGestionar);
           const fechaHora = datos.fechaHora ?? (datos.hora ? toDateTimeLocalValue(proximaVez(datos.hora)) : null);
           setFormData(prev => ({ ...prev, ...comunes, fechaHora: fechaHora ?? prev.fechaHora }));
           if (grupo) {

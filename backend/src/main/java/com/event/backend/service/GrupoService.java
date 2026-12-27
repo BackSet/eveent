@@ -202,7 +202,7 @@ public class GrupoService {
     @Transactional(readOnly = true)
     public boolean puedeGestionarMiembros(Grupo grupo) {
         return grupo != null
-                && (isGroupOrganizerOrCreator(grupo) || securityService.isSuperAdmin() || securityService.hasAuthority("editar_grupos"));
+                && (isGroupOrganizerOrCreator(grupo) || securityService.isSuperAdmin());
     }
 
     /** El grupo, solo si el usuario actual está en él. */
@@ -319,21 +319,24 @@ public class GrupoService {
                 .build();
     }
 
+    /**
+     * Solo el superadministrador alcanza los grupos ajenos. "editar_grupos" y "eliminar_grupos" los tiene cualquiera que
+     * se registra como organizador, así que valen únicamente dentro de los grupos que organiza.
+     */
     private boolean canManageAnyGroup() {
-        return securityService.isSuperAdmin()
-                || securityService.hasAnyAuthority("editar_grupos", "eliminar_grupos");
+        return securityService.isSuperAdmin();
     }
 
     private boolean canEditGroup(Grupo grupo) {
         return isGroupCreator(grupo)
                 || securityService.isSuperAdmin()
-                || securityService.hasAuthority("editar_grupos");
+                || (securityService.hasAuthority("editar_grupos") && isGroupOrganizerOrCreator(grupo));
     }
 
     private boolean canDeleteGroup(Grupo grupo) {
         return isGroupCreator(grupo)
                 || securityService.isSuperAdmin()
-                || securityService.hasAuthority("eliminar_grupos");
+                || (securityService.hasAuthority("eliminar_grupos") && isGroupOrganizerOrCreator(grupo));
     }
 
     private boolean isGroupCreator(Grupo grupo) {
@@ -361,7 +364,7 @@ public class GrupoService {
     }
 
     private void assertCanManageMembers(Grupo grupo) {
-        if (!isGroupOrganizerOrCreator(grupo) && !securityService.isSuperAdmin() && !securityService.hasAuthority("editar_grupos")) {
+        if (!isGroupOrganizerOrCreator(grupo) && !securityService.isSuperAdmin()) {
             throw new ForbiddenException("No tienes permiso para gestionar miembros de este grupo");
         }
     }
@@ -422,7 +425,7 @@ public class GrupoService {
     }
 
     private List<GrupoMiembroResponse> toMiembrosDetalle(Grupo grupo) {
-        // Quien puede editar cualquier grupo también llega aquí; los cumpleaños son solo para la gente del grupo.
+        // El superadministrador también llega aquí; los cumpleaños son solo para la gente del grupo.
         Long yo = securityService.getCurrentUserId();
         boolean esDelGrupo = grupo.getCreadoPor().getId().equals(yo) || esMiembro(grupo, yo);
         List<Long> miembroIds = grupo.getMiembros().stream().map(Usuario::getId).toList();

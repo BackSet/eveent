@@ -304,7 +304,7 @@ class FechasEspecialesServiceTest {
     void losCumpleanosDeLosJugadoresSoloLosVeLaGenteDelGrupo() {
         assertThat(grupos.findJugadores(grupo.getId())).extracting(GrupoMiembroResponse::getCumpleanos).contains(ana.getCumpleanos());
 
-        entrarComo(usuario("Otra persona"), "editar_grupos");
+        entrarComo(usuario("Otra persona"), "ROLE_SUPERADMIN");
         assertThat(grupos.findJugadores(grupo.getId())).extracting(GrupoMiembroResponse::getCumpleanos).containsOnlyNulls();
     }
 
