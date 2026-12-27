@@ -35,7 +35,7 @@ export default function CuentasPage() {
   const confirm = useConfirm();
   const [cuentas, setCuentas] = useState<Cuentas | null>(null);
   const [error, setError] = useState("");
-  const [nuevo, setNuevo] = useState<Exclude<TipoCobro, "PARTIDO"> | null>(null);
+  const [nuevo, setNuevo] = useState<Exclude<TipoCobro, "PARTIDO" | "CELEBRACION"> | null>(null);
   const [movimiento, setMovimiento] = useState<TipoMovimientoCaja | null>(null);
   const [visibles, setVisibles] = useState(POR_PAGINA);
 
@@ -126,7 +126,7 @@ export default function CuentasPage() {
   }
 
   const { saldo = 0, reservado = 0, porCobrar = 0, cobros = [], movimientos = [], puedeGestionar } = cuentas;
-  const enCurso = cobros.filter((c) => !c.cerradoEn || c.porCobrar > 0);
+  const enCurso = cobros.filter((c) => (c.tipo !== "CELEBRACION" || c.costo > 0) && (!c.cerradoEn || c.porCobrar > 0));
   const disponible = Math.max(0, restar(saldo, reservado));
 
   return (

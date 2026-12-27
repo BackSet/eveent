@@ -7,6 +7,7 @@ import { getApiErrorMessage } from "@/lib/constants";
 import { formatDia } from "@/lib/formatDate";
 import { validateRequiredTrim } from "@/lib/formValidation";
 import { useAuth } from "@/hooks/useAuth";
+import { FechasEspeciales } from "@/components/celebraciones/FechasEspeciales";
 import { CuentasGrupo } from "@/components/cuentas/CuentasGrupo";
 import { ReglasGrupo } from "@/components/reglas/ReglasGrupo";
 import { SelectorJugadores } from "@/components/grupos/SelectorJugadores";
@@ -255,6 +256,7 @@ export default function GruposPage() {
             </div>
 
             <CuentasGrupo grupo={grupo} />
+            <FechasEspeciales grupoId={grupo.id} />
             <ReglasGrupo grupo={grupo} />
 
             {(grupo.miembros?.length ?? 0) >= MIN_PARA_BUSCAR && (

@@ -9,6 +9,8 @@ import java.util.List;
 @Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class CuentaPartidoResponse {
     private CobroResponse cobro;
+    /** Lo que se celebra en este partido. A nadie le llegan sus sorpresas. */
+    private List<CobroResponse> celebraciones;
     private List<Opcion> grupos;
     /** Entre cuánta gente se reparte el costo, según las plazas del partido. */
     private Integer previstas;

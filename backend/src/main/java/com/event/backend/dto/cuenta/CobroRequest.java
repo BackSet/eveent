@@ -1,5 +1,6 @@
 package com.event.backend.dto.cuenta;
 
+import com.event.backend.model.MotivoCelebracion;
 import com.event.backend.model.TipoCobro;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -13,8 +14,24 @@ import java.util.List;
 public class CobroRequest {
     /** No cambia después de crearlo. */
     private TipoCobro tipo;
-    /** Solo en los cobros de un partido, al crearlo. */
+    /** Solo al crear el cobro de un partido o una celebración que se hace en uno. */
     private Long convocatoriaId;
+
+    /** Solo al crear una celebración. */
+    private MotivoCelebracion motivo;
+
+    /** A quién se celebra, si es del grupo; solo al crear una celebración. */
+    private Long homenajeadoId;
+
+    /** El día especial de una celebración; {@code fecha} es cuándo la celebran. */
+    private LocalDate fechaEspecial;
+
+    /** En qué se gasta el dinero de una celebración. */
+    @Size(max = 150, message = "En qué se gasta puede tener como máximo 150 caracteres")
+    private String concepto;
+
+    /** Esconder la celebración a quien se celebra. Los cumpleaños siempre se esconden. */
+    private Boolean sorpresa;
     @Size(max = 150, message = "El nombre puede tener como máximo 150 caracteres")
     private String nombre;
     private LocalDate fecha;

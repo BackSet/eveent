@@ -195,6 +195,7 @@ Documentación de endpoints: controladores en `backend/src/main/java/com/event/b
 - **Reglas**: un partido aplica las suyas y hereda las de su partido fijo y su grupo; si varias piden llegar antes, manda la más concreta. Cambiar una regla vuelve a pedir que se lea.
 - **Avisos**: los publica quien organiza mientras el partido está abierto o en juego. Cambiar la hora o el lugar de un partido abierto genera uno automático.
 - **Cuentas del grupo** (opcionales, las activa quien organiza): un cobro es de un partido (paga quien va), de un evento o una recaudación. Al cerrarlo, lo recaudado menos el costo pasa a la caja; lo de las recaudaciones entra al momento. El saldo no se guarda, se calcula. La app solo lleva el registro: no mueve dinero.
+- **Fechas especiales**: cada persona pone su cumpleaños (día y mes) en su perfil y la gente de sus grupos lo ve desde 15 días antes. Quien organiza puede celebrarlo, igual que un casamiento, una graduación u otra fecha: el mismo día, otro o dentro de un partido, con o sin gastos, aunque el grupo no lleve cuentas. Si es sorpresa (los cumpleaños siempre), `CuentaService` la trata como inexistente para la persona homenajeada. Ninguna celebración toca la caja, para que el saldo no la delate.
 - **Recurrencia**: el planificador (`RecurrenciaScheduler`) materializa instancias según la regla configurada.
 
 ---

@@ -41,6 +41,10 @@ public class Usuario {
     @Column(name = "numero_camiseta")
     private Integer numeroCamiseta;
 
+    /** Mes y día, "MM-dd". Sin año: nadie tiene por qué saber la edad. */
+    @Column(length = 5)
+    private String cumpleanos;
+
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;

@@ -26,6 +26,8 @@ export const dineroEditable = (monto?: number | null) => (monto ? String(monto).
 // Se calcula en centavos para no arrastrar errores de decimales.
 const centavos = (monto: number) => Math.round(monto * 100);
 
+export const sumar = (a: number, b: number) => (centavos(a) + centavos(b)) / 100;
+
 export const restar = (a: number, b: number) => (centavos(a) - centavos(b)) / 100;
 
 /** Cuotas que cubren un monto entre varias personas: ajustada a 25 centavos y a dólares enteros. */
@@ -48,5 +50,12 @@ export const personas = (n: number) => (n === 1 ? "1 persona" : `${n} personas`)
 /** Recordatorio para el chat del grupo, con lo que le falta a cada quien. */
 export function textoRecordatorio(cobro: Cobro, url: string): string {
   const deben = (cobro.personas ?? []).filter((p) => p.debe > 0);
-  return [`${cobro.nombre}: falta por pagar`, deben.map((p) => `- ${p.nombre}: ${formatDinero(p.debe)}`).join("\n"), url].join("\n\n");
+  return [
+    `${cobro.nombre}: falta por pagar`,
+    deben.map((p) => `- ${p.nombre}: ${formatDinero(p.debe)}`).join("\n"),
+    cobro.sorpresa && `Es sorpresa: ${cobro.homenajeadoNombre} no lo sabe.`,
+    url,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }

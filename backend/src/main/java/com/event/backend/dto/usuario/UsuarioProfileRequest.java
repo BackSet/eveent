@@ -2,6 +2,7 @@ package com.event.backend.dto.usuario;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,4 +26,8 @@ public class UsuarioProfileRequest {
     private String username;
 
     private Integer numeroCamiseta;
+
+    /** Mes y día, "MM-dd". Vacío lo borra y null lo deja como está. */
+    @Pattern(regexp = "|\\d{2}-\\d{2}", message = "El cumpleaños no es válido")
+    private String cumpleanos;
 }

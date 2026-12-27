@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, LockOpen, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import api from "@/services/api";
 import type { Cobro, Cuentas, PagoPersona } from "@/types";
+import { CelebracionDialog } from "@/components/celebraciones/CelebracionDialog";
 import { CobroDialog } from "@/components/cuentas/CobroDialog";
 import { detalleCobro } from "@/components/cuentas/CobroFila";
 import { MontoDialog } from "@/components/cuentas/MontoDialog";
@@ -25,6 +26,13 @@ function efectoEnCaja(recaudado: number, costo: number, cerrado: boolean): strin
   if (queda === 0) return cerrado ? "Alcanzó justo." : "Alcanza justo: la caja se queda igual.";
   if (queda > 0) return `${formatDinero(queda)} ${cerrado ? "quedaron en" : "pasan a"} la caja.`;
   return `${formatDinero(-queda)} ${cerrado ? "salieron" : "salen"} de la caja.`;
+}
+
+/** Una celebración se paga aparte: lo que sobre o falte no pasa por la caja. */
+function efectoAparte(recaudado: number, costo: number): string {
+  const queda = restar(recaudado, costo);
+  if (queda === 0) return "Alcanza justo.";
+  return queda > 0 ? `Sobran ${formatDinero(queda)}.` : `Faltan ${formatDinero(-queda)}.`;
 }
 
 /** Un cobro: cuánto cuesta, quién ha pagado y cuándo se cierra. */
@@ -76,6 +84,11 @@ export default function CobroPage() {
   }
 
   const esFondo = cobro.tipo === "FONDO";
+  const esCelebracion = cobro.tipo === "CELEBRACION";
+  /** Una celebración puede ser solo un aviso. */
+  const conDinero = !esCelebracion || cobro.costo > 0 || cobro.recaudado > 0;
+  const efecto = (recaudado: number, costo: number, yaCerrado: boolean) =>
+    esCelebracion ? efectoAparte(recaudado, costo) : efectoEnCaja(recaudado, costo, yaCerrado);
   const cerrado = !!cobro.cerradoEn;
   const deben = (cobro.personas ?? []).filter((p) => p.debe > 0).length;
 
@@ -109,7 +122,7 @@ export default function CobroPage() {
   async function cerrar(costo?: number) {
     const { data } = await api.post<Cobro>(`${url}/cerrar`, { costo });
     setCobro(data);
-    toast.success(esFondo ? "Recaudación terminada" : "Cuentas cerradas", esFondo ? undefined : efectoEnCaja(data.recaudado, data.costo, true));
+    toast.success(esFondo ? "Recaudación terminada" : "Cuentas cerradas", esFondo ? undefined : efecto(data.recaudado, data.costo, true));
   }
 
   async function terminarFondo() {
@@ -133,7 +146,7 @@ export default function CobroPage() {
     const ok = await confirm({
       title: "Cerrar cuentas",
       description:
-        `Costó ${formatDinero(costo)} y juntaron ${formatDinero(recaudado)}. ${efectoEnCaja(recaudado, costo, false)}` +
+        `Costó ${formatDinero(costo)} y juntaron ${formatDinero(recaudado)}. ${efecto(recaudado, costo, false)}` +
         (deben > 0 ? ` Faltan por pagar ${personas(deben)}: podrás anotar sus pagos después.` : ""),
       confirmLabel: "Cerrar cuentas",
       variant: "info",
@@ -162,7 +175,7 @@ export default function CobroPage() {
     try {
       await api.delete(url);
       toast.success("Cuenta eliminada");
-      navigate(`/mis-grupos/${cobro!.grupoId}/cuentas`, { replace: true });
+      navigate(esCelebracion ? "/dashboard" : `/mis-grupos/${cobro!.grupoId}/cuentas`, { replace: true });
     } catch (err) {
       toast.error("No se pudo eliminar", getApiErrorMessage(err));
     }
@@ -172,10 +185,16 @@ export default function CobroPage() {
     <div className="page-shell page-shell--narrow space-y-6">
       <PageHeader title={cobro.nombre} description={detalleCobro(cobro)} />
 
+      {cobro.sorpresa && (
+        <p className="callout tone-info">
+          Es sorpresa: {cobro.homenajeadoNombre} no ve nada de esto. No lo compartas en un chat donde esté.
+        </p>
+      )}
+
       <div className="space-y-4">
         <div className="flex items-start gap-2">
           <div className={cobro.puedeGestionar ? "min-w-0 flex-1 pt-3" : "min-w-0 flex-1"}>
-            <Recaudacion cobro={cobro} />
+            {conDinero ? <Recaudacion cobro={cobro} /> : cobro.puedeGestionar && <p className="text-sm text-muted-foreground">Sin gastos por ahora.</p>}
           </div>
           {cobro.puedeGestionar && (
             <MenuAcciones
@@ -196,14 +215,14 @@ export default function CobroPage() {
         )}
         {cerrado && !esFondo && (
           <p className="text-sm">
-            <span className="font-semibold">Cuentas cerradas.</span> {efectoEnCaja(cobro.recaudado, cobro.costo, true)}
-            {deben > 0 && cobro.puedeGestionar && " Lo que paguen ahora va directo a la caja."}
+            <span className="font-semibold">Cuentas cerradas.</span> {efecto(cobro.recaudado, cobro.costo, true)}
+            {deben > 0 && cobro.puedeGestionar && !esCelebracion && " Lo que paguen ahora va directo a la caja."}
           </p>
         )}
         {cerrado && esFondo && <p className="text-sm font-semibold">Esta recaudación ya terminó.</p>}
         <MiParte cobro={cobro} />
         <div className="flex flex-wrap items-center gap-2">
-          {cobro.puedeGestionar && !cerrado && (
+          {cobro.puedeGestionar && !cerrado && conDinero && (
             <Button onClick={() => (esFondo ? void terminarFondo() : void cerrarCuentas())}>
               {esFondo ? "Terminar" : "Cerrar cuentas"}
             </Button>
@@ -227,33 +246,44 @@ export default function CobroPage() {
 
       {cobro.cancelado && cobro.puedeGestionar && cobro.recaudado > 0 && !cerrado && (
         <p className="callout tone-warning">
-          El partido se canceló. Si devuelves el dinero, anula los pagos. Si lo dejan en la caja, cierra las cuentas con costo 0.
+          El partido se canceló. Si devuelves el dinero, anula los pagos.
+          {esCelebracion ? " Si ya gastaron algo, cierra las cuentas." : " Si lo dejan en la caja, cierra las cuentas con costo 0."}
         </p>
       )}
 
-      {cobro.puedeGestionar && <PersonasCobro cobro={cobro} ocupado={ocupado} onPagos={anotarPagos} />}
+      {cobro.puedeGestionar && conDinero && <PersonasCobro cobro={cobro} ocupado={ocupado} onPagos={anotarPagos} />}
 
-      <CobroDialog
-        open={editar !== null}
-        onOpenChange={(abierto) => !abierto && setEditar(null)}
-        tipo={cobro.tipo}
-        grupos={[{ id: cobro.grupoId, nombre: cobro.grupoNombre }]}
-        cobro={cobro}
-        partido={cobro.convocatoriaId ? { id: cobro.convocatoriaId, personas: cobro.previstas ?? cobro.pagan } : undefined}
-        disponible={editar ?? 0}
-        onGuardado={setCobro}
-      />
+      {cobro.tipo === "CELEBRACION" ? (
+        <CelebracionDialog
+          open={editar !== null}
+          onOpenChange={(abierto) => !abierto && setEditar(null)}
+          grupos={[{ id: cobro.grupoId, nombre: cobro.grupoNombre }]}
+          cobro={cobro}
+          onGuardado={setCobro}
+        />
+      ) : (
+        <CobroDialog
+          open={editar !== null}
+          onOpenChange={(abierto) => !abierto && setEditar(null)}
+          tipo={cobro.tipo}
+          grupos={[{ id: cobro.grupoId, nombre: cobro.grupoNombre }]}
+          cobro={cobro}
+          partido={cobro.convocatoriaId ? { id: cobro.convocatoriaId, personas: cobro.previstas ?? cobro.pagan } : undefined}
+          disponible={editar ?? 0}
+          onGuardado={setCobro}
+        />
+      )}
       <MontoDialog
         open={cerrando}
         onOpenChange={setCerrando}
         title="Cerrar cuentas"
-        label="¿Cuánto cobró la cancha?"
+        label={esCelebracion ? "¿Cuánto costó al final?" : "¿Cuánto cobró la cancha?"}
         submitLabel="Cerrar cuentas"
         inicial={0}
         permiteCero
         resumen={(costo) => (
           <p className={`callout ${costo > cobro.recaudado ? "tone-warning" : "tone-success"}`}>
-            Juntaron {formatDinero(cobro.recaudado)}. {efectoEnCaja(cobro.recaudado, costo, false)}
+            Juntaron {formatDinero(cobro.recaudado)}. {efecto(cobro.recaudado, costo, false)}
           </p>
         )}
         onGuardar={cerrar}

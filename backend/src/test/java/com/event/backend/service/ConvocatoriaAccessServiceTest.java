@@ -79,8 +79,8 @@ class ConvocatoriaAccessServiceTest {
     }
 
     @Test
-    void gestorGlobalPuedeUsarCualquierGrupo() {
-        when(securityService.hasAnyAuthority("editar_convocatorias", "editar_grupos")).thenReturn(true);
+    void superadministradorPuedeUsarCualquierGrupo() {
+        when(securityService.isSuperAdmin()).thenReturn(true);
 
         assertThatCode(() -> service.assertCanUseGrupos(List.of(99L))).doesNotThrowAnyException();
         verify(grupoJugadorRepository, never()).existsByIdGrupoIdAndIdUsuarioIdAndRolGrupoIn(anyLong(), anyLong(), anyList());

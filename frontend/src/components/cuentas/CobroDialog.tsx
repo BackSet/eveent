@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
 import api from "@/services/api";
-import type { Cobro, CuentaPartido, GrupoMiembro, TipoCobro } from "@/types";
-import { CampoTexto, Pregunta } from "@/components/crear/campos";
+import type { Cobro, CuentaPartido, TipoCobro } from "@/types";
+import { CampoTexto } from "@/components/crear/campos";
 import { CampoDinero } from "@/components/cuentas/CampoDinero";
+import { Participantes, useParticipantes } from "@/components/cuentas/Participantes";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { FormModal } from "@/components/ui/form-modal";
 import { Input } from "@/components/ui/input";
-import { PlayerIdentity } from "@/components/ui/player-identity";
 import { PresetChips } from "@/components/ui/preset-chips";
 import { useToast } from "@/components/ui/toast";
 import { getApiErrorMessage } from "@/lib/constants";
@@ -17,7 +15,7 @@ import { diferencia, dineroEditable, formatDinero, leerDinero, personas, restar,
 interface CobroDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  tipo: TipoCobro;
+  tipo: TipoDeCuenta;
   /** Uno, o varios si el partido se puede anotar en más de un grupo. */
   grupos: CuentaPartido["grupos"];
   /** Null = nuevo. */
@@ -29,18 +27,15 @@ interface CobroDialogProps {
   onGuardado: (cobro: Cobro) => void;
 }
 
-interface Invitado {
-  aporteId?: number;
-  nombre: string;
-}
+type TipoDeCuenta = Exclude<TipoCobro, "CELEBRACION">;
 
-const TITULOS: Record<TipoCobro, [nuevo: string, editar: string]> = {
+const TITULOS: Record<TipoDeCuenta, [nuevo: string, editar: string]> = {
   PARTIDO: ["Costo del partido", "Costo del partido"],
   EVENTO: ["Crear evento", "Editar evento"],
   FONDO: ["Recaudar fondos", "Editar recaudación"],
 };
 
-const DESCRIPCIONES: Record<TipoCobro, string> = {
+const DESCRIPCIONES: Record<TipoDeCuenta, string> = {
   PARTIDO: "Paga cada persona que va. Lo que sobre queda en la caja del grupo.",
   EVENTO: "Una cena, un paseo, lo que quieran. Pueden usar la caja y completar entre todos.",
   FONDO: "Todo lo que pongan entra en la caja del grupo.",
@@ -55,17 +50,12 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
   const [costo, setCosto] = useState("");
   const [cuota, setCuota] = useState("");
   const [aporteCaja, setAporteCaja] = useState("");
-  const [miembros, setMiembros] = useState<GrupoMiembro[]>([]);
-  const [elegidos, setElegidos] = useState<number[]>([]);
-  const [invitados, setInvitados] = useState<Invitado[]>([]);
-  const [nuevoInvitado, setNuevoInvitado] = useState("");
-  const [verLista, setVerLista] = useState(false);
-  const [listo, setListo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
   const esPartido = tipo === "PARTIDO";
   const grupo = grupos.find((g) => g.id === grupoId) ?? grupos[0];
+  const participantes = useParticipantes({ open, grupoId: esPartido ? undefined : grupo?.id, cobro });
 
   useEffect(() => {
     if (!open) return;
@@ -76,31 +66,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
     setCosto(dineroEditable(cobro ? cobro.costo : esPartido ? ultimo?.ultimoCosto : null));
     setCuota(dineroEditable(cobro ? cobro.cuota : esPartido ? ultimo?.ultimaCuota : null));
     setAporteCaja(dineroEditable(cobro?.aporteCaja));
-    setElegidos((cobro?.personas ?? []).flatMap((p) => p.usuarioId ?? []));
-    setInvitados((cobro?.personas ?? []).filter((p) => !p.usuarioId).map((p) => ({ aporteId: p.aporteId!, nombre: p.nombre })));
-    setNuevoInvitado("");
-    setVerLista(false);
     setError("");
-    setListo(esPartido);
-    if (esPartido) return;
-
-    let cancelado = false;
-    api
-      .get<GrupoMiembro[]>(`/api/grupos/${ultimo.id}/jugadores`)
-      .then(({ data }) => {
-        if (cancelado) return;
-        // Quien dejó el grupo pero sigue en el evento también tiene que verse.
-        const fuera = (cobro?.personas ?? [])
-          .filter((p) => p.usuarioId && !data.some((m) => m.id === p.usuarioId))
-          .map((p) => ({ id: p.usuarioId!, nombre: p.nombre, username: p.username ?? undefined, email: "" }));
-        setMiembros([...data, ...fuera]);
-        if (!cobro) setElegidos(data.map((m) => m.id));
-        setListo(true);
-      })
-      .catch((err) => !cancelado && setError(getApiErrorMessage(err)));
-    return () => {
-      cancelado = true;
-    };
     // Solo al abrir: una recarga de fondo no debe pisar lo que se está escribiendo.
   }, [open]);
 
@@ -111,9 +77,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
     setCuota(dineroEditable(g?.ultimaCuota));
   }
 
-  const invitadoPendiente = nuevoInvitado.trim();
-  const listaInvitados = invitadoPendiente ? [...invitados, { nombre: invitadoPendiente }] : invitados;
-  const n = esPartido ? (partido?.personas ?? 0) : elegidos.length + listaInvitados.length;
+  const n = esPartido ? (partido?.personas ?? 0) : participantes.total;
   const montoCosto = leerDinero(costo) ?? 0;
   const montoCuota = leerDinero(cuota) ?? 0;
   const montoCaja = tipo === "EVENTO" ? (leerDinero(aporteCaja) ?? 0) : 0;
@@ -121,7 +85,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
   const cajaExcedida = montoCaja > maximoCaja;
   const sugeridas = tipo === "FONDO" ? [] : sugerirCuotas(restar(montoCosto, montoCaja), n);
   const queda = diferencia({ costo: montoCosto, aporteCaja: montoCaja, cuota: montoCuota, personas: n });
-  const valido = listo && !cajaExcedida && (tipo === "FONDO" || montoCosto > 0) && (esPartido || (!!nombre.trim() && n > 0));
+  const valido = (esPartido || participantes.listo) && !cajaExcedida && (tipo === "FONDO" || montoCosto > 0) && (esPartido || (!!nombre.trim() && n > 0));
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
@@ -135,7 +99,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
       costo: montoCosto,
       cuota: montoCuota,
       aporteCaja: montoCaja,
-      ...(!esPartido && { usuarioIds: elegidos, invitados: listaInvitados }),
+      ...(!esPartido && participantes.datos),
     };
     try {
       const { data } = cobro
@@ -151,12 +115,6 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
     }
   }
 
-  function anadirInvitado() {
-    if (!invitadoPendiente) return;
-    setInvitados(listaInvitados);
-    setNuevoInvitado("");
-  }
-
   return (
     <FormModal
       open={open}
@@ -167,7 +125,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
       submitLabel={cobro || esPartido ? "Guardar" : tipo === "EVENTO" ? "Crear evento" : "Empezar"}
       disabled={!valido}
       loading={guardando}
-      error={error}
+      error={error || participantes.error}
       className="sm:max-w-lg"
     >
       {!cobro && grupos.length > 1 && (
@@ -227,76 +185,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
         </div>
       )}
 
-      {!esPartido && !verLista && listo && (
-        <div className="flex items-center justify-between gap-3">
-          <p>
-            <span className="font-semibold">Participan</span>{" "}
-            {elegidos.length === miembros.length && listaInvitados.length === 0 ? `todo el grupo (${n})` : personas(n)}
-          </p>
-          <Button type="button" variant="outline" size="sm" onClick={() => setVerLista(true)}>
-            Cambiar
-          </Button>
-        </div>
-      )}
-
-      {!esPartido && verLista && (
-        <Pregunta titulo={`¿Quiénes participan?${n > 0 ? ` (${n})` : ""}`}>
-          {miembros.length > 0 && (
-            <>
-              <ul aria-label="Personas del grupo" className="max-h-56 divide-y divide-border overflow-y-auto rounded-md border border-border">
-                {miembros.map((m) => (
-                  <li key={m.id}>
-                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-accent">
-                      <Checkbox
-                        checked={elegidos.includes(m.id)}
-                        onCheckedChange={(v) => setElegidos(v === true ? [...elegidos, m.id] : elegidos.filter((id) => id !== m.id))}
-                      />
-                      <PlayerIdentity nombre={m.nombre} username={m.username} variant="list" className="min-w-0 flex-1" />
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setElegidos(elegidos.length === miembros.length ? [] : miembros.map((m) => m.id))}
-              >
-                {elegidos.length === miembros.length ? "Quitar a todos" : "Elegir a todos"}
-              </Button>
-            </>
-          )}
-          {invitados.length > 0 && (
-            <ul aria-label="Invitados" className="divide-y divide-border rounded-md border border-border">
-              {invitados.map((i, indice) => (
-                <li key={i.aporteId ?? `nuevo-${indice}`} className="flex items-center gap-3 py-1 pl-3 pr-1">
-                  <PlayerIdentity nombreExterno={i.nombre} variant="list" className="min-w-0 flex-1" />
-                  <Button type="button" variant="ghost" size="icon" aria-label={`Quitar a ${i.nombre}`} onClick={() => setInvitados(invitados.filter((x) => x !== i))}>
-                    <X aria-hidden />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex gap-2">
-            <Input
-              aria-label="Añadir a alguien sin cuenta"
-              maxLength={120}
-              placeholder="Alguien que no está en el grupo"
-              value={nuevoInvitado}
-              onChange={(e) => setNuevoInvitado(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                e.preventDefault();
-                anadirInvitado();
-              }}
-            />
-            <Button type="button" variant="outline" size="icon" aria-label="Añadir" disabled={!invitadoPendiente} onClick={anadirInvitado}>
-              <Plus aria-hidden />
-            </Button>
-          </div>
-        </Pregunta>
-      )}
+      {!esPartido && <Participantes p={participantes} />}
 
       <div className="space-y-2">
         <CampoTexto id="cobro-cuota" label="Pone cada persona" opcional={tipo === "FONDO"}>

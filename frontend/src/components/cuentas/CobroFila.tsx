@@ -9,7 +9,8 @@ import { formatDia } from "@/lib/formatDate";
 export function detalleCobro(c: Cobro): string {
   return [
     c.fecha && formatDia(fechaLocal(c.fecha)),
-    c.tipo !== "FONDO" && `Cuesta ${formatDinero(c.costo)}`,
+    c.concepto,
+    c.costo > 0 && `Cuesta ${formatDinero(c.costo)}`,
     c.cuota > 0 && `${formatDinero(c.cuota)} por persona`,
   ]
     .filter(Boolean)

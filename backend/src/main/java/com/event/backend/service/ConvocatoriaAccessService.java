@@ -84,15 +84,14 @@ public class ConvocatoriaAccessService {
     }
 
     /**
-     * Gestores globales (SuperAdmin o editar_convocatorias / editar_grupos) pueden usar cualquier grupo.
+     * El superadministrador puede usar cualquier grupo.
      * El resto solo puede dirigir un evento a grupos que organiza (CREADOR u ORGANIZADOR de al menos uno).
      */
     public void assertCanUseGrupos(java.util.Collection<Long> grupoIds) {
         if (grupoIds == null) return;
         java.util.List<Long> ids = grupoIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
         if (ids.isEmpty()) return;
-        if (securityService.isSuperAdmin()
-                || securityService.hasAnyAuthority("editar_convocatorias", "editar_grupos")) {
+        if (securityService.isSuperAdmin()) {
             return;
         }
         Long userId = securityService.getCurrentUserId();

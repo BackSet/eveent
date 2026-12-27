@@ -24,6 +24,7 @@ import com.event.backend.repository.UsuarioRepository;
 import com.event.backend.repository.UsuarioPosicionRepository;
 import com.event.backend.security.SecurityService;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -201,7 +202,7 @@ public class GrupoService {
     @Transactional(readOnly = true)
     public boolean puedeGestionarMiembros(Grupo grupo) {
         return grupo != null
-                && (isGroupOrganizerOrCreator(grupo) || securityService.isSuperAdmin() || securityService.hasAuthority("editar_grupos"));
+                && (isGroupOrganizerOrCreator(grupo) || securityService.isSuperAdmin());
     }
 
     /** El grupo, solo si el usuario actual está en él. */
@@ -223,6 +224,15 @@ public class GrupoService {
 
     public boolean esMiembro(Grupo grupo, Long usuarioId) {
         return grupo.getMiembros().stream().anyMatch(u -> u.getId().equals(usuarioId));
+    }
+
+    public Set<Long> organizadorIds(Grupo grupo) {
+        Set<Long> ids = grupoJugadorRepository.findByIdGrupoIdOrderByUsuarioNombreAsc(grupo.getId()).stream()
+                .filter(gj -> gj.getRolGrupo() != RolGrupo.JUGADOR)
+                .map(gj -> gj.getUsuario().getId())
+                .collect(Collectors.toSet());
+        ids.add(grupo.getCreadoPor().getId());
+        return ids;
     }
 
     /** Une al jugador como miembro (invitación del organizador). No cambia el rol de quien ya es miembro. */
@@ -309,21 +319,24 @@ public class GrupoService {
                 .build();
     }
 
+    /**
+     * Solo el superadministrador alcanza los grupos ajenos. "editar_grupos" y "eliminar_grupos" los tiene cualquiera que
+     * se registra como organizador, así que valen únicamente dentro de los grupos que organiza.
+     */
     private boolean canManageAnyGroup() {
-        return securityService.isSuperAdmin()
-                || securityService.hasAnyAuthority("editar_grupos", "eliminar_grupos");
+        return securityService.isSuperAdmin();
     }
 
     private boolean canEditGroup(Grupo grupo) {
         return isGroupCreator(grupo)
                 || securityService.isSuperAdmin()
-                || securityService.hasAuthority("editar_grupos");
+                || (securityService.hasAuthority("editar_grupos") && isGroupOrganizerOrCreator(grupo));
     }
 
     private boolean canDeleteGroup(Grupo grupo) {
         return isGroupCreator(grupo)
                 || securityService.isSuperAdmin()
-                || securityService.hasAuthority("eliminar_grupos");
+                || (securityService.hasAuthority("eliminar_grupos") && isGroupOrganizerOrCreator(grupo));
     }
 
     private boolean isGroupCreator(Grupo grupo) {
@@ -351,7 +364,7 @@ public class GrupoService {
     }
 
     private void assertCanManageMembers(Grupo grupo) {
-        if (!isGroupOrganizerOrCreator(grupo) && !securityService.isSuperAdmin() && !securityService.hasAuthority("editar_grupos")) {
+        if (!isGroupOrganizerOrCreator(grupo) && !securityService.isSuperAdmin()) {
             throw new ForbiddenException("No tienes permiso para gestionar miembros de este grupo");
         }
     }
@@ -412,6 +425,9 @@ public class GrupoService {
     }
 
     private List<GrupoMiembroResponse> toMiembrosDetalle(Grupo grupo) {
+        // El superadministrador también llega aquí; los cumpleaños son solo para la gente del grupo.
+        Long yo = securityService.getCurrentUserId();
+        boolean esDelGrupo = grupo.getCreadoPor().getId().equals(yo) || esMiembro(grupo, yo);
         List<Long> miembroIds = grupo.getMiembros().stream().map(Usuario::getId).toList();
         List<UsuarioPosicion> posiciones = miembroIds.isEmpty() ? List.of() :
                 usuarioPosicionRepository.findByUsuarioIdIn(miembroIds);
@@ -439,6 +455,7 @@ public class GrupoService {
                             .username(u.getUsername())
                             .email(u.getEmail())
                             .numeroCamiseta(u.getNumeroCamiseta())
+                            .cumpleanos(esDelGrupo ? u.getCumpleanos() : null)
                             .rolGrupo(rolesByUser.getOrDefault(u.getId(), RolGrupo.JUGADOR).name())
                             .posiciones(userPosDtos)
                             .fechaFinSuspension(u.getFechaFinSuspension())

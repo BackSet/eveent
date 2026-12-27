@@ -116,7 +116,7 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public UsuarioResponse getCurrentProfile() {
-        return toResponse(securityService.getCurrentUser());
+        return toPerfilPropio(securityService.getCurrentUser());
     }
 
     @CacheEvict(value = "userDetails", allEntries = true)
@@ -132,8 +132,25 @@ public class UsuarioService {
         usuario.setEmail(request.getEmail());
         usuario.setUsername(request.getUsername());
         usuario.setNumeroCamiseta(request.getNumeroCamiseta());
+        if (request.getCumpleanos() != null) usuario.setCumpleanos(validarCumpleanos(request.getCumpleanos()));
         usuario = usuarioRepository.save(usuario);
-        return toResponse(usuario);
+        return toPerfilPropio(usuario);
+    }
+
+    private UsuarioResponse toPerfilPropio(Usuario usuario) {
+        UsuarioResponse response = toResponse(usuario);
+        response.setCumpleanos(usuario.getCumpleanos());
+        return response;
+    }
+
+    private static String validarCumpleanos(String mesDia) {
+        if (mesDia.isEmpty()) return null;
+        try {
+            java.time.MonthDay.parse("--" + mesDia);
+            return mesDia;
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new BusinessException("Ese día no existe. Revisa tu cumpleaños.");
+        }
     }
 
     @CacheEvict(value = "userDetails", allEntries = true)
