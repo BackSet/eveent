@@ -1,16 +1,17 @@
 package com.event.backend.service;
 
 import com.event.backend.exception.ForbiddenException;
+import com.event.backend.model.Asistencia;
 import com.event.backend.model.Convocatoria;
-import com.event.backend.model.Deporte;
 import com.event.backend.model.EstadoConvocatoria;
+import com.event.backend.model.ModoFormacion;
 import com.event.backend.model.TipoInvitacion;
 import com.event.backend.model.RolGrupo;
 import com.event.backend.repository.AsistenciaRepository;
 import com.event.backend.repository.ConvocatoriaGrupoEquipoRepository;
 import com.event.backend.repository.GrupoJugadorRepository;
 import com.event.backend.repository.GrupoRepository;
-import com.event.backend.repository.UsuarioPosicionRepository;
+import com.event.backend.repository.RetoGrupoRepository;
 import com.event.backend.security.SecurityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,7 @@ public class ConvocatoriaAccessService {
     private final SecurityService securityService;
     private final AsistenciaRepository asistenciaRepository;
     private final GrupoRepository grupoRepository;
-    private final UsuarioPosicionRepository usuarioPosicionRepository;
+    private final RetoGrupoRepository retoGrupoRepository;
     private final GrupoJugadorRepository grupoJugadorRepository;
     private final ConvocatoriaGrupoEquipoRepository convocatoriaGrupoEquipoRepository;
 
@@ -43,44 +44,66 @@ public class ConvocatoriaAccessService {
                         "eliminar_convocatorias");
     }
 
+    /**
+     * Permiso sobre partidos de otras personas. Lo tiene cualquiera que se registra como organizador, así que en los
+     * privados no vale: a esos solo llega quien los organiza, la gente invitada y el superadministrador.
+     */
+    private boolean gestionaAjena(Convocatoria convocatoria, String permiso) {
+        return securityService.isSuperAdmin() || (!esPrivada(convocatoria) && securityService.hasAuthority(permiso));
+    }
+
+    private boolean esPrivada(Convocatoria convocatoria) {
+        return resolveTipo(convocatoria) != TipoInvitacion.ABIERTA;
+    }
+
     public boolean canEdit(Convocatoria convocatoria, Long userId) {
         return isOwner(convocatoria, userId)
-                || isOrganizerOfConvocatoriaGroup(convocatoria, userId)
-                || securityService.isSuperAdmin()
-                || securityService.hasAuthority("editar_convocatorias");
+                || organizaAnfitrion(convocatoria, userId)
+                || gestionaAjena(convocatoria, "editar_convocatorias");
     }
 
     public boolean canPublish(Convocatoria convocatoria, Long userId) {
         return isOwner(convocatoria, userId)
-                || isOrganizerOfConvocatoriaGroup(convocatoria, userId)
-                || securityService.isSuperAdmin()
-                || securityService.hasAuthority("editar_convocatorias");
+                || organizaAnfitrion(convocatoria, userId)
+                || gestionaAjena(convocatoria, "editar_convocatorias");
     }
 
     public boolean canCancel(Convocatoria convocatoria, Long userId) {
         return isOwner(convocatoria, userId)
-                || securityService.isSuperAdmin()
-                || securityService.hasAuthority("cancelar_convocatorias");
+                || gestionaAjena(convocatoria, "cancelar_convocatorias");
     }
 
     public boolean canDelete(Convocatoria convocatoria, Long userId) {
         return isOwner(convocatoria, userId)
-                || securityService.isSuperAdmin()
-                || securityService.hasAuthority("eliminar_convocatorias");
+                || gestionaAjena(convocatoria, "eliminar_convocatorias");
     }
 
     public boolean canManageAttendance(Convocatoria convocatoria, Long userId) {
         return isOwner(convocatoria, userId)
                 || isOrganizerOfConvocatoriaGroup(convocatoria, userId)
-                || securityService.isSuperAdmin()
-                || securityService.hasAuthority("editar_convocatorias");
+                || gestionaAjena(convocatoria, "editar_convocatorias");
+    }
+
+    /** En un partido entre grupos, quien organiza el rival solo gestiona a su gente y a su equipo. */
+    public boolean canManageAsistencia(Asistencia asistencia, Long userId) {
+        Convocatoria convocatoria = asistencia.getConvocatoria();
+        if (canEdit(convocatoria, userId)) return true;
+        return convocatoriaGrupoEquipoRepository.findByConvocatoriaIdOrderByOrdenAsc(convocatoria.getId()).stream()
+                .filter(e -> organizaGrupo(e.getGrupo().getId(), userId))
+                .anyMatch(e -> asistencia.getBando() != null
+                        ? asistencia.getBando().getId().equals(e.getEquipo().getId())
+                        : asistencia.getUsuario() != null && esMiembro(e.getGrupo().getId(), asistencia.getUsuario().getId()));
+    }
+
+    public boolean organizaGrupo(Long grupoId, Long userId) {
+        return grupoJugadorRepository.existsByIdGrupoIdAndIdUsuarioIdAndRolGrupoIn(
+                grupoId, userId, java.util.List.of(RolGrupo.CREADOR, RolGrupo.ORGANIZADOR));
     }
 
     public boolean canInviteRegisteredPlayers(Convocatoria convocatoria, Long userId) {
         return isOwner(convocatoria, userId)
                 || isOrganizerOfConvocatoriaGroup(convocatoria, userId)
-                || securityService.isSuperAdmin()
-                || securityService.hasAuthority("editar_convocatorias");
+                || gestionaAjena(convocatoria, "editar_convocatorias");
     }
 
     /**
@@ -95,9 +118,7 @@ public class ConvocatoriaAccessService {
             return;
         }
         Long userId = securityService.getCurrentUserId();
-        boolean organizaAlguno = ids.stream().anyMatch(grupoId ->
-                grupoJugadorRepository.existsByIdGrupoIdAndIdUsuarioIdAndRolGrupoIn(
-                        grupoId, userId, java.util.List.of(RolGrupo.CREADOR, RolGrupo.ORGANIZADOR)));
+        boolean organizaAlguno = ids.stream().anyMatch(grupoId -> organizaGrupo(grupoId, userId));
         if (!organizaAlguno) {
             throw new ForbiddenException("Solo puedes usar grupos que organizas.");
         }
@@ -105,7 +126,7 @@ public class ConvocatoriaAccessService {
 
     public boolean canView(Convocatoria convocatoria, Long userId) {
         if (convocatoria == null || userId == null) return false;
-        if (isOwnerOrSuperAdmin(convocatoria, userId) || canManageAny()) return true;
+        if (isOwnerOrSuperAdmin(convocatoria, userId) || (canManageAny() && !esPrivada(convocatoria))) return true;
 
         if (convocatoria.getEstado() == EstadoConvocatoria.BORRADOR) {
             return false;
@@ -115,7 +136,9 @@ public class ConvocatoriaAccessService {
 
         return switch (tipo) {
             case ABIERTA -> true;
-            case GRUPO -> isGroupMember(convocatoria, userId);
+            // También quien recibió el enlace y quien tiene que decir si su grupo acepta el reto.
+            case GRUPO -> isGroupMember(convocatoria, userId) || hasInvitationRecord(convocatoria.getId(), userId)
+                    || retoGrupoRepository.leTocaContestar(convocatoria.getId(), userId);
             case MANUAL -> hasInvitationRecord(convocatoria.getId(), userId);
         };
     }
@@ -132,8 +155,8 @@ public class ConvocatoriaAccessService {
         TipoInvitacion tipo = resolveTipo(convocatoria);
 
         return switch (tipo) {
-            case ABIERTA -> canView(convocatoria, userId) && practicesSport(userId, convocatoria.getDeporte());
-            case GRUPO -> isGroupMember(convocatoria, userId);
+            case ABIERTA -> true;
+            case GRUPO -> isGroupMember(convocatoria, userId) || hasInvitationRecord(convocatoria.getId(), userId);
             case MANUAL -> hasInvitationRecord(convocatoria.getId(), userId);
         };
     }
@@ -146,14 +169,6 @@ public class ConvocatoriaAccessService {
 
     public void assertCanSelfRegister(Convocatoria convocatoria, Long userId) {
         if (!canSelfRegister(convocatoria, userId)) {
-            TipoInvitacion tipo = resolveTipo(convocatoria);
-            if (tipo == TipoInvitacion.ABIERTA && canView(convocatoria, userId)) {
-                Deporte deporte = convocatoria.getDeporte();
-                String deporteNombre = deporte != null ? deporte.getNombre() : "este deporte";
-                throw new ForbiddenException(
-                        "Solo los jugadores que practican " + deporteNombre
-                                + " pueden inscribirse. Configura tus posiciones en tu perfil.");
-            }
             throw new ForbiddenException(accessDeniedMessage(convocatoria));
         }
     }
@@ -177,22 +192,25 @@ public class ConvocatoriaAccessService {
     }
 
     private boolean isGroupMember(Convocatoria convocatoria, Long userId) {
-        if (convocatoria.getGrupo() == null) {
-            return false;
-        }
-        Long grupoId = convocatoria.getGrupo().getId();
+        if (convocatoria.getGrupo() != null && esMiembro(convocatoria.getGrupo().getId(), userId)) return true;
+        return convocatoria.getModoFormacion() == ModoFormacion.EQUIPOS_POR_GRUPO
+                && !convocatoriaGrupoEquipoRepository.findParticipatingGroupsForUser(convocatoria.getId(), userId).isEmpty();
+    }
 
+    private boolean esMiembro(Long grupoId, Long userId) {
         return grupoRepository.findById(grupoId)
                 .map(grupo -> grupo.getMiembros().stream().anyMatch(m -> m.getId().equals(userId)))
                 .orElse(false);
     }
 
-    private boolean practicesSport(Long userId, Deporte deporte) {
-        if (deporte == null) return true;
-        return usuarioPosicionRepository.findByUsuarioId(userId).stream()
-                .anyMatch(up -> up.getPosicion() != null
-                        && up.getPosicion().getDeporte() != null
-                        && up.getPosicion().getDeporte().getId().equals(deporte.getId()));
+    /** El grupo del partido o, si es entre grupos, el que lo organiza: el primero. */
+    private boolean organizaAnfitrion(Convocatoria convocatoria, Long userId) {
+        if (convocatoria == null || userId == null) return false;
+        if (convocatoria.getGrupo() != null) return organizaGrupo(convocatoria.getGrupo().getId(), userId);
+        return convocatoriaGrupoEquipoRepository.findByConvocatoriaIdOrderByOrdenAsc(convocatoria.getId()).stream()
+                .findFirst()
+                .map(e -> organizaGrupo(e.getGrupo().getId(), userId))
+                .orElse(false);
     }
 
     private boolean isOrganizerOfConvocatoriaGroup(Convocatoria convocatoria, Long userId) {
@@ -202,8 +220,6 @@ public class ConvocatoriaAccessService {
             grupoIds.add(convocatoria.getGrupo().getId());
         }
         grupoIds.addAll(convocatoriaGrupoEquipoRepository.findGrupoIdsByConvocatoriaId(convocatoria.getId()));
-        return grupoIds.stream().distinct().anyMatch(grupoId ->
-                grupoJugadorRepository.existsByIdGrupoIdAndIdUsuarioIdAndRolGrupoIn(
-                        grupoId, userId, java.util.List.of(RolGrupo.CREADOR, RolGrupo.ORGANIZADOR)));
+        return grupoIds.stream().distinct().anyMatch(grupoId -> organizaGrupo(grupoId, userId));
     }
 }

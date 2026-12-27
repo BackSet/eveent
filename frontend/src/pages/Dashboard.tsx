@@ -13,6 +13,7 @@ import { FechasEspeciales } from "@/components/celebraciones/FechasEspeciales";
 import { PagosPendientes } from "@/components/cuentas/PagosPendientes";
 import { AvisosPendientes } from "@/components/reglas/AvisosPendientes";
 import { VotacionesAbiertas } from "@/components/votacion/VotacionesAbiertas";
+import { RetosPendientes } from "@/components/partido/RetosPendientes";
 import { ProximoPartido } from "@/components/partido/ProximoPartido";
 import { ListaPartidos, PartidoCard, puedeResponder } from "@/components/partido/PartidoCard";
 import { compareConvocatorias, matchesQuickFilter } from "@/lib/convocatoriaList";
@@ -75,7 +76,9 @@ export default function Dashboard() {
         (c.estado === "EN_PROGRESO" || !c.fechaHora || new Date(c.fechaHora).getTime() >= ahora)
     )
     .sort(compareConvocatorias);
-  const [proximo, ...resto] = activos;
+  // El primero es el tuyo más cercano; los públicos de otras personas van en la lista.
+  const proximo = activos.find((c) => c.miEstado || c.creadoPorId === user?.id) ?? activos[0];
+  const resto = activos.filter((c) => c !== proximo);
   const sinContestar = (c: Convocatoria) => puedeResponder(c) && (!c.miEstado || c.miEstado === "PENDIENTE");
   // Lo que falta contestar siempre entra en la lista; el resto completa hasta el máximo.
   const visibles = new Set([...resto.filter(sinContestar), ...resto.filter((c) => !sinContestar(c))].slice(0, MAX_PARTIDOS));
@@ -116,6 +119,8 @@ export default function Dashboard() {
           </Button>
         </div>
       )}
+
+      <RetosPendientes onCambio={cargar} />
 
       <AvisosPendientes version={activos.map((c) => `${c.id}:${c.miEstado}`).join()} />
 

@@ -122,7 +122,7 @@ export function EquiposPanel({ conv, asistencias, bandos, puedeOrganizar, onCamb
         variant="lineup"
         className="min-w-0 flex-1 basis-28"
       />
-      {puedeOrganizar && bandos.length > 0 && (
+      {puedeOrganizar && !porGrupos && bandos.length > 0 && (
           <select
             value={bandos.find((b) => esDelBando(a, b))?.id ?? SIN_EQUIPO}
             onChange={(e) => mover(a, Number(e.target.value))}
@@ -142,36 +142,32 @@ export function EquiposPanel({ conv, asistencias, bandos, puedeOrganizar, onCamb
 
   return (
     <div className="space-y-4">
-      {puedeOrganizar && (
+      {puedeOrganizar && !porGrupos && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            {!porGrupos && (
-              <>
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  <span className="sr-only">Cantidad de equipos</span>
-                  <select
-                    value={cantidad}
-                    onChange={(e) => setCantidadElegida(Number(e.target.value))}
-                    className="select-native min-h-11 rounded-md border border-input bg-card pl-3 font-semibold"
-                  >
-                    {Array.from({ length: 9 - minimo }, (_, i) => i + minimo).map((n) => (
-                      <option key={n} value={n}>
-                        {n === 1 ? "1 equipo" : `${n} equipos`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Button onClick={armar} variant="outline" disabled={armando || faltanParaArmar > 0}>
-                  {armando ? <Spinner /> : <Shuffle aria-hidden />}
-                  {repartidos ? "Volver a armar" : "Armar equipos"}
-                </Button>
-              </>
-            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <span className="sr-only">Cantidad de equipos</span>
+              <select
+                value={cantidad}
+                onChange={(e) => setCantidadElegida(Number(e.target.value))}
+                className="select-native min-h-11 rounded-md border border-input bg-card pl-3 font-semibold"
+              >
+                {Array.from({ length: 9 - minimo }, (_, i) => i + minimo).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "1 equipo" : `${n} equipos`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button onClick={armar} variant="outline" disabled={armando || faltanParaArmar > 0}>
+              {armando ? <Spinner /> : <Shuffle aria-hidden />}
+              {repartidos ? "Volver a armar" : "Armar equipos"}
+            </Button>
             <Button variant="ghost" className="px-3" aria-label="Añadir equipo" onClick={onNuevoEquipo}>
               <Plus aria-hidden /> Equipo
             </Button>
           </div>
-          {!porGrupos && faltanParaArmar > 0 && (
+          {faltanParaArmar > 0 && (
             <p className="text-sm text-muted-foreground">
               {faltanParaArmar === 1 ? "Falta que confirme 1 persona más" : `Faltan ${faltanParaArmar} confirmados`} para armar {cantidad}{" "}
               {cantidad === 1 ? "equipo" : "equipos"}.
@@ -212,7 +208,7 @@ export function EquiposPanel({ conv, asistencias, bandos, puedeOrganizar, onCamb
                       {porGrupos && conv.cupoMaximo ? `/${conv.cupoMaximo}` : ""}
                     </span>
                   </h3>
-                  {puedeOrganizar && (
+                  {puedeOrganizar && !porGrupos && (
                     <div className="-mr-2 flex shrink-0">
                       <Button variant="ghost" size="icon" onClick={() => onEditarEquipo(team)} aria-label={`Editar ${team.nombre}`}>
                         <Pencil aria-hidden />

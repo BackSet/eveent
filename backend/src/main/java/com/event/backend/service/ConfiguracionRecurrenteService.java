@@ -3,6 +3,7 @@ package com.event.backend.service;
 import com.event.backend.dto.configuracion_recurrente.ConfiguracionRecurrenteRequest;
 import com.event.backend.dto.configuracion_recurrente.ConfiguracionRecurrenteResponse;
 import com.event.backend.dto.configuracion_recurrente.ConfiguracionRecurrenteResponse.HorarioDiaResponse;
+import com.event.backend.dto.reto.RetoResponse.Opcion;
 import com.event.backend.exception.ForbiddenException;
 import com.event.backend.exception.NotFoundException;
 import com.event.backend.model.ConfiguracionRecurrente;
@@ -10,6 +11,7 @@ import com.event.backend.model.Deporte;
 import com.event.backend.model.Grupo;
 import com.event.backend.model.HorarioDia;
 import com.event.backend.model.ModoFormacion;
+import com.event.backend.model.TipoInvitacion;
 import com.event.backend.model.Usuario;
 import com.event.backend.repository.ConfiguracionRecurrenteRepository;
 import com.event.backend.repository.DeporteRepository;
@@ -34,6 +36,8 @@ public class ConfiguracionRecurrenteService {
     private final SecurityService securityService;
     private final ConvocatoriaAccessService convocatoriaAccessService;
     private final ReglaService reglaService;
+    private final RetoService retoService;
+    private final com.event.backend.repository.UsuarioRepository usuarioRepository;
 
     @Transactional(readOnly = true)
     public List<ConfiguracionRecurrenteResponse> findAll() {
@@ -44,6 +48,7 @@ public class ConfiguracionRecurrenteService {
                     .toList();
         }
         return configuracionRepository.findAll().stream()
+                .filter(this::canManageRecurrente)
                 .map(this::toResponse)
                 .toList();
     }
@@ -74,11 +79,12 @@ public class ConfiguracionRecurrenteService {
         ModoFormacion modoFormacion = request.getModoFormacion() != null
                 ? request.getModoFormacion()
                 : ModoFormacion.BALANCEADO;
-        List<Long> gruposEquipoIds = normalizeGruposEquipo(modoFormacion, request.getGrupoEquipoIds());
-        List<Long> gruposUsados = new java.util.ArrayList<>();
-        if (grupoDestino != null) gruposUsados.add(grupoDestino.getId());
-        if (gruposEquipoIds != null) gruposUsados.addAll(gruposEquipoIds);
-        convocatoriaAccessService.assertCanUseGrupos(gruposUsados);
+        // Al rival no hace falta organizarlo: cada partido se le propone y él decide.
+        List<Long> gruposEquipoIds = modoFormacion == ModoFormacion.EQUIPOS_POR_GRUPO
+                ? retoService.conAnfitrionPrimero(request.getGrupoEquipoIds()) : null;
+        if (grupoDestino != null) convocatoriaAccessService.assertCanUseGrupos(List.of(grupoDestino.getId()));
+        TipoInvitacion tipo = tipoDe(request, modoFormacion);
+        assertGrupoSiHaceFalta(tipo, modoFormacion, grupoDestino);
 
         ConfiguracionRecurrente config = ConfiguracionRecurrente.builder()
                 .titulo(request.getTitulo())
@@ -93,6 +99,8 @@ public class ConfiguracionRecurrenteService {
                 .grupoDestino(grupoDestino)
                 .modoFormacion(modoFormacion)
                 .grupoEquipoIds(gruposEquipoIds)
+                .tipoInvitacion(tipo)
+                .invitadoIds(request.getInvitadoIds())
                 .activo(request.getActivo() == null || request.getActivo())
                 .horasLimiteAntes(request.getHorasLimiteAntes())
                 .publicarAutomaticamente(request.getPublicarAutomaticamente() == null || request.getPublicarAutomaticamente())
@@ -147,13 +155,6 @@ public class ConfiguracionRecurrenteService {
         if (request.getGrupoDestinoId() != null && !request.getGrupoDestinoId().equals(destinoActualId)) {
             gruposNuevos.add(request.getGrupoDestinoId());
         }
-        if (request.getGrupoEquipoIds() != null) {
-            List<Long> actuales = config.getGrupoEquipoIds() != null ? config.getGrupoEquipoIds() : List.of();
-            request.getGrupoEquipoIds().stream()
-                    .filter(java.util.Objects::nonNull)
-                    .filter(gid -> !actuales.contains(gid))
-                    .forEach(gruposNuevos::add);
-        }
         convocatoriaAccessService.assertCanUseGrupos(gruposNuevos);
 
         if (request.getGrupoDestinoId() != null) {
@@ -168,32 +169,47 @@ public class ConfiguracionRecurrenteService {
             ModoFormacion modoFormacion = request.getModoFormacion();
             config.setModoFormacion(modoFormacion);
             if (modoFormacion == ModoFormacion.EQUIPOS_POR_GRUPO) {
-                config.setGrupoEquipoIds(normalizeGruposEquipo(modoFormacion, request.getGrupoEquipoIds()));
+                config.setGrupoEquipoIds(gruposDe(config, request.getGrupoEquipoIds()));
             } else {
                 // Al volver a balanceado, limpiamos los grupos participantes.
                 config.setGrupoEquipoIds(null);
             }
         } else if (request.getGrupoEquipoIds() != null && config.getModoFormacion() == ModoFormacion.EQUIPOS_POR_GRUPO) {
-            config.setGrupoEquipoIds(normalizeGruposEquipo(ModoFormacion.EQUIPOS_POR_GRUPO, request.getGrupoEquipoIds()));
+            config.setGrupoEquipoIds(gruposDe(config, request.getGrupoEquipoIds()));
         }
+        if (request.getTipoInvitacion() != null) config.setTipoInvitacion(tipoDe(request, config.getModoFormacion()));
+        if (request.getInvitadoIds() != null) config.setInvitadoIds(request.getInvitadoIds());
+        assertGrupoSiHaceFalta(config.getTipoInvitacion(), config.getModoFormacion(), config.getGrupoDestino());
 
         config = configuracionRepository.save(config);
         guardarReglas(config, request);
         return conReglas(config);
     }
 
-    /** Valida y normaliza los grupos participantes (mínimo 2, sin duplicados) para equipos por grupo. */
-    private List<Long> normalizeGruposEquipo(ModoFormacion modoFormacion, List<Long> grupoEquipoIds) {
-        if (modoFormacion != ModoFormacion.EQUIPOS_POR_GRUPO) {
-            return null;
+    /** Quien edita puede no organizar el grupo anfitrión: si ese no cambia, no se comprueba. */
+    private List<Long> gruposDe(ConfiguracionRecurrente config, List<Long> pedidos) {
+        List<Long> actuales = config.getGrupoEquipoIds();
+        if (pedidos == null) pedidos = actuales;
+        if (pedidos == null || actuales == null || actuales.isEmpty() || !pedidos.contains(actuales.getFirst())) {
+            return retoService.conAnfitrionPrimero(pedidos);
         }
-        List<Long> unique = grupoEquipoIds == null ? List.of()
-                : grupoEquipoIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
-        if (unique.size() < 2) {
-            throw new com.event.backend.exception.BusinessException(
-                    "Una programación por grupos debe tener mínimo 2 grupos participantes.");
+        java.util.Set<Long> ids = new java.util.LinkedHashSet<>();
+        ids.add(actuales.getFirst());
+        pedidos.stream().filter(java.util.Objects::nonNull).forEach(ids::add);
+        return new java.util.ArrayList<>(ids);
+    }
+
+    private static TipoInvitacion tipoDe(ConfiguracionRecurrenteRequest request, ModoFormacion modo) {
+        boolean deGrupo = modo == ModoFormacion.EQUIPOS_POR_GRUPO || request.getGrupoDestinoId() != null;
+        TipoInvitacion tipo = request.getTipoInvitacion();
+        if (tipo == null) return deGrupo ? TipoInvitacion.GRUPO : TipoInvitacion.ABIERTA;
+        return modo == ModoFormacion.EQUIPOS_POR_GRUPO && tipo == TipoInvitacion.MANUAL ? TipoInvitacion.GRUPO : tipo;
+    }
+
+    private static void assertGrupoSiHaceFalta(TipoInvitacion tipo, ModoFormacion modo, Grupo grupo) {
+        if (tipo == TipoInvitacion.GRUPO && modo != ModoFormacion.EQUIPOS_POR_GRUPO && grupo == null) {
+            throw new com.event.backend.exception.BusinessException("Elige el grupo del partido.");
         }
-        return new java.util.ArrayList<>(unique);
     }
 
     public void delete(Long id) {
@@ -214,7 +230,9 @@ public class ConfiguracionRecurrenteService {
     private boolean canManageRecurrente(ConfiguracionRecurrente config) {
         Long currentUserId = securityService.getCurrentUserId();
         boolean isOwner = config.getCreadoPor() != null && config.getCreadoPor().getId().equals(currentUserId);
-        return isOwner || canManageAnyRecurrente();
+        // Las privadas de otras personas no se alcanzan solo con el permiso de editar.
+        return isOwner || securityService.isSuperAdmin()
+                || (config.getTipoInvitacion() == TipoInvitacion.ABIERTA && canManageAnyRecurrente());
     }
 
     /** El generador mira los partidos de hoy y de los próximos días hasta este tope. */
@@ -237,6 +255,15 @@ public class ConfiguracionRecurrenteService {
             }
         });
         return result;
+    }
+
+    /** En el orden de la regla: primero el que organiza. */
+    private List<Opcion> gruposEquipo(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        return grupoRepository.findAllById(ids).stream()
+                .sorted(java.util.Comparator.comparingInt(g -> ids.indexOf(g.getId())))
+                .map(g -> new Opcion(g.getId(), g.getNombre()))
+                .toList();
     }
 
     private ConfiguracionRecurrenteResponse toResponse(ConfiguracionRecurrente config) {
@@ -267,6 +294,10 @@ public class ConfiguracionRecurrenteService {
                 .grupoDestinoNombre(config.getGrupoDestino() != null ? config.getGrupoDestino().getNombre() : null)
                 .modoFormacion(config.getModoFormacion() != null ? config.getModoFormacion() : ModoFormacion.BALANCEADO)
                 .grupoEquipoIds(config.getGrupoEquipoIds())
+                .gruposEquipo(gruposEquipo(config.getGrupoEquipoIds()))
+                .tipoInvitacion(config.getTipoInvitacion())
+                .invitados(config.getInvitadoIds() == null || config.getInvitadoIds().isEmpty() ? List.of()
+                        : usuarioRepository.findAllById(config.getInvitadoIds()).stream().map(u -> new Opcion(u.getId(), u.getNombre())).toList())
                 .activo(config.getActivo())
                 .horasLimiteAntes(config.getHorasLimiteAntes())
                 .publicarAutomaticamente(config.getPublicarAutomaticamente())

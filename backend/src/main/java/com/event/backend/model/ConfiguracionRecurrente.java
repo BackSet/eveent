@@ -57,7 +57,18 @@ public class ConfiguracionRecurrente {
     @Builder.Default
     private ModoFormacion modoFormacion = ModoFormacion.BALANCEADO;
 
-    /** Grupos participantes cuando modoFormacion = EQUIPOS_POR_GRUPO (se propagan a cada convocatoria generada). */
+    /** Quién puede entrar en cada partido generado. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_invitacion", nullable = false, length = 20, columnDefinition = "VARCHAR(20) DEFAULT 'ABIERTA'")
+    @Builder.Default
+    private TipoInvitacion tipoInvitacion = TipoInvitacion.ABIERTA;
+
+    /** Personas a las que se invita en cada partido si es privado y sin grupo. */
+    @Convert(converter = LongListConverter.class)
+    @Column(name = "invitado_ids", columnDefinition = "text")
+    private List<Long> invitadoIds;
+
+    /** Grupos participantes cuando modoFormacion = EQUIPOS_POR_GRUPO (se propagan a cada convocatoria generada). El primero es el que organiza. */
     @Convert(converter = LongListConverter.class)
     @Column(name = "grupos_equipo_ids", columnDefinition = "text")
     private List<Long> grupoEquipoIds;

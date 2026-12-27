@@ -50,7 +50,9 @@ public class InvitacionService {
     private final SecurityService securityService;
     private final ReglaService reglaService;
     private final AvisoService avisoService;
-    private final CajaService cajaService;
+    private final CobroPartidoService cobroPartidoService;
+    private final RetoService retoService;
+    private final CupoService cupoService;
 
     // ── Crear enlace ────────────────────────────────────────────────────
 
@@ -113,7 +115,8 @@ public class InvitacionService {
             }
             return grupo;
         }
-        return convocatoria.getGrupo();
+        // A un partido público entra cualquiera: unirse al grupo solo se ofrece si quien organiza lo pide.
+        return convocatoria.getTipoInvitacion() == TipoInvitacion.ABIERTA ? null : convocatoria.getGrupo();
     }
 
     private static boolean sameGrupo(Grupo a, Grupo b) {
@@ -130,6 +133,7 @@ public class InvitacionService {
         long confirmados = asistenciaRepository.countByConvocatoriaIdAndEstado(c.getId(), EstadoAsistencia.ASISTIRE);
         Grupo grupo = invitacion.getGrupo();
         List<Regla> reglas = reglaService.aplicables(c);
+        boolean buscaRival = retoService.enlaceBuscaRival(invitacion);
 
         InvitacionPublicaResponse.InvitacionPublicaResponseBuilder builder = InvitacionPublicaResponse.builder()
                 .token(invitacion.getToken())
@@ -141,12 +145,12 @@ public class InvitacionService {
                 .fechaHora(c.getFechaHora())
                 .duracionMinutos(c.getDuracionEstimadaMinutos())
                 .lugar(c.getLugar())
-                .cupoMaximo(c.getCupoMaximo())
+                .cupoMaximo(cupoService.plazasTotales(c))
                 .confirmados(confirmados)
                 .listaEspera("LISTA_ESPERA".equals(c.getManejoExcedente()))
                 .fechaLimiteInscripcion(c.getFechaLimiteInscripcion())
                 .invitadoPorNombre(invitacion.getCreadoPor().getNombre())
-                .cuota(cajaService.cuotaDePartido(c.getId()))
+                .cuota(cobroPartidoService.cuotaDePartido(c, grupoDeQuienMira(c, invitacion, buscaRival)))
                 .minutosAntes(AvisoService.minutosAntes(reglas))
                 .reglas(ReglaService.toResponses(reglas))
                 .avisos(avisoService.avisosDe(c.getId()))
@@ -156,13 +160,22 @@ public class InvitacionService {
                 .permiteSinRegistro(c.getModoFormacion() != ModoFormacion.EQUIPOS_POR_GRUPO);
 
         Long userId = usuarioActualOpcional();
+        builder.buscaRival(buscaRival);
+        if (CupoService.porGrupos(c)) builder.gruposEquipo(retoService.nombresDeGrupos(c.getId()));
         if (userId != null) {
+            if (buscaRival) builder.puedoAceptarCon(retoService.gruposParaAceptar(c, userId));
             builder.yaConfirmado(asistenciaRepository.findByConvocatoriaIdAndUsuarioId(c.getId(), userId)
                     .map(a -> a.getEstado() == EstadoAsistencia.ASISTIRE || a.getEstado() == EstadoAsistencia.LISTA_ESPERA)
                     .orElse(false));
             builder.yaMiembroGrupo(grupo != null && grupoService.esMiembro(grupo, userId));
         }
         return builder.build();
+    }
+
+    /** Con quién jugaría quien abre el enlace: su equipo o el de quien le invitó. Un posible rival aún no tiene cuota. */
+    private Long grupoDeQuienMira(Convocatoria c, Invitacion invitacion, boolean buscaRival) {
+        Long suyo = cobroPartidoService.grupoDe(c, usuarioActualOpcional());
+        return suyo != null || buscaRival ? suyo : cobroPartidoService.grupoDe(c, invitacion.getCreadoPor().getId());
     }
 
     // ── Invitado sin cuenta ─────────────────────────────────────────────
@@ -237,6 +250,13 @@ public class InvitacionService {
                 .build();
     }
 
+    /** Con el enlace de quien organiza el partido, otro grupo acepta ser el rival. */
+    public void aceptarReto(String token, Long grupoId) {
+        Invitacion invitacion = cargar(token);
+        if (!Boolean.TRUE.equals(invitacion.getActivo())) throw new BusinessException("Este enlace de invitación ya no está activo.");
+        retoService.aceptarPorEnlace(invitacion, grupoId);
+    }
+
     // ── Utilidades ──────────────────────────────────────────────────────
 
     private Invitacion cargar(String token) {
@@ -257,7 +277,8 @@ public class InvitacionService {
                 || ConvocatoriaScheduleHelper.isEventScheduleInPast(c.getFechaHora(), now)) return Estado.CADUCADA;
         if (invitacion.getMaxUsos() != null && invitacion.getUsos() >= invitacion.getMaxUsos()) return Estado.INACTIVA;
         if (ConvocatoriaScheduleHelper.isInscripcionCerrada(c, now)) return Estado.CERRADA;
-        if (c.getCupoMaximo() != null && c.getCupoMaximo() > 0 && confirmados >= c.getCupoMaximo()) return Estado.COMPLETA;
+        int plazas = cupoService.plazasTotales(c);
+        if (plazas > 0 && confirmados >= plazas) return Estado.COMPLETA;
         return Estado.VALIDA;
     }
 

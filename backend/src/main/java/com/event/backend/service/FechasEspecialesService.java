@@ -61,7 +61,7 @@ public class FechasEspecialesService {
     private final ConvocatoriaGrupoEquipoRepository convocatoriaGrupoEquipoRepository;
     private final AsistenciaRepository asistenciaRepository;
     private final CuentaService cuentaService;
-    private final CajaService cajaService;
+    private final CobroPartidoService cobroPartidoService;
     private final GrupoService grupoService;
     private final ConvocatoriaAccessService convocatoriaAccessService;
     private final SecurityService securityService;
@@ -119,8 +119,8 @@ public class FechasEspecialesService {
         return partido.map(p -> PartidoCercanoResponse.builder()
                 .id(p.getId())
                 .fechaHora(p.getFechaHora())
-                .personas(cuentaService.previstasParaCelebrar(p, homenajeadoId))
-                .cuota(cajaService.cuotaDePartido(p.getId()))
+                .personas(cuentaService.previstasParaCelebrar(p, grupo, homenajeadoId))
+                .cuota(cobroPartidoService.cuotaDePartido(p, grupoId))
                 .build());
     }
 

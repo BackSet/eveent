@@ -1,5 +1,5 @@
 import type { Cobro } from "@/types";
-import { formatDinero, restar } from "@/lib/dinero";
+import { formatDinero, personas, restar } from "@/lib/dinero";
 
 /** Cuánto se ha juntado de lo que hace falta. */
 export function Recaudacion({ cobro }: { cobro: Cobro }) {
@@ -21,6 +21,17 @@ export function Recaudacion({ cobro }: { cobro: Cobro }) {
       </p>
     </div>
   );
+}
+
+/** De dónde sale la cuota: qué parte de la cancha paga el grupo y si todavía puede cambiar. */
+export function OrigenCuota({ cobro, sinParte }: { cobro: Cobro; /** La parte del grupo ya se ve al lado. */ sinParte?: boolean }) {
+  const texto = [
+    !sinParte && cobro.costoTotal && `A ${cobro.grupoNombre} le tocan ${formatDinero(cobro.costo)} de los ${formatDinero(cobro.costoTotal)} de la cancha.`,
+    cobro.seReparte && !cobro.cancelado && (cobro.previstas ?? 0) > 0 && `Calculado para ${personas(cobro.previstas!)}; se ajusta a quienes jueguen.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return texto ? <p className="text-sm text-muted-foreground">{texto}</p> : null;
 }
 
 /** Lo que le toca a quien mira. */

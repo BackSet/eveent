@@ -19,6 +19,7 @@ import {
 } from "@/lib/invite";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SeoHead } from "@/components/SeoHead";
+import { ElegirGrupo } from "@/components/partido/ElegirGrupo";
 import { CampoTexto } from "@/components/crear/campos";
 import { AvisosLista } from "@/components/reglas/AvisosLista";
 import { ReglasLista } from "@/components/reglas/ReglasLista";
@@ -63,6 +64,7 @@ export default function InvitacionPage() {
   const [joinGroup, setJoinGroup] = useState(true);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [miGrupo, setMiGrupo] = useState<number | null>(null);
   const [showGuestForm, setShowGuestForm] = useState(false);
   const [nombre, setNombre] = useState(getVotanteNombre);
   const [telefono, setTelefono] = useState("");
@@ -115,6 +117,19 @@ export default function InvitacionPage() {
     } catch (err) {
       setActionError(getApiErrorMessage(err) || "No pudimos confirmar tu asistencia.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function aceptarReto(grupoId: number) {
+    setBusy(true);
+    setActionError("");
+    try {
+      await api.post(`/api/invitaciones/${encodeURIComponent(token)}/reto/${grupoId}`);
+      toast.success("Tu grupo juega este partido", "Ya les aparece para que respondan.");
+      navigate(`/convocatorias/${inv!.convocatoriaId}`, { replace: true });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err) || "No pudimos aceptar el partido.");
       setBusy(false);
     }
   }
@@ -235,7 +250,9 @@ export default function InvitacionPage() {
     ? inv.unionDirecta
       ? `Entras al grupo ${inv.grupoNombre} y te enteras de sus próximos partidos.`
       : `Pedimos que te sumen al grupo ${inv.grupoNombre} para sus próximos partidos.`
-    : "Confirmas con un toque y ves quién más va.";
+    : inv.buscaRival
+      ? "Aceptas el partido con tu grupo y cada quien confirma desde la app."
+      : "Confirmas con un toque y ves quién más va.";
   const llegada = horaLlegada(inv.fechaHora, inv.minutosAntes);
   const nombreCorto = plaza?.nombre.split(" ")[0];
 
@@ -263,6 +280,11 @@ export default function InvitacionPage() {
       <h1 id={`${ids}-titulo`} className="mt-4 break-words font-display text-2xl font-extrabold leading-tight">
         {inv.titulo}
       </h1>
+      {!!inv.gruposEquipo?.length && (
+        <p className="mt-1 break-words font-semibold">
+          {inv.gruposEquipo.length > 1 ? inv.gruposEquipo.join(" contra ") : `${inv.gruposEquipo[0]} busca rival`}
+        </p>
+      )}
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {inv.deporteNombre && (
           <li className="flex items-center gap-1.5">
@@ -368,6 +390,8 @@ export default function InvitacionPage() {
   }
 
   const textoVoy = completa ? "Entrar en espera" : "Voy";
+  const misGrupos = inv.puedoAceptarCon ?? [];
+  const conGrupo = misGrupos.find((g) => g.id === miGrupo) ?? misGrupos[0];
 
   return (
     <AuthShell>
@@ -406,8 +430,24 @@ export default function InvitacionPage() {
                 </span>
               </label>
             )}
-            <Button type="button" size="lg" className="w-full" onClick={aceptar} disabled={busy}>
-              {busy ? <Spinner /> : <Check aria-hidden />} {textoVoy}
+            {conGrupo && (
+              <>
+                <ElegirGrupo grupos={misGrupos} valor={conGrupo.id} onChange={setMiGrupo} />
+                <Button type="button" size="lg" className="w-full" onClick={() => aceptarReto(conGrupo.id)} disabled={busy}>
+                  {busy ? <Spinner /> : <Check aria-hidden />} <span className="truncate">Jugar con {conGrupo.nombre}</span>
+                </Button>
+              </>
+            )}
+            {inv.buscaRival && !conGrupo && (
+              <p className="text-sm">
+                Para jugar contra ellos, abre este enlace con la cuenta de quien organiza tu grupo.{" "}
+                <Link to="/mis-grupos" className="font-semibold underline underline-offset-4">
+                  Crear un grupo
+                </Link>
+              </p>
+            )}
+            <Button type="button" size="lg" variant={inv.buscaRival ? "outline" : "default"} className="w-full" onClick={aceptar} disabled={busy}>
+              {busy ? <Spinner /> : <Check aria-hidden />} {inv.buscaRival && !completa ? "Voy por mi cuenta" : textoVoy}
             </Button>
             <p className="text-center text-sm text-muted-foreground">Confirmas como {user?.nombre}.</p>
           </>

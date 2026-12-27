@@ -2,9 +2,9 @@ package com.event.backend.config;
 
 import com.event.backend.model.*;
 import com.event.backend.repository.*;
-import com.event.backend.service.AutoAceptacionService;
+import com.event.backend.service.AsistenciaService;
 import com.event.backend.service.ConfiguracionRecurrenteService;
-import com.event.backend.service.ConvocatoriaGrupoEquipoService;
+import com.event.backend.service.RetoService;
 import com.event.backend.util.ConvocatoriaScheduleHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,9 +28,9 @@ public class RecurrenciaScheduler {
     private final ConfiguracionRecurrenteRepository configuracionRepository;
     private final ConvocatoriaRepository convocatoriaRepository;
     private final AsistenciaRepository asistenciaRepository;
-    private final AutoAceptacionService autoAceptacionService;
-    private final ConvocatoriaGrupoEquipoService convocatoriaGrupoEquipoService;
-    private final GrupoRepository grupoRepository;
+    private final AsistenciaService asistenciaService;
+    private final RetoService retoService;
+    private final UsuarioRepository usuarioRepository;
 
     @Scheduled(fixedRate = 60000)
     public void runScheduler() {
@@ -130,8 +130,11 @@ public class RecurrenciaScheduler {
         log.info("Generando convocatoria: '{}' para fecha: {}", rule.getTitulo(), eventTime);
 
         boolean esEquiposPorGrupo = rule.getModoFormacion() == ModoFormacion.EQUIPOS_POR_GRUPO;
+        TipoInvitacion tipo = rule.getTipoInvitacion() != null ? rule.getTipoInvitacion() : TipoInvitacion.ABIERTA;
         // En equipos por grupo el acceso lo definen los grupos participantes (no grupoDestino).
-        boolean hasGrupoDestino = !esEquiposPorGrupo && rule.getGrupoDestino() != null;
+        Grupo grupo = esEquiposPorGrupo || tipo == TipoInvitacion.MANUAL ? null : rule.getGrupoDestino();
+        // Si borran el grupo de una regla privada, el partido no pasa a ser público.
+        if (!esEquiposPorGrupo && tipo == TipoInvitacion.GRUPO && grupo == null) tipo = TipoInvitacion.MANUAL;
         Convocatoria newConv = Convocatoria.builder()
                 .titulo(rule.getTitulo())
                 .descripcion(rule.getDescripcion())
@@ -148,8 +151,8 @@ public class RecurrenciaScheduler {
                 .configuracionRecurrente(rule)
                 .manejoExcedente("LISTA_ESPERA")
                 .modoFormacion(esEquiposPorGrupo ? ModoFormacion.EQUIPOS_POR_GRUPO : ModoFormacion.BALANCEADO)
-                .tipoInvitacion(hasGrupoDestino ? com.event.backend.model.TipoInvitacion.GRUPO : com.event.backend.model.TipoInvitacion.ABIERTA)
-                .grupo(hasGrupoDestino ? rule.getGrupoDestino() : null)
+                .tipoInvitacion(tipo)
+                .grupo(grupo)
                 .build();
 
         if (rule.getHorasLimiteAntes() != null && rule.getHorasLimiteAntes() > 0) {
@@ -159,26 +162,25 @@ public class RecurrenciaScheduler {
         newConv = convocatoriaRepository.save(newConv);
 
         if (esEquiposPorGrupo) {
-            // Crea los equipos (uno por grupo) y propaga los cupos por grupo.
-            convocatoriaGrupoEquipoService.syncForConvocatoria(
-                    newConv,
-                    rule.getGrupoEquipoIds());
-            // Pre-invita (pendiente) a los miembros de todos los grupos participantes.
-            java.util.Set<Usuario> miembros = new java.util.LinkedHashSet<>();
-            if (rule.getGrupoEquipoIds() != null) {
-                for (Long grupoId : rule.getGrupoEquipoIds()) {
-                    grupoRepository.findById(grupoId).ifPresent(g -> {
-                        if (g.getMiembros() != null) miembros.addAll(g.getMiembros());
-                    });
-                }
-            }
-            bulkInvitar(newConv, miembros);
-        } else if (rule.getGrupoDestino() != null) {
-            Grupo grupo = rule.getGrupoDestino();
-            if (grupo.getMiembros() != null) {
-                bulkInvitar(newConv, grupo.getMiembros());
-            }
+            retoService.elegirGruposDeRegla(newConv, rule);
+        } else if (grupo != null) {
+            asistenciaService.invitar(newConv, grupo.getMiembros());
+        } else if (tipo == TipoInvitacion.MANUAL) {
+            asistenciaService.invitar(newConv, genteDeLaRegla(rule, newConv));
         }
+    }
+
+    /** Un partido privado sin grupo: la gente elegida en la regla y quien se sumó por enlace al último. */
+    private java.util.Set<Usuario> genteDeLaRegla(ConfiguracionRecurrente rule, Convocatoria nueva) {
+        java.util.Set<Usuario> gente = new java.util.LinkedHashSet<>();
+        gente.add(rule.getCreadoPor());
+        if (rule.getInvitadoIds() != null) gente.addAll(usuarioRepository.findAllById(rule.getInvitadoIds()));
+        convocatoriaRepository.findFirstByConfiguracionRecurrenteIdAndIdNotOrderByFechaHoraDesc(rule.getId(), nueva.getId())
+                .ifPresent(anterior -> asistenciaRepository.findByConvocatoriaId(anterior.getId()).stream()
+                        .map(Asistencia::getUsuario)
+                        .filter(java.util.Objects::nonNull)
+                        .forEach(gente::add));
+        return gente;
     }
 
     /** Si quien organiza movió el partido de hora o de día, sigue siendo el de ese día y no hay que crear otro. */
@@ -221,24 +223,6 @@ public class RecurrenciaScheduler {
             convocatoriaRepository.save(c);
             log.info("Convocatoria {} → ABIERTA (publicación automática de la regla {})", c.getId(), rule.getId());
         }
-    }
-
-    /** Crea asistencias PENDIENTE (con auto-aceptación aplicada) para un conjunto de jugadores. */
-    private void bulkInvitar(Convocatoria convocatoria, java.util.Collection<Usuario> miembros) {
-        if (miembros == null || miembros.isEmpty()) return;
-        List<Asistencia> bulkAsistencias = miembros.stream()
-                .map(member -> {
-                    Asistencia asistencia = Asistencia.builder()
-                            .convocatoria(convocatoria)
-                            .usuario(member)
-                            .estado(EstadoAsistencia.PENDIENTE)
-                            .fechaRespuesta(LocalDateTime.now())
-                            .build();
-                    autoAceptacionService.enrichAsistenciaForAutoAccept(asistencia, member);
-                    return asistencia;
-                })
-                .toList();
-        asistenciaRepository.saveAll(bulkAsistencias);
     }
 
     boolean shouldGenerateOn(ConfiguracionRecurrente rule, LocalDate dia) {

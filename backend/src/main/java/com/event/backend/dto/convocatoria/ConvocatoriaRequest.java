@@ -37,7 +37,10 @@ public class ConvocatoriaRequest {
     private TipoInvitacion tipoInvitacion;
     private ModoFormacion modoFormacion;
     private Long grupoId;
+    /** Grupos que juegan uno contra otro. El primero organizado por quien crea el partido entra ya; los demás tienen que aceptar. */
     private List<Long> grupoEquipoIds;
+    /** Personas a las que invitar al crear el partido, además de la gente de los grupos que juegan. */
+    private List<Long> invitadoIds;
     /** Reglas propias del partido; null = no tocarlas. */
     @jakarta.validation.Valid
     private List<com.event.backend.dto.regla.ReglaRequest> reglas;

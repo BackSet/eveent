@@ -8,21 +8,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { FormPageSkeleton } from "@/components/ui/page-skeletons";
-import { Check, Search, Send, X } from "lucide-react";
+import { Send } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import type { Convocatoria, Deporte, Grupo, HorarioDia, InformacionPartido, Regla, ReglaEditable } from "@/types";
+import type { ConfiguracionRecurrente, Convocatoria, Deporte, Grupo, HorarioDia, InformacionPartido, ReglaEditable } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
-import { useUsuarioDirectory, MIN_BUSQUEDA_USUARIOS } from "@/hooks/useUsuarioDirectory";
 import { useToast } from "@/components/ui/toast";
-import { PlayerIdentity } from "@/components/ui/player-identity";
 import { EventDateTimePicker } from "@/components/convocatoria/EventDateTimePicker";
 import { InscripcionDeadlinePicker } from "@/components/convocatoria/InscripcionDeadlinePicker";
 import { CierreFijoPicker } from "@/components/convocatoria/CierreFijoPicker";
 import { DuracionPicker } from "@/components/convocatoria/DuracionPicker";
 import { ResumenFijo } from "@/components/convocatoria/ResumenFijo";
 import { FieldError } from "@/components/ui/field-error";
-import { TeamFormationFields } from "@/components/convocatoria/TeamFormationFields";
-import { GrupoSearchSelect } from "@/components/convocatoria/GrupoSearchSelect";
 import {
   BarraEnviar,
   CampoDeporte,
@@ -32,17 +28,18 @@ import {
   Pregunta,
 } from "@/components/crear/campos";
 import { ModosCrear } from "@/components/crear/ModosCrear";
+import { CampoQuienJuega } from "@/components/crear/QuienJuega";
 import { ReglasEditor } from "@/components/reglas/ReglasEditor";
 import { aEditable, reglasParaGuardar } from "@/lib/reglas";
-import { PresetChips, chipClass } from "@/components/ui/preset-chips";
+import { PresetChips } from "@/components/ui/preset-chips";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useFormDirty } from "@/hooks/useFormDirty";
 import { validateInscripcionDeadline } from "@/lib/formValidation";
-import { datosDelUltimo, proximaVez, type DatosPartido } from "@/lib/datosPartido";
+import { conMisGrupos, datosDelUltimo, proximaVez, type DatosPartido } from "@/lib/datosPartido";
 import { moverLimite, toDateTimeLocalValue } from "@/lib/dateUtils";
 import { horarioInicial } from "@/lib/horarioFijo";
 import { sugerirTitulo } from "@/lib/tituloPartido";
-import { cn } from "@/lib/utils";
+import { equiposDe, esEntreGrupos, hayQueInvitar, plazasTotales, quienDePartido, quienDeRegla, quienParaGuardar, SIN_NADIE, type QuienJuega } from "@/lib/quienJuega";
 import {
   getSuggestedDefaultDateTime,
   validateIndividualEventDateTime,
@@ -67,8 +64,9 @@ interface DatosComunes {
   lugar: string;
   cupoMaximo: number;
   categoria: string;
-  modoFormacion: string;
 }
+
+const idsDeGrupos = (q: QuienJuega) => quienParaGuardar(q, 0).grupoEquipoIds.join();
 
 const DIAS: Record<string, string> = {
   MO: "lunes",
@@ -108,7 +106,6 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
       categoria: "",
       fechaLimiteInscripcion: "",
       manejoExcedente: "LISTA_ESPERA",
-      modoFormacion: "BALANCEADO",
       duracionEstimadaMinutos: 90,
     };
   });
@@ -116,8 +113,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   const [recurrenteData, setRecurrenteData] = useState({
     titulo: "", descripcion: "", deporteId: 0, lugar: "", cupoMaximo: 0, categoria: "",
     rruleExpression: "FREQ=WEEKLY;BYDAY=MO", horariosPorDia: { MO: { ...DEFAULT_HORARIO } } as Record<string, HorarioDia>,
-    grupoDestinoId: "0", estado: "ABIERTA",
-    modoFormacion: "BALANCEADO",
+    estado: "ABIERTA",
     horasLimiteAntes: null as number | null,
     publicarAutomaticamente: true,
   });
@@ -125,16 +121,13 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   // null = no se pudieron cargar: al guardar no se tocan.
   const [reglas, setReglas] = useState<ReglaEditable[] | null>(isEditing ? null : []);
 
-  const [invitationMode, setInvitationMode] = useState<"NONE" | "GROUP" | "MANUAL">("NONE");
-  const [selectedGrupoId, setSelectedGrupoId] = useState<string>("");
-  const [selectedGrupoEquipoIds, setSelectedGrupoEquipoIds] = useState<number[]>([]);
-  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
-  const [userSearchQuery, setUserSearchQuery] = useState("");
-  const directorio = useUsuarioDirectory(userSearchQuery);
+  const [quien, setQuien] = useState(SIN_NADIE);
+  /** Los grupos al abrir el formulario: si no cambian no se mandan, y el servidor deja los equipos como están. */
+  const [gruposIniciales, setGruposIniciales] = useState("");
   const { user } = useAuth();
   // Lo escrito en otra forma de crear el partido, si se viene de ahí.
   const escrito = (useLocation().state as { datos?: DatosPartido } | null)?.datos;
-  // Un evento solo puede dirigirse a grupos que la persona organiza.
+  // Un partido solo puede ser de un grupo que la persona organiza.
   const gruposOrganizados = grupos.filter((g) => g.puedeGestionar);
 
   useEffect(() => {
@@ -161,13 +154,9 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
             cupoMaximo: datos.cupoMaximo ?? 10,
             titulo: datos.titulo ?? "",
           };
-          const grupo = gruposRes.data.find((g) => g.id === datos.grupoId && g.puedeGestionar);
           const fechaHora = datos.fechaHora ?? (datos.hora ? toDateTimeLocalValue(proximaVez(datos.hora)) : null);
           setFormData(prev => ({ ...prev, ...comunes, fechaHora: fechaHora ?? prev.fechaHora }));
-          if (grupo) {
-            setInvitationMode("GROUP");
-            setSelectedGrupoId(String(grupo.id));
-          }
+          setQuien(conMisGrupos(datos.quien, gruposRes.data.filter((g) => g.puedeGestionar)));
           setRecurrenteData(prev => {
             const elegida = datos.fechaHora ? new Date(datos.fechaHora) : null;
             const dia = elegida ? RRULE_DAYS[(elegida.getDay() + 6) % 7].value : "MO";
@@ -175,7 +164,6 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
             return {
               ...prev,
               ...comunes,
-              grupoDestinoId: grupo ? String(grupo.id) : "0",
               rruleExpression: `FREQ=WEEKLY;BYDAY=${dia}`,
               horariosPorDia: { [dia]: horarioInicial(horaEvento) },
             };
@@ -184,43 +172,37 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
 
         if (isEditing) {
           if (isRecurrent) {
-            const { data } = await api.get(`/api/configuraciones-recurrentes/${id}`);
+            const { data } = await api.get<ConfiguracionRecurrente>(`/api/configuraciones-recurrentes/${id}`);
             const horarios = data.horariosPorDia || { DEFAULT: DEFAULT_HORARIO };
             setRecurrenteData({
               titulo: data.titulo, descripcion: data.descripcion || "", deporteId: data.deporteId, lugar: data.lugar || "",
-              cupoMaximo: data.cupoMaximo || 0, categoria: data.categoria || "", rruleExpression: data.rruleExpression || "FREQ=WEEKLY;BYDAY=MO",
+              cupoMaximo: data.cupoMaximo * equiposDe(quienDeRegla(data)), categoria: data.categoria || "", rruleExpression: data.rruleExpression || "FREQ=WEEKLY;BYDAY=MO",
               horariosPorDia: horarios,
-              grupoDestinoId: data.grupoDestinoId || "", estado: data.activo ? "ABIERTA" : "BORRADOR",
-              modoFormacion: data.modoFormacion || "BALANCEADO",
+              estado: data.activo ? "ABIERTA" : "BORRADOR",
               horasLimiteAntes: data.horasLimiteAntes ?? null,
               publicarAutomaticamente: data.publicarAutomaticamente !== false,
             });
-            setSelectedGrupoEquipoIds(data.grupoEquipoIds || []);
-            setReglas((data.reglas as Regla[]).map(aEditable));
+            const juega = quienDeRegla(data);
+            setQuien(juega);
+            setGruposIniciales(idsDeGrupos(juega));
+            setReglas((data.reglas ?? []).map(aEditable));
           } else {
             const [{ data }, { data: info }] = await Promise.all([
-              api.get(`/api/convocatorias/${id}`),
+              api.get<Convocatoria>(`/api/convocatorias/${id}`),
               api.get<InformacionPartido>(`/api/convocatorias/${id}/informacion`),
             ]);
             setReglas(info.reglas.filter((r) => r.origen === "PARTIDO").map(aEditable));
             setFormData({
-              titulo: data.titulo, descripcion: data.descripcion || "", deporteId: data.deporteId,
+              titulo: data.titulo, descripcion: data.descripcion || "", deporteId: data.deporteId ?? 0,
               fechaHora: data.fechaHora ? data.fechaHora.slice(0, 16) : "", lugar: data.lugar || "",
-              estado: data.estado, cupoMaximo: data.cupoMaximo || 0, categoria: data.categoria || "",
+              estado: data.estado, cupoMaximo: plazasTotales(data), categoria: data.categoria || "",
               fechaLimiteInscripcion: data.fechaLimiteInscripcion ? data.fechaLimiteInscripcion.slice(0, 16) : "",
               manejoExcedente: data.manejoExcedente || "LISTA_ESPERA",
-              modoFormacion: data.modoFormacion || "BALANCEADO",
               duracionEstimadaMinutos: data.duracionEstimadaMinutos || 90,
             });
-            setSelectedGrupoEquipoIds((data.gruposEquipo || []).map((rel: { grupoId: number }) => rel.grupoId));
-            if (data.tipoInvitacion === "GRUPO") {
-              setInvitationMode("GROUP");
-              setSelectedGrupoId(data.grupoId ? String(data.grupoId) : "");
-            } else if (data.tipoInvitacion === "MANUAL") {
-              setInvitationMode("MANUAL");
-            } else {
-              setInvitationMode("NONE");
-            }
+            const juega = quienDePartido(data);
+            setQuien(juega);
+            setGruposIniciales(idsDeGrupos(juega));
           }
         }
       } catch (err: unknown) {
@@ -237,13 +219,10 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
       isRecurrent,
       formData,
       recurrenteData,
-      invitationMode,
-      selectedGrupoId,
-      selectedGrupoEquipoIds,
-      selectedUserIds,
+      quien,
       reglas,
     }),
-    [isRecurrent, formData, recurrenteData, invitationMode, selectedGrupoId, selectedGrupoEquipoIds, selectedUserIds, reglas]
+    [isRecurrent, formData, recurrenteData, quien, reglas]
   );
   const { isDirty, checkDirty, resetSnapshot } = useFormDirty(dirtySnapshot);
 
@@ -280,16 +259,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
     setRecurrenteData(prev => ({ ...prev, horariosPorDia: horarios }));
   };
 
-  const handleUserSelect = (userId: number) => {
-    setSelectedUserIds(prev => prev.includes(userId) ? prev.filter(uid => uid !== userId) : [...prev, userId]);
-  };
-
-  const handleGrupoEquipoSelect = (grupoId: number) => {
-    setSelectedGrupoEquipoIds(prev =>
-      prev.includes(grupoId) ? prev.filter(id => id !== grupoId) : [...prev, grupoId]
-    );
-  };
-
+  const datos: DatosComunes = isRecurrent ? recurrenteData : formData;
   const deporteElegido = deportes.find((d) => d.id === (isRecurrent ? recurrenteData : formData).deporteId)?.nombre;
   const { freq, byday: diasFijos } = parseRrule(recurrenteData.rruleExpression || "FREQ=WEEKLY");
   const diasActivos = freq === "WEEKLY" ? diasFijos : freq === "DAILY" ? RRULE_DAYS.map((d) => d.value) : ["DEFAULT"];
@@ -316,10 +286,6 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
         setError(horarioError);
         return;
       }
-      if (recurrenteData.modoFormacion === "EQUIPOS_POR_GRUPO" && selectedGrupoEquipoIds.length < 2) {
-        setError("Elige al menos dos grupos para jugar grupo contra grupo.");
-        return;
-      }
     } else {
       if (!formData.deporteId) {
         setError("Elige un deporte.");
@@ -340,44 +306,22 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
       }
     }
 
-    if (!isRecurrent) {
-      if (formData.modoFormacion === "EQUIPOS_POR_GRUPO") {
-        // En equipos por grupo, los grupos participantes definen el acceso:
-        // no se usa el modo de invitación (abierto/grupo/manual).
-        if (selectedGrupoEquipoIds.length < 2) {
-          setError("Elige al menos dos grupos para jugar grupo contra grupo.");
-          return;
-        }
-      } else {
-        if (invitationMode === "GROUP" && !selectedGrupoId) {
-          setError("Elige el grupo que puede ir.");
-          return;
-        }
-        if (invitationMode === "MANUAL" && selectedUserIds.length === 0) {
-          setError("Elige al menos a una persona.");
-          return;
-        }
-      }
-    }
+    const { grupoId, ...conQuien } = quienParaGuardar(quien, datos.cupoMaximo);
+    const mismosGrupos = isEditing && esEntreGrupos(quien) && idsDeGrupos(quien) === gruposIniciales;
+    const juegan = { ...conQuien, grupoEquipoIds: mismosGrupos ? null : conQuien.grupoEquipoIds };
 
     setSaving(true);
     try {
       if (isRecurrent) {
         const { estado: _estado, ...datosFijo } = recurrenteData;
-        const esEquiposPorGrupo = recurrenteData.modoFormacion === "EQUIPOS_POR_GRUPO";
         const payload = {
           ...datosFijo,
+          ...juegan,
+          grupoDestinoId: grupoId,
           horariosPorDia: horariosActivos,
           reglas: reglas && reglasParaGuardar(reglas),
           titulo,
           activo: publicar,
-          // En equipos por grupo el acceso lo definen los grupos participantes (sin grupo destino).
-          grupoDestinoId: esEquiposPorGrupo
-            ? null
-            : recurrenteData.grupoDestinoId && recurrenteData.grupoDestinoId !== "0"
-              ? Number(recurrenteData.grupoDestinoId)
-              : null,
-          grupoEquipoIds: esEquiposPorGrupo ? selectedGrupoEquipoIds : [],
         };
         if (isEditing) {
           await api.put(`/api/configuraciones-recurrentes/${id}`, payload);
@@ -390,64 +334,30 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
           );
         }
       } else {
-        const isEquiposPorGrupo = formData.modoFormacion === "EQUIPOS_POR_GRUPO";
-        // En equipos por grupo el acceso lo definen los grupos participantes
-        // (el backend rechaza a externos), por lo que no hay modo de invitación.
-        const tipoInvitacion = isEquiposPorGrupo
-          ? "ABIERTA"
-          : invitationMode === "NONE" ? "ABIERTA" : invitationMode === "GROUP" ? "GRUPO" : "MANUAL";
         const payload = {
           ...formData,
+          ...juegan,
+          grupoId,
           reglas: reglas && reglasParaGuardar(reglas),
           titulo,
           estado: publicar ? "ABIERTA" : "BORRADOR",
           fechaHora: formData.fechaHora + ":00",
           fechaLimiteInscripcion: formData.fechaLimiteInscripcion ? formData.fechaLimiteInscripcion + ":00" : null,
           sinFechaLimite: !formData.fechaLimiteInscripcion,
-          tipoInvitacion,
-          grupoId: !isEquiposPorGrupo && invitationMode === "GROUP" && selectedGrupoId ? Number(selectedGrupoId) : null,
-          grupoEquipoIds: isEquiposPorGrupo ? selectedGrupoEquipoIds : [],
         };
-        let createdId: number;
         if (isEditing) {
-          const { data } = await api.put(`/api/convocatorias/${id}`, payload);
-          createdId = data.id;
+          await api.put(`/api/convocatorias/${id}`, payload);
           if (publicar && formData.estado === "BORRADOR") await api.put(`/api/convocatorias/${id}/abrir`);
           toast.success(publicar && formData.estado === "BORRADOR" ? "Partido publicado" : "Cambios guardados", titulo);
+          navigate(`/convocatorias/${id}`, { replace: true });
         } else {
-          const { data } = await api.post("/api/convocatorias", payload);
-          createdId = data.id;
-        }
-        if (!isEditing && createdId) {
-          let userIdsToInvite: number[] = [];
-          if (isEquiposPorGrupo) {
-            // Pre-invitar (como pendientes) a los miembros de todos los grupos participantes.
-            const memberSet = new Set<number>();
-            selectedGrupoEquipoIds.forEach((gid) => {
-              const grp = grupos.find(g => g.id === gid);
-              grp?.miembroIds?.forEach(mid => memberSet.add(mid));
-            });
-            userIdsToInvite = [...memberSet];
-          } else if (invitationMode === "GROUP" && selectedGrupoId) {
-            const targetGrp = grupos.find(g => g.id === Number(selectedGrupoId));
-            if (targetGrp && targetGrp.miembroIds) userIdsToInvite = targetGrp.miembroIds;
-          } else if (invitationMode === "MANUAL") {
-            userIdsToInvite = selectedUserIds;
-          }
-          if (userIdsToInvite.length > 0) {
-            await api.post(`/api/convocatorias/${createdId}/asistencias/bulk`, userIdsToInvite);
-          }
-          const invitados = userIdsToInvite.length;
+          const { data } = await api.post<Convocatoria>("/api/convocatorias", payload);
           toast.success(
             publicar ? "Partido publicado" : "Borrador guardado",
-            !publicar
-              ? "Solo lo ves tú hasta que lo publiques."
-              : invitados > 0
-                ? `${invitados === 1 ? "1 persona ya lo ve" : `${invitados} personas ya lo ven`} en su inicio.`
-                : "Ya se puede responder."
+            !publicar ? "Solo lo ves tú hasta que lo publiques." : hayQueInvitar(quien) ? "Falta mandar el enlace." : "Ya se puede responder."
           );
+          navigate(`/convocatorias/${data.id}`, { replace: true, state: { invitar: publicar && hayQueInvitar(quien) } });
         }
-        navigate(`/convocatorias/${createdId}`, { replace: true });
         return;
       }
       navigate(volverA, { replace: true });
@@ -464,13 +374,12 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
     return <FormPageSkeleton />;
   }
 
-  const datos = isRecurrent ? recurrenteData : formData;
   const cambiar = (cambios: Partial<DatosComunes>) =>
     isRecurrent
       ? setRecurrenteData((prev) => ({ ...prev, ...cambios }))
       : setFormData((prev) => ({ ...prev, ...cambios }));
 
-  const porGrupos = datos.modoFormacion === "EQUIPOS_POR_GRUPO";
+  const porGrupos = esEntreGrupos(quien);
   const esBorrador = !isRecurrent && isEditing && formData.estado === "BORRADOR";
   const cambiarFecha = (fechaHora: string) =>
     setFormData((prev) => ({
@@ -487,9 +396,9 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
           datos={{
             deporteId: datos.deporteId,
             lugar: datos.lugar,
-            cupoMaximo: porGrupos ? undefined : datos.cupoMaximo,
+            cupoMaximo: datos.cupoMaximo,
             titulo: datos.titulo,
-            grupoId: Number(isRecurrent ? recurrenteData.grupoDestinoId : invitationMode === "GROUP" && selectedGrupoId) || null,
+            quien,
             fechaHora: isRecurrent ? undefined : formData.fechaHora,
             hora: isRecurrent ? Object.values(recurrenteData.horariosPorDia)[0]?.horaEvento : formData.fechaHora.slice(11, 16),
           }}
@@ -543,131 +452,9 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
 
         <CampoLugar valor={datos.lugar} onChange={(lugar) => cambiar({ lugar })} />
 
-        <TeamFormationFields
-          modoFormacion={datos.modoFormacion}
-          onModoFormacionChange={(modoFormacion) => cambiar({ modoFormacion })}
-          grupos={grupos}
-          selectedGrupoIds={selectedGrupoEquipoIds}
-          onToggleGrupo={handleGrupoEquipoSelect}
-          onClearGrupos={() => setSelectedGrupoEquipoIds([])}
-        />
+        <CampoQuienJuega valor={quien} grupos={gruposOrganizados} onChange={setQuien} editando={isEditing} seRepite={isRecurrent} />
 
-        <CampoPlazas valor={datos.cupoMaximo} onChange={(cupoMaximo) => cambiar({ cupoMaximo })} porEquipo={porGrupos} />
-
-        {isRecurrent && !porGrupos && (
-          <Pregunta titulo="¿Quién puede ir?">
-            <select
-              aria-label="Quién puede ir"
-              value={String(recurrenteData.grupoDestinoId || "0")}
-              onChange={(e) => setRecurrenteData({ ...recurrenteData, grupoDestinoId: e.target.value })}
-              className="select-native h-11 w-full rounded-md border border-input pl-3 text-base"
-            >
-              <option value="0">Cualquiera que juegue este deporte</option>
-              {gruposOrganizados.map((g) => (
-                <option key={g.id} value={g.id}>
-                  Solo el grupo {g.nombre}
-                </option>
-              ))}
-            </select>
-          </Pregunta>
-        )}
-
-        {!isRecurrent && !isEditing && !porGrupos && (
-          <Pregunta titulo="¿Quién puede ir?" ayuda="No se puede cambiar después.">
-            <PresetChips
-              label="Quién puede ir"
-              activeId={invitationMode}
-              options={[
-                { id: "NONE", label: "Cualquiera", onClick: () => setInvitationMode("NONE") },
-                { id: "GROUP", label: "Un grupo", onClick: () => setInvitationMode("GROUP") },
-                { id: "MANUAL", label: "Elijo yo", onClick: () => setInvitationMode("MANUAL") },
-              ]}
-            />
-
-            {invitationMode === "GROUP" && (
-              <GrupoSearchSelect
-                grupos={gruposOrganizados}
-                selectedIds={selectedGrupoId ? [Number(selectedGrupoId)] : []}
-                onToggle={(gid) => setSelectedGrupoId(String(gid) === selectedGrupoId ? "" : String(gid))}
-              />
-            )}
-
-            {invitationMode === "MANUAL" && (
-              <>
-                {selectedUserIds.length > 0 && (
-                  <ul className="flex flex-wrap gap-2" aria-label="Personas elegidas">
-                    {selectedUserIds.map((uid) => {
-                      const persona = directorio.getUsuario(uid);
-                      return (
-                        persona && (
-                          <li key={uid}>
-                            <button
-                              type="button"
-                              onClick={() => handleUserSelect(uid)}
-                              aria-label={`Quitar a ${persona.nombre}`}
-                              className={chipClass(true)}
-                            >
-                              {persona.nombre} <X size={16} aria-hidden />
-                            </button>
-                          </li>
-                        )
-                      );
-                    })}
-                  </ul>
-                )}
-                <div className="relative">
-                  <Search size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="search"
-                    aria-label="Buscar personas"
-                    placeholder="Buscar por nombre o usuario"
-                    value={userSearchQuery}
-                    onChange={(e) => setUserSearchQuery(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-                <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-md border border-input bg-card">
-                  {directorio.resultados.map((u) => {
-                    const elegido = selectedUserIds.includes(u.id);
-                    return (
-                      <li key={u.id}>
-                        <button
-                          type="button"
-                          aria-pressed={elegido}
-                          onClick={() => handleUserSelect(u.id)}
-                          className={cn(
-                            "flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-offset-[-2px]",
-                            elegido ? "bg-primary-soft" : "hover:bg-accent"
-                          )}
-                        >
-                          <PlayerIdentity nombre={u.nombre} username={u.username} variant="list" className="flex-1" />
-                          <span
-                            aria-hidden
-                            className={cn(
-                              "grid size-[22px] shrink-0 place-items-center rounded-sm border",
-                              elegido ? "border-primary bg-primary text-primary-foreground" : "border-input"
-                            )}
-                          >
-                            {elegido && <Check size={16} />}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                  {directorio.resultados.length === 0 && (
-                    <li className="px-4 py-3 text-sm text-muted-foreground">
-                      {directorio.needsMoreChars
-                        ? `Escribe al menos ${MIN_BUSQUEDA_USUARIOS} letras.`
-                        : directorio.searching
-                          ? "Buscando…"
-                          : "No encontramos a nadie con ese nombre."}
-                    </li>
-                  )}
-                </ul>
-              </>
-            )}
-          </Pregunta>
-        )}
+        <CampoPlazas valor={datos.cupoMaximo} onChange={(cupoMaximo) => cambiar({ cupoMaximo })} equipos={equiposDe(quien)} />
 
         {reglas && (
           <details className="rounded-lg border border-border bg-card" open={isEditing || undefined}>
@@ -677,7 +464,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                 reglas={reglas}
                 onChange={setReglas}
                 deporteNombre={deporteElegido}
-                grupoId={porGrupos ? null : Number(isRecurrent ? recurrenteData.grupoDestinoId : invitationMode === "GROUP" && selectedGrupoId) || null}
+                grupoId={quien.grupo?.id ?? null}
               />
             </div>
           </details>
@@ -751,7 +538,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
             )}
 
             {isRecurrent && (
-              <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <label className="relative flex cursor-pointer items-start gap-3 text-sm">
                 <Checkbox
                   checked={recurrenteData.publicarAutomaticamente}
                   onCheckedChange={(v) => setRecurrenteData({ ...recurrenteData, publicarAutomaticamente: v === true })}
@@ -760,7 +547,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                   <span className="block font-semibold">Publicar cada partido automáticamente</span>
                   <span className="block text-muted-foreground">
                     {recurrenteData.publicarAutomaticamente
-                      ? "El grupo lo ve cuando empiezan las confirmaciones, sin que hagas nada."
+                      ? "Se ve cuando empiezan las confirmaciones, sin que hagas nada."
                       : "Se crea como borrador y lo publicas tú."}
                   </span>
                 </span>

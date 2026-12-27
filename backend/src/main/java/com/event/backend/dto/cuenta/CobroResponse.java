@@ -28,7 +28,15 @@ public class CobroResponse {
     /** El partido se canceló: ya nadie debe nada. */
     private Boolean cancelado;
     private BigDecimal costo;
+    /** Lo que cuesta la cancha entera si este grupo solo paga una parte. */
+    private BigDecimal costoTotal;
     private BigDecimal cuota;
+    /** False si lo que sobra o falta no va a ninguna caja. */
+    private Boolean cajaChica;
+    /** La cuota sale de repartir el costo: cambia según cuánta gente juegue. */
+    private Boolean seReparte;
+    /** False en un partido entre grupos si el costo de la cancha lo puso el otro. Solo al abrir un cobro concreto. */
+    private Boolean puedeCambiarCosto;
     private BigDecimal aporteCaja;
     private LocalDateTime cerradoEn;
     private BigDecimal recaudado;

@@ -27,7 +27,7 @@ public class CuentaController {
 
     @PutMapping("/grupos/{grupoId}/cuentas")
     public ResponseEntity<CuentasResponse> activar(@PathVariable Long grupoId, @Valid @RequestBody ActivarCuentasRequest request) {
-        return ResponseEntity.ok(cuentaService.activar(grupoId, request.getActivas()));
+        return ResponseEntity.ok(cuentaService.configurar(grupoId, request));
     }
 
     @PostMapping("/grupos/{grupoId}/cuentas/movimientos")

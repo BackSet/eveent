@@ -42,50 +42,50 @@ function isConvocatoriaOwner(
 
 /** Publicar borrador: dueño o permiso global de edición. */
 export function canPublishConvocatoria(
-  conv: { estado: string; creadoPorId?: number },
+  conv: { estado: string; creadoPorId?: number; puedeGestionar?: boolean },
   hasPermission: HasPermissionFn,
   userId?: number
 ): boolean {
   if (conv.estado !== "BORRADOR") {
     return false;
   }
-  return isConvocatoriaOwner(conv, userId) || hasPermission("editar_convocatorias");
+  return isConvocatoriaOwner(conv, userId) || (conv.puedeGestionar ?? hasPermission("editar_convocatorias"));
 }
 
 /** Cancelar convocatoria: solo ABIERTA; el dueño o quien tenga permiso de cancelación. */
 export function canCancelConvocatoria(
-  conv: { estado: string; creadoPorId?: number },
+  conv: { estado: string; creadoPorId?: number; puedeGestionar?: boolean },
   hasPermission: HasPermissionFn,
   userId?: number
 ): boolean {
   if (conv.estado !== "ABIERTA") {
     return false;
   }
-  return isConvocatoriaOwner(conv, userId) || hasPermission("cancelar_convocatorias");
+  return isConvocatoriaOwner(conv, userId) || (conv.puedeGestionar !== false && hasPermission("cancelar_convocatorias"));
 }
 
 /** Eliminar borrador/abierta/cancelada: el dueño o quien tenga permiso de eliminación. */
 export function canDeleteConvocatoria(
-  conv: { estado: string; creadoPorId?: number },
+  conv: { estado: string; creadoPorId?: number; puedeGestionar?: boolean },
   hasPermission: HasPermissionFn,
   userId?: number
 ): boolean {
   if (!isConvocatoriaDeletableEstado(conv.estado)) {
     return false;
   }
-  return isConvocatoriaOwner(conv, userId) || hasPermission("eliminar_convocatorias");
+  return isConvocatoriaOwner(conv, userId) || (conv.puedeGestionar !== false && hasPermission("eliminar_convocatorias"));
 }
 
 /** Editar metadatos: BORRADOR o ABIERTA; el dueño o quien tenga permiso de edición. */
 export function canEditConvocatoria(
-  conv: { estado: string; creadoPorId?: number },
+  conv: { estado: string; creadoPorId?: number; puedeGestionar?: boolean },
   hasPermission: HasPermissionFn,
   userId?: number
 ): boolean {
   if (conv.estado !== "BORRADOR" && conv.estado !== "ABIERTA") {
     return false;
   }
-  return isConvocatoriaOwner(conv, userId) || hasPermission("editar_convocatorias");
+  return isConvocatoriaOwner(conv, userId) || (conv.puedeGestionar ?? hasPermission("editar_convocatorias"));
 }
 
 function canManageRecurrenteByPermission(
@@ -147,15 +147,17 @@ export interface ConvocatoriaCapabilities {
 
 export function getConvocatoriaCapabilities(
   hasPermission: HasPermissionFn,
-  convocatoria: { creadoPorId?: number; estado?: string } | null | undefined,
+  convocatoria: { creadoPorId?: number; estado?: string; puedeGestionar?: boolean } | null | undefined,
   userId: number | undefined
 ): ConvocatoriaCapabilities {
   const isOwner =
     convocatoria != null && isConvocatoriaOwner(convocatoria, userId);
 
-  const canEdit = hasPermission("editar_convocatorias");
-  const canCancelPerm = hasPermission("cancelar_convocatorias");
-  const canDeletePerm = hasPermission("eliminar_convocatorias");
+  // Lo dice el servidor: el permiso general no alcanza a los partidos privados de otras personas.
+  const ajeno = convocatoria?.puedeGestionar !== false;
+  const canEdit = convocatoria?.puedeGestionar ?? hasPermission("editar_convocatorias");
+  const canCancelPerm = ajeno && hasPermission("cancelar_convocatorias");
+  const canDeletePerm = ajeno && hasPermission("eliminar_convocatorias");
   const canDivide = canDivideTeams(hasPermission);
 
   // El dueño organiza su propio evento aunque no tenga permisos globales.
@@ -163,7 +165,7 @@ export function getConvocatoriaCapabilities(
     isOwner || canEdit || canCancelPerm || canDeletePerm;
   const convWithEstado =
     convocatoria?.estado != null
-      ? (convocatoria as { creadoPorId?: number; estado: string })
+      ? (convocatoria as { creadoPorId?: number; estado: string; puedeGestionar?: boolean })
       : null;
   const canPublish = convWithEstado
     ? canPublishConvocatoria(convWithEstado, hasPermission, userId)

@@ -70,6 +70,15 @@ public class Cobro {
     @Builder.Default
     private BigDecimal costo = BigDecimal.ZERO;
 
+    /** Lo que cuesta la cancha entera en un partido entre grupos; {@code costo} es la parte de este. */
+    @Column(name = "costo_total", precision = 10, scale = 2)
+    private BigDecimal costoTotal;
+
+    /** Si lo que sobra o falta va a la caja. Se copia del grupo para no reescribir las cuentas pasadas. */
+    @Column(name = "caja_chica", nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    @Builder.Default
+    private Boolean cajaChica = true;
+
     /** Lo que pone cada persona. En una recaudación, 0 significa que cada quien decide. */
     @Column(nullable = false, precision = 10, scale = 2)
     @Builder.Default
@@ -104,6 +113,11 @@ public class Cobro {
     /** True si paga quien va al partido; si no, la lista de personas es fija. */
     public boolean isPagaQuienVa() {
         return tipo == TipoCobro.PARTIDO || convocatoria != null;
+    }
+
+    /** True si nadie fija la cuota: sale de repartir el costo entre quienes juegan, hasta cerrar las cuentas. */
+    public boolean isSeReparte() {
+        return tipo == TipoCobro.PARTIDO && !cajaChica && !isCerrado() && convocatoria != null;
     }
 
     public boolean esPara(Long usuarioId) {

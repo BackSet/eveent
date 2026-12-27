@@ -41,6 +41,7 @@ class FechasEspecialesServiceTest {
     @Autowired FechasEspecialesService service;
     @Autowired CuentaService cuentas;
     @Autowired CajaService caja;
+    @Autowired CobroPartidoService cobroPartido;
     @Autowired ConvocatoriaService convocatorias;
     @Autowired GrupoService grupos;
     @Autowired UsuarioService usuarios;
@@ -252,7 +253,7 @@ class FechasEspecialesServiceTest {
 
         assertThat(caja.saldo(grupo.getId())).isEqualByComparingTo("0");
         assertThat(cuentas.ver(grupo.getId()).getMovimientos()).isEmpty();
-        assertThat(caja.cuotaDePartido(partido.getId())).isNull();
+        assertThat(cobroPartido.cuotaDePartido(partido, grupo.getId())).isNull();
     }
 
     @Test

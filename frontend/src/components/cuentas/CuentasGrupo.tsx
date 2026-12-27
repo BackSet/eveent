@@ -4,13 +4,11 @@ import { ChevronRight } from "lucide-react";
 import api from "@/services/api";
 import type { Cuentas, Grupo } from "@/types";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
-import { getApiErrorMessage } from "@/lib/constants";
-import { formatDinero } from "@/lib/dinero";
+import { RecaudoDialog } from "@/components/cuentas/RecaudoDialog";
+import { formatDinero, tieneCaja } from "@/lib/dinero";
 
 /** La caja del grupo de un vistazo. Si no lleva cuentas, solo quien organiza ve cómo empezar. */
 export function CuentasGrupo({ grupo }: { grupo: Grupo }) {
-  const toast = useToast();
   const navigate = useNavigate();
   const [cuentas, setCuentas] = useState<Cuentas | null>(null);
   const [activando, setActivando] = useState(false);
@@ -26,28 +24,23 @@ export function CuentasGrupo({ grupo }: { grupo: Grupo }) {
     };
   }, [grupo.id, grupo.cuentasActivas]);
 
-  async function activar() {
-    setActivando(true);
-    try {
-      await api.put<Cuentas>(`/api/grupos/${grupo.id}/cuentas`, { activas: true });
-      navigate(`/mis-grupos/${grupo.id}/cuentas`);
-    } catch (err) {
-      toast.error("No se pudo activar", getApiErrorMessage(err));
-      setActivando(false);
-    }
-  }
-
   if (!grupo.cuentasActivas) {
     if (!grupo.puedeGestionar) return null;
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
         <div className="min-w-0">
           <h3 className="font-semibold">Cuentas del grupo</h3>
-          <p className="text-sm text-muted-foreground">Reparte el costo de la cancha y guarda lo que sobre en una caja.</p>
+          <p className="text-sm text-muted-foreground">Reparte el costo de la cancha, con caja chica o sin ella.</p>
         </div>
-        <Button variant="ghost" size="sm" className="shrink-0" disabled={activando} onClick={activar}>
+        <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setActivando(true)}>
           Llevar cuentas
         </Button>
+        <RecaudoDialog
+          open={activando}
+          onOpenChange={setActivando}
+          grupo={grupo}
+          onGuardado={() => navigate(`/mis-grupos/${grupo.id}/cuentas`)}
+        />
       </div>
     );
   }
@@ -59,10 +52,14 @@ export function CuentasGrupo({ grupo }: { grupo: Grupo }) {
     >
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Cuentas del grupo</span>
-        {cuentas?.saldo != null && (
+        {cuentas && (
           <span className="block text-sm text-muted-foreground">
-            {formatDinero(cuentas.saldo)} en la caja
-            {cuentas.puedeGestionar && !!cuentas.porCobrar && ` · ${formatDinero(cuentas.porCobrar)} por cobrar`}
+            {[
+              tieneCaja(cuentas) ? `${formatDinero(cuentas.saldo ?? 0)} en la caja` : "Se reparte el costo de cada partido",
+              cuentas.puedeGestionar && !!cuentas.porCobrar && `${formatDinero(cuentas.porCobrar)} por cobrar`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         )}
       </span>

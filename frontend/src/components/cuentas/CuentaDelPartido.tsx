@@ -5,9 +5,10 @@ import api from "@/services/api";
 import type { Cobro, Convocatoria, CuentaPartido, FechaEspecial } from "@/types";
 import { CelebracionDialog } from "@/components/celebraciones/CelebracionDialog";
 import { CobroDialog } from "@/components/cuentas/CobroDialog";
-import { MiParte, Recaudacion } from "@/components/cuentas/Recaudacion";
+import { MiParte, OrigenCuota, Recaudacion } from "@/components/cuentas/Recaudacion";
+import { RecaudoDialog } from "@/components/cuentas/RecaudoDialog";
 import { Button } from "@/components/ui/button";
-import { fechaLocal, formatDinero, sumar } from "@/lib/dinero";
+import { fechaLocal, formatDinero, parteDe, sumar } from "@/lib/dinero";
 import { formatDia } from "@/lib/formatDate";
 
 interface CuentaDelPartidoProps {
@@ -20,6 +21,9 @@ interface CuentaDelPartidoProps {
 export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
   const [cuenta, setCuenta] = useState<CuentaPartido | null>(null);
   const [abierto, setAbierto] = useState(false);
+  /** El grupo que tiene que decir cómo recauda. */
+  const [configurar, setConfigurar] = useState<{ id: number; nombre: string } | null>(null);
+  const [recarga, setRecarga] = useState(0);
   const [cumples, setCumples] = useState<FechaEspecial[]>([]);
   const [celebrar, setCelebrar] = useState<FechaEspecial | null>(null);
 
@@ -30,12 +34,13 @@ export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
     return () => {
       cancelado = true;
     };
-  }, [conv.id, version]);
+  }, [conv.id, version, recarga]);
 
   const cobro = cuenta?.cobro;
   if (!cuenta) return null;
   const celebraciones = cuenta.celebraciones ?? [];
-  const conCancha = !!cobro || cuenta.grupos.length > 0;
+  const porConfigurar = cuenta.porConfigurar?.[0];
+  const conCancha = !!cobro || !!cuenta.cuota || cuenta.grupos.length > 0 || !!porConfigurar;
   if (!conCancha && celebraciones.length === 0 && cumples.length === 0) return null;
 
   // Solo suma lo que le toca a quien mira: así sabe cuánto llevar.
@@ -60,6 +65,7 @@ export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
             </p>
             <MiParte cobro={cobro} />
           </div>
+          <OrigenCuota cobro={cobro} />
           {cobro.puedeGestionar && (
             <>
               <Recaudacion cobro={cobro} />
@@ -70,6 +76,20 @@ export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
               </Button>
             </>
           )}
+        </div>
+      ) : cuenta.cuota ? (
+        <p>
+          <span className="marcador text-xl">{formatDinero(cuenta.cuota)}</span> por persona
+        </p>
+      ) : porConfigurar && cuenta.grupos.length === 0 ? (
+        <div className="space-y-3">
+          <p>
+            A {porConfigurar.nombre} le toca pagar{" "}
+            <span className="font-semibold">{formatDinero(parteDe(cuenta.costoTotal ?? 0, cuenta.partes ?? 2))}</span> de la cancha.
+          </p>
+          <Button variant="outline" onClick={() => setConfigurar(porConfigurar)}>
+            Elegir cómo recaudan
+          </Button>
         </div>
       ) : (
         cuenta.grupos.length > 0 && (
@@ -133,12 +153,20 @@ export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
           onGuardado={guardarCelebracion}
         />
       )}
+      {configurar && (
+        <RecaudoDialog
+          open
+          onOpenChange={(abre) => !abre && setConfigurar(null)}
+          grupo={configurar}
+          onGuardado={() => setRecarga(recarga + 1)}
+        />
+      )}
       <CobroDialog
         open={abierto}
         onOpenChange={setAbierto}
         tipo="PARTIDO"
         grupos={cuenta.grupos}
-        partido={{ id: conv.id, personas: cuenta.previstas ?? 0 }}
+        partido={{ id: conv.id, personas: cuenta.previstas ?? 0, costoTotal: cuenta.costoTotal, partes: cuenta.partes }}
         onGuardado={(guardado) => setCuenta({ ...cuenta, cobro: guardado, grupos: [] })}
       />
     </section>

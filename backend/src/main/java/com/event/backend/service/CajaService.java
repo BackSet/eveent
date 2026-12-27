@@ -2,7 +2,6 @@ package com.event.backend.service;
 
 import com.event.backend.exception.BusinessException;
 import com.event.backend.model.Cobro;
-import com.event.backend.model.TipoCobro;
 import com.event.backend.repository.AporteRepository;
 import com.event.backend.repository.CobroRepository;
 import com.event.backend.repository.MovimientoCajaRepository;
@@ -37,27 +36,24 @@ public class CajaService {
         return cobroRepository.sumReservado(grupoId);
     }
 
-    /** Lo que paga cada persona por la cancha, o null si no hay que pagar. Sale en enlaces públicos: sin celebraciones. */
-    @Transactional(readOnly = true)
-    public BigDecimal cuotaDePartido(Long convocatoriaId) {
-        return cobroRepository.findByConvocatoriaIdAndTipo(convocatoriaId, TipoCobro.PARTIDO)
-                .filter(c -> c.getGrupo().getCuentasActivas() && !c.isCerrado() && c.getCuota().signum() > 0)
-                .map(Cobro::getCuota)
-                .orElse(null);
-    }
-
     /** Al borrar un partido se borran sus cobros, salvo que haya pagos: ese dinero sigue en las cuentas del grupo. */
     public void alEliminarPartido(Long convocatoriaId) {
         for (Cobro c : cobroRepository.findByConvocatoriaIdOrderById(convocatoriaId)) {
-            if (c.isCerrado() || tienePagos(c)) {
-                c.setConvocatoria(null);
-                cobroRepository.save(c);
-            } else {
-                cobroRepository.delete(c);
-            }
+            soltar(c);
         }
         // Quien elimina el partido sigue con consultas que vacían la sesión.
         cobroRepository.flush();
+    }
+
+    /** El partido ya no se cobra aquí. Si hay pagos, el cobro se queda en las cuentas del grupo sin partido. */
+    void soltar(Cobro c) {
+        if (c.isCerrado() || tienePagos(c)) {
+            c.setConvocatoria(null);
+            c.setCostoTotal(null);
+            cobroRepository.save(c);
+        } else {
+            cobroRepository.delete(c);
+        }
     }
 
     /** Borrar un grupo borra sus cuentas: antes hay que dejar la caja en cero y sin pagos a medias. */

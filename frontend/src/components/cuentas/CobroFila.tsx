@@ -10,7 +10,7 @@ export function detalleCobro(c: Cobro): string {
   return [
     c.fecha && formatDia(fechaLocal(c.fecha)),
     c.concepto,
-    c.costo > 0 && `Cuesta ${formatDinero(c.costo)}`,
+    c.costo > 0 && (c.costoTotal ? `Su parte: ${formatDinero(c.costo)} de ${formatDinero(c.costoTotal)}` : `Cuesta ${formatDinero(c.costo)}`),
     c.cuota > 0 && `${formatDinero(c.cuota)} por persona`,
   ]
     .filter(Boolean)
@@ -28,7 +28,7 @@ export function CobroFila({ cobro }: { cobro: Cobro }) {
           <div>
             <div className="flex flex-wrap items-center gap-2 break-words font-semibold">
               {cobro.nombre}
-              {cobro.cancelado ? <Badge variant="destructive">Cancelado</Badge> : cobro.cerradoEn && <Badge variant="secondary">Cerrada, faltan pagos</Badge>}
+              {cobro.cancelado ? <Badge variant="destructive">Cancelado</Badge> : cobro.cerradoEn && cobro.porCobrar > 0 && <Badge variant="secondary">Cerrada, faltan pagos</Badge>}
             </div>
             <p className="text-sm text-muted-foreground">{detalleCobro(cobro)}</p>
           </div>

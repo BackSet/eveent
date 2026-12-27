@@ -27,6 +27,7 @@ public class MatchmakingService {
     private final PosicionesDeporteRepository posicionesDeporteRepository;
     private final AsistenciaMapper asistenciaMapper;
     private final AsistenciaService asistenciaService;
+    private final CupoService cupoService;
     private final SecurityService securityService;
     private final ConvocatoriaAccessService convocatoriaAccessService;
 
@@ -54,7 +55,7 @@ public class MatchmakingService {
 
         List<Asistencia> confirmados = allAsistencias.stream()
                 .filter(a -> a.getEstado() == EstadoAsistencia.ASISTIRE || a.getEstado() == EstadoAsistencia.LISTA_ESPERA)
-                .sorted(Comparator.comparing(Asistencia::getFechaRespuesta))
+                .sorted(cupoService.ordenDeReparto(convocatoria))
                 .collect(Collectors.toList());
 
         List<Asistencia> playersToMatch = new ArrayList<>();
