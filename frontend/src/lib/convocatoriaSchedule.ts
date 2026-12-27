@@ -1,3 +1,4 @@
+import { horaCorta, horarioInicial, horasAbierto } from "@/lib/horarioFijo";
 import type { HorarioDia } from "@/types";
 
 /** Margen mínimo entre ahora y el inicio del evento (convocatoria individual). */
@@ -136,10 +137,19 @@ export function clampDateTimeToMinimum(fechaHora: string, now: Date = new Date()
 }
 
 export function validateHorarioDia(hor: HorarioDia): string | null {
-  if (hor.horaApertura && hor.horaEvento && hor.horaApertura >= hor.horaEvento) {
-    return "Tiene que abrirse antes de que empiece.";
+  if (!hor.horaEvento) return "Pon la hora del partido.";
+  if (!hor.horaApertura) return "Pon desde qué hora se puede confirmar.";
+  if (!hor.duracionMinutos) return "Pon cuánto dura el partido.";
+  if (!hor.diasAntes && hor.horaApertura >= hor.horaEvento) {
+    return `A las ${horaCorta(hor.horaApertura)} el partido ya habría empezado. Elige una hora anterior o el día anterior.`;
   }
   return null;
+}
+
+/** Las confirmaciones no pueden cerrarse antes de abrirse. */
+export function validateCierre(hor: HorarioDia, horasLimite: number | null): string | null {
+  if (!horasLimite || horasLimite < horasAbierto(hor)) return null;
+  return "Las confirmaciones se cerrarían antes de abrirse. Ábrelas antes o ciérralas más tarde.";
 }
 
 const DAY_LABELS: Record<string, string> = {
@@ -150,20 +160,18 @@ const DAY_LABELS: Record<string, string> = {
   FR: "Viernes",
   SA: "Sábado",
   SU: "Domingo",
-  DEFAULT: "Cada partido",
 };
 
 export function validateRecurrentHorarios(
   horariosPorDia: Record<string, HorarioDia>,
-  activeKeys: string[]
+  activeKeys: string[],
+  horasLimite: number | null = null
 ): string | null {
+  if (activeKeys.length === 0) return "Elige al menos un día.";
   for (const key of activeKeys) {
-    const hor = horariosPorDia[key] || { horaApertura: "08:00", horaEvento: "20:00", duracionMinutos: 90 };
-    const err = validateHorarioDia(hor);
-    if (err) {
-      const label = DAY_LABELS[key] ?? key;
-      return `${err} Revisa el horario del ${label.toLowerCase()}.`;
-    }
+    const hor = horariosPorDia[key] || horarioInicial();
+    const err = validateHorarioDia(hor) ?? validateCierre(hor, horasLimite);
+    if (err) return activeKeys.length > 1 && DAY_LABELS[key] ? `${DAY_LABELS[key]}: ${err}` : err;
   }
   return null;
 }

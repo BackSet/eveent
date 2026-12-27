@@ -24,7 +24,7 @@ export const chipClass = (active: boolean, className?: string) =>
     className
   );
 
-/** Fila de opciones: se desliza en el móvil y salta de línea desde `sm`. */
+/** Opciones a la vista: saltan de línea para que ninguna quede cortada. */
 export function PresetChips({ options, activeId, className, label }: PresetChipsProps) {
   if (options.length === 0) return null;
 
@@ -32,7 +32,7 @@ export function PresetChips({ options, activeId, className, label }: PresetChips
     <div
       role="group"
       aria-label={label}
-      className={cn("scroll-x -mx-1 flex gap-2 p-1 sm:flex-wrap sm:overflow-visible", className)}
+      className={cn("flex flex-wrap gap-2", className)}
     >
       {options.map((opt) => (
         <button

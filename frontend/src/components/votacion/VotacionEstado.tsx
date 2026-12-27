@@ -9,7 +9,7 @@ export function VotacionEstado({ votacion }: { votacion: Votacion }) {
     return (
       <Badge variant="info">
         <Clock aria-hidden />
-        {votacion.cierraEn ? (deadlineCountdown(votacion.cierraEn) ?? "Cerrando") : "Abierta"}
+        {votacion.cierraEn ? (deadlineCountdown(votacion.cierraEn, "votar") ?? "Cerrando") : "Abierta"}
       </Badge>
     );
   }

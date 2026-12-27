@@ -217,16 +217,23 @@ public class ConfiguracionRecurrenteService {
         return isOwner || canManageAnyRecurrente();
     }
 
+    /** El generador mira los partidos de hoy y de los próximos días hasta este tope. */
+    public static final int MAX_DIAS_ANTES = 7;
+
     private Map<String, HorarioDia> convertHorarios(Map<String, ConfiguracionRecurrenteRequest.HorarioDiaRequest> requestMap) {
         if (requestMap == null) return new HashMap<>();
         Map<String, HorarioDia> result = new HashMap<>();
         requestMap.forEach((key, value) -> {
             if (value != null) {
-                if (value.getHoraApertura() != null && value.getHoraEvento() != null &&
+                int diasAntes = value.getDiasAntes() != null ? value.getDiasAntes() : 0;
+                if (diasAntes < 0 || diasAntes > MAX_DIAS_ANTES) {
+                    throw new com.event.backend.exception.BusinessException("Las confirmaciones se pueden abrir hasta " + MAX_DIAS_ANTES + " días antes del partido.");
+                }
+                if (diasAntes == 0 && value.getHoraApertura() != null && value.getHoraEvento() != null &&
                     value.getHoraApertura().compareTo(value.getHoraEvento()) >= 0) {
                     throw new com.event.backend.exception.BusinessException("La hora de apertura debe ser estrictamente anterior a la hora del evento para el día " + key + ".");
                 }
-                result.put(key, new HorarioDia(value.getHoraApertura(), value.getHoraEvento(), value.getDuracionMinutos()));
+                result.put(key, new HorarioDia(value.getHoraApertura(), value.getHoraEvento(), value.getDuracionMinutos(), diasAntes));
             }
         });
         return result;
@@ -240,6 +247,7 @@ public class ConfiguracionRecurrenteService {
                         .horaApertura(value.getHoraApertura())
                         .horaEvento(value.getHoraEvento())
                         .duracionMinutos(value.getDuracionMinutos())
+                        .diasAntes(value.getDiasDeAntelacion())
                         .build());
             });
         }

@@ -204,14 +204,19 @@ export function downloadIcs(evento: {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-/** "Cierra en 3 h", "Cierra en 2 días"… o null si no hay límite o ya pasó. */
-export function deadlineCountdown(limite?: string | null, now: Date = new Date()): string | null {
+/** "Quedan 3 h para confirmar", "Quedan 2 días para votar"… o null si no hay límite o ya pasó. */
+export function deadlineCountdown(limite?: string | null, accion = "confirmar", now: Date = new Date()): string | null {
+  const queda = tiempoRestante(limite, now);
+  return queda && `${/^1 /.test(queda) ? "Queda" : "Quedan"} ${queda} para ${accion}`;
+}
+
+function tiempoRestante(limite: string | null | undefined, now: Date): string | null {
   if (!limite) return null;
   const ms = new Date(limite).getTime() - now.getTime();
   if (ms <= 0) return null;
   const min = Math.round(ms / 60_000);
-  if (min < 60) return `Cierra en ${Math.max(1, min)} min`;
+  if (min < 60) return `${Math.max(1, min)} min`;
   const horas = Math.round(min / 60);
-  if (horas < 48) return `Cierra en ${horas} h`;
-  return `Cierra en ${Math.round(horas / 24)} días`;
+  if (horas < 48) return `${horas} h`;
+  return `${Math.round(horas / 24)} días`;
 }

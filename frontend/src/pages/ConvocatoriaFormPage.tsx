@@ -17,6 +17,10 @@ import { useToast } from "@/components/ui/toast";
 import { PlayerIdentity } from "@/components/ui/player-identity";
 import { EventDateTimePicker } from "@/components/convocatoria/EventDateTimePicker";
 import { InscripcionDeadlinePicker } from "@/components/convocatoria/InscripcionDeadlinePicker";
+import { CierreFijoPicker } from "@/components/convocatoria/CierreFijoPicker";
+import { DuracionPicker } from "@/components/convocatoria/DuracionPicker";
+import { ResumenFijo } from "@/components/convocatoria/ResumenFijo";
+import { FieldError } from "@/components/ui/field-error";
 import { TeamFormationFields } from "@/components/convocatoria/TeamFormationFields";
 import { GrupoSearchSelect } from "@/components/convocatoria/GrupoSearchSelect";
 import {
@@ -35,12 +39,14 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useFormDirty } from "@/hooks/useFormDirty";
 import { validateInscripcionDeadline } from "@/lib/formValidation";
 import { datosDelUltimo, proximaVez, type DatosPartido } from "@/lib/datosPartido";
-import { toDateTimeLocalValue } from "@/lib/dateUtils";
+import { moverLimite, toDateTimeLocalValue } from "@/lib/dateUtils";
+import { horarioInicial } from "@/lib/horarioFijo";
 import { sugerirTitulo } from "@/lib/tituloPartido";
 import { cn } from "@/lib/utils";
 import {
   getSuggestedDefaultDateTime,
   validateIndividualEventDateTime,
+  validateCierre,
   validateRecurrentHorarios,
 } from "@/lib/convocatoriaSchedule";
 
@@ -51,7 +57,7 @@ const CATEGORIAS = [
   { value: "ENTRENAMIENTO", label: "Entrenamiento" },
 ];
 
-const DEFAULT_HORARIO: HorarioDia = { horaApertura: "08:00", horaEvento: "20:00", duracionMinutos: 90 };
+const DEFAULT_HORARIO: HorarioDia = horarioInicial();
 
 /** Lo que comparten un partido suelto y uno fijo. */
 interface DatosComunes {
@@ -166,15 +172,12 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
             const elegida = datos.fechaHora ? new Date(datos.fechaHora) : null;
             const dia = elegida ? RRULE_DAYS[(elegida.getDay() + 6) % 7].value : "MO";
             const horaEvento = datos.fechaHora?.slice(11, 16) ?? datos.hora ?? DEFAULT_HORARIO.horaEvento;
-            const horario = horaEvento > DEFAULT_HORARIO.horaApertura
-              ? { ...DEFAULT_HORARIO, horaEvento }
-              : { ...DEFAULT_HORARIO, horaEvento, horaApertura: "00:00" };
             return {
               ...prev,
               ...comunes,
               grupoDestinoId: grupo ? String(grupo.id) : "0",
               rruleExpression: `FREQ=WEEKLY;BYDAY=${dia}`,
-              horariosPorDia: { [dia]: horario },
+              horariosPorDia: { [dia]: horarioInicial(horaEvento) },
             };
           });
         }
@@ -288,7 +291,10 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   };
 
   const deporteElegido = deportes.find((d) => d.id === (isRecurrent ? recurrenteData : formData).deporteId)?.nombre;
-  const diasFijos = parseRrule(recurrenteData.rruleExpression || "FREQ=WEEKLY").byday;
+  const { freq, byday: diasFijos } = parseRrule(recurrenteData.rruleExpression || "FREQ=WEEKLY");
+  const diasActivos = freq === "WEEKLY" ? diasFijos : freq === "DAILY" ? RRULE_DAYS.map((d) => d.value) : ["DEFAULT"];
+  // Al cambiar de "cada semana" a "cada mes" quedan horarios de días que ya no cuentan.
+  const horariosActivos = Object.fromEntries(diasActivos.map((d) => [d, recurrenteData.horariosPorDia[d] ?? DEFAULT_HORARIO]));
   const tituloSugerido = isRecurrent
     ? diasFijos.length === 1 && deporteElegido
       ? `${deporteElegido} del ${DIAS[diasFijos[0]]}`
@@ -305,17 +311,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
         setError("Elige un deporte.");
         return;
       }
-      const parsedRrule = parseRrule(recurrenteData.rruleExpression || "FREQ=WEEKLY");
-      const activeKeys: string[] = [];
-      if (parsedRrule.freq === "WEEKLY") {
-        activeKeys.push(...parsedRrule.byday);
-      } else if (parsedRrule.freq === "DAILY") {
-        activeKeys.push(...RRULE_DAYS.map(d => d.value));
-      } else {
-        activeKeys.push("DEFAULT");
-      }
-
-      const horarioError = validateRecurrentHorarios(recurrenteData.horariosPorDia, activeKeys);
+      const horarioError = validateRecurrentHorarios(horariosActivos, diasActivos, recurrenteData.horasLimiteAntes);
       if (horarioError) {
         setError(horarioError);
         return;
@@ -371,6 +367,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
         const esEquiposPorGrupo = recurrenteData.modoFormacion === "EQUIPOS_POR_GRUPO";
         const payload = {
           ...datosFijo,
+          horariosPorDia: horariosActivos,
           reglas: reglas && reglasParaGuardar(reglas),
           titulo,
           activo: publicar,
@@ -384,7 +381,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
         };
         if (isEditing) {
           await api.put(`/api/configuraciones-recurrentes/${id}`, payload);
-          toast.success("Partido fijo actualizado", titulo);
+          toast.success("Partido fijo actualizado", "Se aplica a los próximos. Los que ya se crearon no cambian.");
         } else {
           await api.post("/api/configuraciones-recurrentes", payload);
           toast.success(
@@ -406,6 +403,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
           estado: publicar ? "ABIERTA" : "BORRADOR",
           fechaHora: formData.fechaHora + ":00",
           fechaLimiteInscripcion: formData.fechaLimiteInscripcion ? formData.fechaLimiteInscripcion + ":00" : null,
+          sinFechaLimite: !formData.fechaLimiteInscripcion,
           tipoInvitacion,
           grupoId: !isEquiposPorGrupo && invitationMode === "GROUP" && selectedGrupoId ? Number(selectedGrupoId) : null,
           grupoEquipoIds: isEquiposPorGrupo ? selectedGrupoEquipoIds : [],
@@ -474,8 +472,12 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
 
   const porGrupos = datos.modoFormacion === "EQUIPOS_POR_GRUPO";
   const esBorrador = !isRecurrent && isEditing && formData.estado === "BORRADOR";
-  const horasLimite = recurrenteData.horasLimiteAntes;
-  const horasHabituales = [1, 3, 24];
+  const cambiarFecha = (fechaHora: string) =>
+    setFormData((prev) => ({
+      ...prev,
+      fechaHora,
+      fechaLimiteInscripcion: moverLimite(prev.fechaLimiteInscripcion, prev.fechaHora, fechaHora),
+    }));
 
   return (
     <div className="page-shell page-shell--narrow space-y-6">
@@ -513,9 +515,31 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               onHorariosChange={handleHorariosChange}
             />
           ) : (
-            <EventDateTimePicker value={formData.fechaHora} onChange={(fechaHora) => setFormData({ ...formData, fechaHora })} />
+            <EventDateTimePicker value={formData.fechaHora} onChange={cambiarFecha} etiquetaHora="Hora del partido" />
           )}
         </Pregunta>
+
+        {isRecurrent && (
+          <>
+            <Pregunta titulo="¿Hasta cuándo se puede confirmar?">
+              <CierreFijoPicker
+                value={recurrenteData.horasLimiteAntes}
+                onChange={(horasLimiteAntes) => setRecurrenteData((prev) => ({ ...prev, horasLimiteAntes }))}
+              />
+              <FieldError
+                message={Object.values(horariosActivos).map((h) => validateCierre(h, recurrenteData.horasLimiteAntes)).find(Boolean)}
+              />
+            </Pregunta>
+            {!validateRecurrentHorarios(horariosActivos, diasActivos, recurrenteData.horasLimiteAntes) && (
+              <ResumenFijo
+                rrule={recurrenteData.rruleExpression}
+                horarios={horariosActivos}
+                horasLimite={recurrenteData.horasLimiteAntes}
+                publicaSolo={recurrenteData.publicarAutomaticamente}
+              />
+            )}
+          </>
+        )}
 
         <CampoLugar valor={datos.lugar} onChange={(lugar) => cambiar({ lugar })} />
 
@@ -688,60 +712,21 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               />
             </Pregunta>
 
-            <Pregunta titulo="¿Hasta cuándo se confirma?">
-              {isRecurrent ? (
-                <>
-                  <PresetChips
-                    label="Cierre de confirmaciones"
-                    activeId={horasLimite == null ? "nunca" : String(horasLimite)}
-                    options={[
-                      { id: "nunca", label: "Hasta que empiece", onClick: () => setRecurrenteData({ ...recurrenteData, horasLimiteAntes: null }) },
-                      ...horasHabituales.map((h) => ({
-                        id: String(h),
-                        label: h === 24 ? "1 día antes" : `${h} h antes`,
-                        onClick: () => setRecurrenteData({ ...recurrenteData, horasLimiteAntes: h }),
-                      })),
-                    ]}
-                  />
-                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={168}
-                      inputMode="numeric"
-                      value={horasLimite ?? ""}
-                      onChange={(e) => {
-                        const v = e.target.value === "" ? null : Math.min(168, Math.max(0, parseInt(e.target.value) || 0));
-                        setRecurrenteData({ ...recurrenteData, horasLimiteAntes: v });
-                      }}
-                      className="w-20"
-                    />
-                    horas antes de cada partido
-                  </label>
-                </>
-              ) : (
-                <InscripcionDeadlinePicker
-                  value={formData.fechaLimiteInscripcion}
-                  onChange={(fechaLimiteInscripcion) => setFormData({ ...formData, fechaLimiteInscripcion })}
-                  fechaEvento={formData.fechaHora}
-                />
-              )}
-            </Pregunta>
-
             {!isRecurrent && (
               <>
-                <CampoTexto id="duracion" label="Duración en minutos">
-                  <Input
-                    id="duracion"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    step={15}
-                    value={formData.duracionEstimadaMinutos}
-                    onChange={(e) => setFormData({ ...formData, duracionEstimadaMinutos: parseInt(e.target.value) || 90 })}
-                    className="w-28"
+                <Pregunta titulo="¿Hasta cuándo se puede confirmar?">
+                  <InscripcionDeadlinePicker
+                    value={formData.fechaLimiteInscripcion}
+                    onChange={(fechaLimiteInscripcion) => setFormData({ ...formData, fechaLimiteInscripcion })}
+                    fechaEvento={formData.fechaHora}
                   />
-                </CampoTexto>
+                </Pregunta>
+                <Pregunta titulo="¿Cuánto dura?">
+                  <DuracionPicker
+                    value={formData.duracionEstimadaMinutos}
+                    onChange={(duracionEstimadaMinutos) => setFormData({ ...formData, duracionEstimadaMinutos })}
+                  />
+                </Pregunta>
                 {formData.cupoMaximo > 0 && !porGrupos && (
                   <Pregunta titulo="Si se llena">
                     <PresetChips
@@ -772,10 +757,10 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                   onCheckedChange={(v) => setRecurrenteData({ ...recurrenteData, publicarAutomaticamente: v === true })}
                 />
                 <span>
-                  <span className="block font-semibold">Publicar cada partido solo</span>
+                  <span className="block font-semibold">Publicar cada partido automáticamente</span>
                   <span className="block text-muted-foreground">
                     {recurrenteData.publicarAutomaticamente
-                      ? "Se abre a la hora que elegiste, sin que hagas nada."
+                      ? "El grupo lo ve cuando empiezan las confirmaciones, sin que hagas nada."
                       : "Se crea como borrador y lo publicas tú."}
                   </span>
                 </span>

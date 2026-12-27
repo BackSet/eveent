@@ -1,3 +1,5 @@
+import { SETPOS_LABELS } from "@/lib/constants";
+
 const DAY_NAMES: Record<string, string> = {
   MO: "lunes",
   TU: "martes",
@@ -38,6 +40,15 @@ export function humanizeRRule(rruleStr: string): string {
       else if (freq === "WEEKLY") result = `Cada ${interval} semanas`;
       else if (freq === "MONTHLY") result = `Cada ${interval} meses`;
       else if (freq === "YEARLY") result = `Cada ${interval} años`;
+    }
+
+    const posicion = SETPOS_LABELS[Number(rruleObj["BYSETPOS"])];
+    if (freq === "MONTHLY" && posicion && rruleObj["BYDAY"]) {
+      const dia = (DAY_NAMES[rruleObj["BYDAY"]] ?? rruleObj["BYDAY"]).replace(/(sábado|domingo)s$/, "$1");
+      return `El ${posicion.toLowerCase()} ${dia} de cada mes`;
+    }
+    if (freq === "MONTHLY" && rruleObj["BYMONTHDAY"] && result === FREQ_NAMES.MONTHLY) {
+      return `El día ${rruleObj["BYMONTHDAY"]} de cada mes`;
     }
 
     if (rruleObj["BYDAY"]) {

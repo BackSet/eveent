@@ -31,6 +31,8 @@ public class ConvocatoriaRequest {
     private String categoria;
     private LocalDateTime fechaAperturaInscripcion;
     private LocalDateTime fechaLimiteInscripcion;
+    /** Al editar, true quita la fecha límite; sin ella, un null en fechaLimiteInscripcion no cambia nada. */
+    private Boolean sinFechaLimite;
     private String manejoExcedente;
     private TipoInvitacion tipoInvitacion;
     private ModoFormacion modoFormacion;

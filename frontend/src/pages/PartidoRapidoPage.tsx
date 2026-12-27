@@ -427,13 +427,18 @@ export default function PartidoRapidoPage() {
               </p>
             )}
             <FieldError message={cierreError} />
+          </Pregunta>
+        )}
+
+        {votar && grupos.length > 0 && (
+          <Pregunta titulo="¿Quién decide el horario?">
             <PresetChips
-              label="Qué pasa al terminar"
+              label="Quién decide el horario"
               activeId={modoCierre}
               options={[
                 {
                   id: "AUTOMATICO",
-                  label: "Gana el más votado",
+                  label: "El más votado",
                   onClick: () => {
                     setModoCierre("AUTOMATICO");
                     if (cierre === "yo") setCierre("6h");
@@ -497,7 +502,7 @@ export default function PartidoRapidoPage() {
         <details className="group rounded-lg border border-border bg-card">
           <summary className="flex min-h-13 cursor-pointer items-center px-4 font-semibold">Más opciones</summary>
           <div className="space-y-6 border-t border-border p-4">
-            <Pregunta titulo="¿Hasta cuándo se confirma?">
+            <Pregunta titulo="¿Hasta cuándo se puede confirmar?">
               <PresetChips
                 label="Cierre de confirmaciones"
                 activeId={limite}

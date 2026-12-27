@@ -214,6 +214,8 @@ export interface HorarioDia {
   horaApertura: string;
   horaEvento: string;
   duracionMinutos: number;
+  /** Días antes del partido en que se abren las confirmaciones; sin valor, el mismo día. */
+  diasAntes?: number | null;
 }
 
 export interface ConfiguracionRecurrente {

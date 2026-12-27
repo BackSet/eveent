@@ -29,8 +29,11 @@ public interface ConvocatoriaRepository extends JpaRepository<Convocatoria, Long
     @EntityGraph(value = "Convocatoria.withDeporteAndCreador")
     List<Convocatoria> findByEstadoAndFechaHoraBefore(EstadoConvocatoria estado, LocalDateTime fechaHora);
 
-    @Query("SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END FROM Convocatoria c WHERE c.configuracionRecurrente.id = :configuracionId AND c.fechaHora = :fechaHora")
-    boolean existsByConfiguracionRecurrenteIdAndFechaHora(@Param("configuracionId") Long configuracionId, @Param("fechaHora") LocalDateTime fechaHora);
+    /** Partidos que una regla ya creó para un día, o que se abren a la hora en que se abriría el de ese día. */
+    @Query("SELECT c.fechaHora FROM Convocatoria c WHERE c.configuracionRecurrente.id = :configuracionId "
+            + "AND (c.fechaHora BETWEEN :desde AND :hasta OR c.fechaAperturaInscripcion = :apertura)")
+    List<LocalDateTime> findFechasCreadas(@Param("configuracionId") Long configuracionId, @Param("desde") LocalDateTime desde,
+                                          @Param("hasta") LocalDateTime hasta, @Param("apertura") LocalDateTime apertura);
 
     /** Partidos de un grupo, solos o por equipos, entre dos fechas. */
     @Query("SELECT c FROM Convocatoria c WHERE c.estado IN :estados AND c.fechaHora BETWEEN :desde AND :hasta AND (c.grupo.id = :grupoId "

@@ -193,11 +193,17 @@ public class ConvocatoriaService {
         if (request.getFechaHora() != null) convocatoria.setFechaHora(request.getFechaHora());
         if (request.getFechaHoraFin() != null) convocatoria.setFechaHoraFin(request.getFechaHoraFin());
         if (request.getDuracionEstimadaMinutos() != null) convocatoria.setDuracionEstimadaMinutos(request.getDuracionEstimadaMinutos());
+        if (request.getFechaHoraFin() == null && (request.getFechaHora() != null || request.getDuracionEstimadaMinutos() != null)
+                && convocatoria.getFechaHora() != null && convocatoria.getDuracionEstimadaMinutos() != null) {
+            // La hora de fin se mueve con el partido; si no, terminaría a la hora de antes.
+            convocatoria.setFechaHoraFin(convocatoria.getFechaHora().plusMinutes(convocatoria.getDuracionEstimadaMinutos()));
+        }
         if (request.getLugar() != null) convocatoria.setLugar(request.getLugar());
         if (request.getCupoMaximo() != null) convocatoria.setCupoMaximo(request.getCupoMaximo());
         if (request.getCategoria() != null) convocatoria.setCategoria(request.getCategoria());
         if (request.getFechaAperturaInscripcion() != null) convocatoria.setFechaAperturaInscripcion(request.getFechaAperturaInscripcion());
         if (request.getFechaLimiteInscripcion() != null) convocatoria.setFechaLimiteInscripcion(request.getFechaLimiteInscripcion());
+        else if (Boolean.TRUE.equals(request.getSinFechaLimite())) convocatoria.setFechaLimiteInscripcion(null);
         if (request.getManejoExcedente() != null) convocatoria.setManejoExcedente(request.getManejoExcedente());
         if (request.getModoFormacion() != null) convocatoria.setModoFormacion(request.getModoFormacion());
 

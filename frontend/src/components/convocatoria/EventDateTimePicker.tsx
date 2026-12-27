@@ -15,10 +15,11 @@ import { formatDiaLargo } from "@/lib/formatDate";
 interface EventDateTimePickerProps {
   value: string;
   onChange: (fechaHora: string) => void;
+  etiquetaHora?: string;
 }
 
 /** Fecha y hora con atajos. Se avisa si no es válida, pero no se cambia lo que escribiste. */
-export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProps) {
+export function EventDateTimePicker({ value, onChange, etiquetaHora = "Hora" }: EventDateTimePickerProps) {
   const now = useMemo(() => new Date(), []);
   const { date, time } = splitDateTimeLocal(value);
   const error = validateIndividualEventDateTime(value, now);
@@ -48,7 +49,7 @@ export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProp
             required
           />
         </CampoTexto>
-        <CampoTexto id="event-time" label="Hora">
+        <CampoTexto id="event-time" label={etiquetaHora}>
           <Input
             id="event-time"
             type="time"
