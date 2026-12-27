@@ -52,6 +52,10 @@ public class ConvocatoriaService {
     private final ReglaService reglaService;
     private final AvisoService avisoService;
     private final CajaService cajaService;
+    private final RetoService retoService;
+    private final CupoService cupoService;
+    private final AsistenciaService asistenciaService;
+    private final com.event.backend.repository.UsuarioRepository usuarioRepository;
 
     private static final DateTimeFormatter FECHA_AVISO =
             DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'a las' HH:mm", Locale.of("es"));
@@ -69,7 +73,8 @@ public class ConvocatoriaService {
                     .toList());
         }
         return conResumenAsistencias(convocatoriaRepository.findAll().stream()
-                .map(this::toResponse)
+                .filter(c -> convocatoriaAccessService.canView(c, securityService.getCurrentUserId()))
+                .map(c -> toResponse(c, true))
                 .toList());
     }
 
@@ -89,10 +94,9 @@ public class ConvocatoriaService {
     @Transactional(readOnly = true)
     public List<ConvocatoriaResponse> findByEstado(EstadoConvocatoria estado) {
         Long userId = securityService.getCurrentUserId();
-        boolean canManageAny = convocatoriaAccessService.canManageAny();
 
         return conResumenAsistencias(convocatoriaRepository.findByEstado(estado).stream()
-                .filter(c -> canManageAny || convocatoriaAccessService.canView(c, userId))
+                .filter(c -> convocatoriaAccessService.canView(c, userId))
                 .map(c -> toResponse(c, true))
                 .toList());
     }
@@ -110,7 +114,7 @@ public class ConvocatoriaService {
                 .orElseThrow(() -> new NotFoundException("Convocatoria no encontrada con id: " + id));
         Long userId = securityService.getCurrentUserId();
         convocatoriaAccessService.assertCanView(convocatoria, userId);
-        return conResumenAsistencias(List.of(toResponse(convocatoria, true))).get(0);
+        return conResumenAsistencias(List.of(conRivales(convocatoria, toResponse(convocatoria, true)))).get(0);
     }
 
     public ConvocatoriaResponse create(ConvocatoriaRequest request) {
@@ -126,15 +130,15 @@ public class ConvocatoriaService {
             fechaApertura = LocalDateTime.now();
         }
 
-        TipoInvitacion tipoInvitacion = request.getTipoInvitacion() != null
-                ? request.getTipoInvitacion()
-                : TipoInvitacion.ABIERTA;
         ModoFormacion modoFormacion = request.getModoFormacion() != null
                 ? request.getModoFormacion()
                 : ModoFormacion.BALANCEADO;
+        TipoInvitacion tipoInvitacion = normalizarTipo(request.getTipoInvitacion() != null
+                ? request.getTipoInvitacion()
+                : TipoInvitacion.ABIERTA, modoFormacion);
         validateModoFormacionRequest(modoFormacion, request);
         assertCanCreateConvocatoria(request, tipoInvitacion, modoFormacion);
-        Grupo grupo = resolveGrupoForTipo(tipoInvitacion, request.getGrupoId());
+        Grupo grupo = resolveGrupoForTipo(tipoInvitacion, modoFormacion, request.getGrupoId());
 
         Convocatoria convocatoria = Convocatoria.builder()
                 .titulo(request.getTitulo())
@@ -162,14 +166,17 @@ public class ConvocatoriaService {
 
         convocatoria = convocatoriaRepository.save(convocatoria);
         if (modoFormacion == ModoFormacion.EQUIPOS_POR_GRUPO) {
-            convocatoriaGrupoEquipoService.syncForConvocatoria(
-                    convocatoria,
-                    request.getGrupoEquipoIds());
+            retoService.elegirGrupos(convocatoria, request.getGrupoEquipoIds());
+        } else if (grupo != null) {
+            asistenciaService.invitar(convocatoria, grupo.getMiembros());
+        }
+        if (request.getInvitadoIds() != null && !request.getInvitadoIds().isEmpty()) {
+            asistenciaService.invitar(convocatoria, usuarioRepository.findAllById(request.getInvitadoIds()));
         }
         if (request.getReglas() != null) {
             reglaService.guardarDeConvocatoria(convocatoria, request.getReglas());
         }
-        return toResponse(convocatoria, true);
+        return conRivales(convocatoria, toResponse(convocatoria, true));
     }
 
     public ConvocatoriaResponse update(Long id, ConvocatoriaRequest request) {
@@ -187,6 +194,9 @@ public class ConvocatoriaService {
 
         LocalDateTime fechaAnterior = convocatoria.getFechaHora();
         String lugarAnterior = convocatoria.getLugar();
+        boolean eraPorGrupos = CupoService.porGrupos(convocatoria);
+        Integer cupoAnterior = convocatoria.getCupoMaximo();
+        Long grupoAnterior = convocatoria.getGrupo() != null ? convocatoria.getGrupo().getId() : null;
 
         if (request.getTitulo() != null) convocatoria.setTitulo(request.getTitulo());
         if (request.getDescripcion() != null) convocatoria.setDescripcion(request.getDescripcion());
@@ -214,30 +224,31 @@ public class ConvocatoriaService {
         }
 
         if (request.getTipoInvitacion() != null) {
-            convocatoria.setTipoInvitacion(request.getTipoInvitacion());
-            convocatoria.setGrupo(resolveGrupoForTipo(request.getTipoInvitacion(), request.getGrupoId()));
+            TipoInvitacion tipo = normalizarTipo(request.getTipoInvitacion(), convocatoria.getModoFormacion());
+            convocatoria.setTipoInvitacion(tipo);
+            convocatoria.setGrupo(resolveGrupoForTipo(tipo, convocatoria.getModoFormacion(), request.getGrupoId()));
         } else if (request.getGrupoId() != null) {
             convocatoria.setGrupo(grupoRepository.findById(request.getGrupoId())
                     .orElseThrow(() -> new NotFoundException("Grupo no encontrado con id: " + request.getGrupoId())));
         }
 
         convocatoria = convocatoriaRepository.save(convocatoria);
-        if (convocatoria.getModoFormacion() == ModoFormacion.EQUIPOS_POR_GRUPO) {
-            if (request.getGrupoEquipoIds() != null) {
-                convocatoriaGrupoEquipoService.syncForConvocatoria(
-                        convocatoria,
-                        request.getGrupoEquipoIds());
-            } else {
-                convocatoriaGrupoEquipoService.assertHasEnoughGroups(convocatoria.getId());
-            }
-        } else {
-            convocatoriaGrupoEquipoService.clearForConvocatoria(convocatoria.getId());
+        boolean porGrupos = CupoService.porGrupos(convocatoria);
+        if (porGrupos != eraPorGrupos) retoService.quitarEquipos(convocatoria);
+        Grupo grupo = convocatoria.getGrupo();
+        if (porGrupos && (!eraPorGrupos || request.getGrupoEquipoIds() != null)) {
+            retoService.elegirGrupos(convocatoria, request.getGrupoEquipoIds());
+        } else if (grupo != null && !grupo.getId().equals(grupoAnterior)) {
+            asistenciaService.invitar(convocatoria, grupo.getMiembros());
+        }
+        if (porGrupos != eraPorGrupos || !java.util.Objects.equals(cupoAnterior, convocatoria.getCupoMaximo())) {
+            cupoService.recolocar(convocatoria);
         }
         if (request.getReglas() != null) {
             reglaService.guardarDeConvocatoria(convocatoria, request.getReglas());
         }
         avisarCambios(convocatoria, fechaAnterior, lugarAnterior);
-        return toResponse(convocatoria, true);
+        return conRivales(convocatoria, toResponse(convocatoria, true));
     }
 
     /** Si un partido ya publicado cambia de hora o de lugar, quien va tiene que enterarse. */
@@ -335,11 +346,18 @@ public class ConvocatoriaService {
         }
     }
 
-    private Grupo resolveGrupoForTipo(TipoInvitacion tipo, Long grupoId) {
-        if (tipo != TipoInvitacion.GRUPO) {
+    /** Un partido privado entre grupos es solo para la gente de esos grupos. */
+    private static TipoInvitacion normalizarTipo(TipoInvitacion tipo, ModoFormacion modo) {
+        return modo == ModoFormacion.EQUIPOS_POR_GRUPO && tipo == TipoInvitacion.MANUAL ? TipoInvitacion.GRUPO : tipo;
+    }
+
+    /** Un partido público puede ser de un grupo: entra cualquiera, pero su gente tiene prioridad. */
+    private Grupo resolveGrupoForTipo(TipoInvitacion tipo, ModoFormacion modo, Long grupoId) {
+        if (tipo == TipoInvitacion.MANUAL || modo == ModoFormacion.EQUIPOS_POR_GRUPO) {
             return null;
         }
         if (grupoId == null) {
+            if (tipo == TipoInvitacion.ABIERTA) return null;
             throw new BusinessException("Debes seleccionar un grupo para convocatorias restringidas por grupo.");
         }
         return grupoRepository.findById(grupoId)
@@ -350,8 +368,8 @@ public class ConvocatoriaService {
         if (modoFormacion != ModoFormacion.EQUIPOS_POR_GRUPO) {
             return;
         }
-        if (request.getGrupoEquipoIds() == null || request.getGrupoEquipoIds().size() < 2) {
-            throw new BusinessException("Una convocatoria por grupos debe tener minimo 2 grupos participantes.");
+        if (request.getGrupoEquipoIds() == null || request.getGrupoEquipoIds().stream().allMatch(java.util.Objects::isNull)) {
+            throw new BusinessException("Elige el grupo que juega.");
         }
     }
 
@@ -371,19 +389,15 @@ public class ConvocatoriaService {
         convocatoriaAccessService.assertCanUseGrupos(grupoIds);
     }
 
-    /** Solo valida los grupos que cambian: mantener los grupos ya asignados no requiere organizarlos. */
+    /**
+     * Solo valida el grupo si cambia: mantener el que ya tiene no requiere organizarlo.
+     * Los de un partido entre grupos los comprueba RetoService, porque al rival solo se le pregunta.
+     */
     private void assertCanUseGruposEnUpdate(Convocatoria convocatoria, ConvocatoriaRequest request) {
         List<Long> nuevos = new java.util.ArrayList<>();
         Long grupoActualId = convocatoria.getGrupo() != null ? convocatoria.getGrupo().getId() : null;
         if (request.getGrupoId() != null && !request.getGrupoId().equals(grupoActualId)) {
             nuevos.add(request.getGrupoId());
-        }
-        if (request.getGrupoEquipoIds() != null) {
-            List<Long> actuales = convocatoriaGrupoEquipoService.findGrupoIds(convocatoria.getId());
-            request.getGrupoEquipoIds().stream()
-                    .filter(java.util.Objects::nonNull)
-                    .filter(id -> !actuales.contains(id))
-                    .forEach(nuevos::add);
         }
         convocatoriaAccessService.assertCanUseGrupos(nuevos);
     }
@@ -394,7 +408,7 @@ public class ConvocatoriaService {
             ModoFormacion modoFormacion
     ) {
         List<Long> grupoIds = new java.util.ArrayList<>();
-        if (tipoInvitacion == TipoInvitacion.GRUPO && request.getGrupoId() != null) {
+        if (tipoInvitacion != TipoInvitacion.MANUAL && modoFormacion != ModoFormacion.EQUIPOS_POR_GRUPO && request.getGrupoId() != null) {
             grupoIds.add(request.getGrupoId());
         }
         if (modoFormacion == ModoFormacion.EQUIPOS_POR_GRUPO && request.getGrupoEquipoIds() != null) {
@@ -435,7 +449,14 @@ public class ConvocatoriaService {
         return toResponse(c, false);
     }
 
+    private ConvocatoriaResponse conRivales(Convocatoria c, ConvocatoriaResponse response) {
+        if (Boolean.TRUE.equals(response.getFaltaRival())) response.setRivalesPendientes(retoService.rivalesPendientes(c.getId()));
+        return response;
+    }
+
     private ConvocatoriaResponse toResponse(Convocatoria c, boolean includeAccess) {
+        List<com.event.backend.dto.convocatoria.ConvocatoriaGrupoEquipoResponse> gruposEquipo =
+                convocatoriaGrupoEquipoService.findResponsesByConvocatoriaId(c.getId());
         ConvocatoriaResponse.ConvocatoriaResponseBuilder builder = ConvocatoriaResponse.builder()
                 .id(c.getId())
                 .titulo(c.getTitulo())
@@ -461,7 +482,8 @@ public class ConvocatoriaService {
                 .modoFormacion(c.getModoFormacion() != null ? c.getModoFormacion() : ModoFormacion.BALANCEADO)
                 .grupoId(c.getGrupo() != null ? c.getGrupo().getId() : null)
                 .grupoNombre(c.getGrupo() != null ? c.getGrupo().getNombre() : null)
-                .gruposEquipo(convocatoriaGrupoEquipoService.findResponsesByConvocatoriaId(c.getId()));
+                .gruposEquipo(gruposEquipo)
+                .faltaRival(CupoService.porGrupos(c) && gruposEquipo.size() < 2);
 
         LocalDateTime now = LocalDateTime.now();
         boolean fechaPasada = ConvocatoriaScheduleHelper.isDraftEventDatePassed(c, now);
@@ -472,6 +494,7 @@ public class ConvocatoriaService {
         if (includeAccess) {
             Long userId = securityService.getCurrentUserId();
             builder.puedeVer(convocatoriaAccessService.canView(c, userId))
+                    .puedeGestionar(convocatoriaAccessService.canEdit(c, userId))
                     .puedeInscribirse(convocatoriaAccessService.canSelfRegister(c, userId));
         }
 

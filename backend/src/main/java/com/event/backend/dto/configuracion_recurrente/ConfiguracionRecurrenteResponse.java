@@ -22,6 +22,10 @@ public class ConfiguracionRecurrenteResponse {
     private String grupoDestinoNombre;
     private ModoFormacion modoFormacion;
     private List<Long> grupoEquipoIds;
+    private com.event.backend.model.TipoInvitacion tipoInvitacion;
+    private List<com.event.backend.dto.reto.RetoResponse.Opcion> invitados;
+    /** Los grupos participantes con su nombre, en el mismo orden. */
+    private List<com.event.backend.dto.reto.RetoResponse.Opcion> gruposEquipo;
     private Boolean activo;
     private Integer horasLimiteAntes;
     private Boolean publicarAutomaticamente;

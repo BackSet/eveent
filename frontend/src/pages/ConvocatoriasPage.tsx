@@ -97,7 +97,9 @@ export default function ConvocatoriasPage() {
 
   const alternarFijo = async (regla: ConfiguracionRecurrente) => {
     try {
-      await api.put(`/api/configuraciones-recurrentes/${regla.id}`, { activo: !regla.activo });
+      // Se manda entera porque el servidor valida la regla completa; sin equipos ni reglas, que no cambian.
+      const { gruposEquipo: _grupos, grupoEquipoIds: _ids, invitados, reglas: _reglas, ...resto } = regla;
+      await api.put(`/api/configuraciones-recurrentes/${regla.id}`, { ...resto, invitadoIds: invitados?.map((p) => p.id), activo: !regla.activo });
       toast.success(regla.activo ? "Partido fijo en pausa" : "Partido fijo activado", regla.activo ? "No se crearán más partidos hasta que lo actives." : "Los próximos partidos se crearán solos.");
       cargarFijos();
     } catch (err) {

@@ -2,8 +2,8 @@ package com.event.backend.config;
 
 import com.event.backend.model.*;
 import com.event.backend.repository.*;
-import com.event.backend.service.AutoAceptacionService;
-import com.event.backend.service.ConvocatoriaGrupoEquipoService;
+import com.event.backend.service.AsistenciaService;
+import com.event.backend.service.RetoService;
 import com.event.backend.util.ConvocatoriaScheduleHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,9 +28,9 @@ class RecurrenciaSchedulerTest {
     @Mock ConfiguracionRecurrenteRepository configuracionRepository;
     @Mock ConvocatoriaRepository convocatoriaRepository;
     @Mock AsistenciaRepository asistenciaRepository;
-    @Mock AutoAceptacionService autoAceptacionService;
-    @Mock ConvocatoriaGrupoEquipoService convocatoriaGrupoEquipoService;
-    @Mock GrupoRepository grupoRepository;
+    @Mock AsistenciaService asistenciaService;
+    @Mock RetoService retoService;
+    @Mock UsuarioRepository usuarioRepository;
 
     @InjectMocks RecurrenciaScheduler scheduler;
 

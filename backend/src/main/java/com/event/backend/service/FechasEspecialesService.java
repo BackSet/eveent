@@ -119,7 +119,7 @@ public class FechasEspecialesService {
         return partido.map(p -> PartidoCercanoResponse.builder()
                 .id(p.getId())
                 .fechaHora(p.getFechaHora())
-                .personas(cuentaService.previstasParaCelebrar(p, homenajeadoId))
+                .personas(cuentaService.previstasParaCelebrar(p, grupo, homenajeadoId))
                 .cuota(cajaService.cuotaDePartido(p.getId()))
                 .build());
     }

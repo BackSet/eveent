@@ -34,6 +34,12 @@ public class InvitacionPublicaResponse {
     private Boolean unionDirecta;
     /** False en convocatorias por grupos: hace falta cuenta. */
     private Boolean permiteSinRegistro;
+    /** Grupos que ya juegan, si es un partido entre grupos. */
+    private java.util.List<String> gruposEquipo;
+    /** True si con este enlace un grupo puede aceptar ser el rival. */
+    private Boolean buscaRival;
+    /** Con sesión: los grupos con los que quien abre el enlace puede aceptar. */
+    private java.util.List<com.event.backend.dto.reto.RetoResponse.Opcion> puedoAceptarCon;
     /** Solo con sesión iniciada. */
     private Boolean yaConfirmado;
     private Boolean yaMiembroGrupo;

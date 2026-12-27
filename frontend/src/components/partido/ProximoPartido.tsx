@@ -7,6 +7,7 @@ import { puedeResponder } from "@/components/partido/PartidoCard";
 import { resumenPartido } from "@/lib/convocatoriaList";
 import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { deadlineCountdown } from "@/lib/invite";
+import { plazasTotales } from "@/lib/quienJuega";
 import { horaLlegada } from "@/lib/reglas";
 
 interface ProximoPartidoProps {
@@ -18,7 +19,8 @@ interface ProximoPartidoProps {
 
 /** El partido más cercano, en grande y con la respuesta a un toque. */
 export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: ProximoPartidoProps) {
-  const completo = !!conv.cupoMaximo && (conv.confirmados ?? 0) >= conv.cupoMaximo;
+  const plazas = plazasTotales(conv);
+  const completo = plazas > 0 && (conv.confirmados ?? 0) >= plazas;
   const dia = formatDia(conv.fechaHora);
   const llegada = horaLlegada(conv.fechaHora, conv.minutosAntes);
   const cierre = conv.inscripcionCerrada ? "Confirmaciones cerradas" : deadlineCountdown(conv.fechaLimiteInscripcion);
@@ -49,7 +51,7 @@ export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: Prox
 
         <div className="grid gap-4">
           {conv.confirmados != null && (
-            <CupoMeter confirmados={conv.confirmados} cupoMaximo={conv.cupoMaximo} sobreCancha />
+            <CupoMeter confirmados={conv.confirmados} cupoMaximo={plazas} sobreCancha />
           )}
           {puedeResponder(conv) && (
             <RsvpButtons

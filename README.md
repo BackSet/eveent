@@ -15,6 +15,7 @@ Repositorio: [github.com/BackSet/eveent](https://github.com/BackSet/eveent)
 | **Bandos y alineación** | Creación de equipos, asignación manual o balanceo automático según posiciones preferidas. |
 | **Convocatorias recurrentes** | Reglas RRULE con horarios por día; generación programada de instancias. |
 | **Grupos** | Agrupación de jugadores para convocatorias restringidas por grupo. |
+| **Públicos, privados y entre grupos** | Público: se apunta cualquiera y el grupo tiene prioridad. Privado: solo el grupo o quien reciba invitación. Entre grupos: cada uno llena su equipo y el rival tiene que aceptar. |
 | **Reglas y avisos** | Hora de llegada, qué traer y normas, por partido, partido fijo o grupo. Avisos a quienes van, con confirmación de lectura. |
 | **Deportes y posiciones** | Catálogo de disciplinas (reglas por equipos, cupos por bando) y posiciones oficiales. |
 | **Perfil de jugador** | Datos personales, contraseña y prioridades de posición por deporte. |

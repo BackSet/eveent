@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { Pencil, Send, ShieldAlert, Timer, UserPlus, Zap } from "lucide-react";
 import api from "@/services/api";
 import type { Asistencia, BandoConvocatoria, Convocatoria, InformacionPartido, PosicionesDeporte, UsuarioPosicionDto } from "@/types";
@@ -19,6 +19,7 @@ import { JugadoresPanel } from "@/components/partido/JugadoresPanel";
 import { MisPosicionesDialog } from "@/components/partido/MisPosicionesDialog";
 import { PartidoDetalles } from "@/components/partido/PartidoDetalles";
 import { PartidoMenu } from "@/components/partido/PartidoMenu";
+import { RivalPanel } from "@/components/partido/RivalPanel";
 import { RsvpButtons, type Respuesta } from "@/components/partido/RsvpButtons";
 import { AceptarReglasDialog } from "@/components/reglas/AceptarReglasDialog";
 import { AntesDeIr } from "@/components/reglas/AntesDeIr";
@@ -32,6 +33,7 @@ import { lugarPartido } from "@/lib/convocatoriaList";
 import { isEventScheduleInPast } from "@/lib/convocatoriaSchedule";
 import { formatDateTime, formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { deadlineCountdown } from "@/lib/invite";
+import { enfrentamiento, plazasTotales } from "@/lib/quienJuega";
 import { horaLlegada } from "@/lib/reglas";
 import { logError } from "@/lib/utils";
 
@@ -39,7 +41,7 @@ const InviteDialog = lazy(() => import("@/components/convocatoria/InviteDialog")
 
 /** Por qué no puede apuntarse, en palabras de quien lo lee. */
 function motivoSinAcceso(conv: Convocatoria): string {
-  if (conv.tipoInvitacion === "ABIERTA") return `Para apuntarte, añade tus posiciones de ${conv.deporteNombre} en tu perfil.`;
+  if (conv.tipoInvitacion === "ABIERTA") return "No puedes apuntarte a este partido.";
   if (conv.tipoInvitacion === "GRUPO") return `Este partido es solo para ${conv.grupoNombre ? `el grupo ${conv.grupoNombre}` : "los grupos que juegan"}.`;
   return "Este partido es solo para quien reciba invitación.";
 }
@@ -60,7 +62,9 @@ export default function ConvocatoriaDetailPage() {
   const [error, setError] = useState<{ mensaje: string; restringido: boolean } | null>(null);
 
   const [respondiendo, setRespondiendo] = useState<Respuesta | null>(null);
-  const [invitarAbierto, setInvitarAbierto] = useState(false);
+  // Recién creado y privado: lo siguiente es mandar el enlace.
+  const reciente = (useLocation().state as { invitar?: boolean } | null)?.invitar;
+  const [invitarAbierto, setInvitarAbierto] = useState(!!reciente);
   const [posicionesAbierto, setPosicionesAbierto] = useState(false);
   const [reglasAbierto, setReglasAbierto] = useState(false);
   const [invitadoDialog, setInvitadoDialog] = useState<{ abierto: boolean; invitado: Asistencia | null }>({ abierto: false, invitado: null });
@@ -189,10 +193,13 @@ export default function ConvocatoriaDetailPage() {
   const confirmados = asistencias.filter((a) => a.estado === "ASISTIRE").length;
   const enEspera = asistencias.filter((a) => a.estado === "LISTA_ESPERA").length;
   const porGrupos = conv.modoFormacion === "EQUIPOS_POR_GRUPO";
-  const completo = !porGrupos && !!conv.cupoMaximo && confirmados >= conv.cupoMaximo;
+  const plazas = plazasTotales(conv);
+  const completo = plazas > 0 && confirmados >= plazas;
+  const contra = enfrentamiento(conv);
   const abierto = conv.estado === "ABIERTA" && !soloLectura;
   const puedeContestar = abierto && !suspendido && conv.puedeInscribirse !== false && caps.canRespondSelf;
-  const puedeLlevarInvitado = puedeContestar && caps.canInviteGuests;
+  // Entre grupos no se apunta a gente sin cuenta: no se sabría en qué equipo juega.
+  const puedeLlevarInvitado = puedeContestar && caps.canInviteGuests && !porGrupos;
   // Enlace o QR: quien organiza, o quien va y tiene permiso para invitar.
   const puedeInvitar = abierto && (caps.canManageConvocatoria || (caps.canInviteGuests && miAsistencia?.estado === "ASISTIRE"));
   const publicable = puedePublicarBorrador(conv);
@@ -230,6 +237,7 @@ export default function ConvocatoriaDetailPage() {
             <h1 id="partido-titulo" className="mt-4 break-words font-display text-2xl font-extrabold leading-tight">
               {conv.titulo}
             </h1>
+            {contra && <p className="mt-1 break-words font-semibold">{contra}</p>}
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <li>{conv.deporteNombre}</li>
               {lugarPartido(conv) && (
@@ -248,9 +256,25 @@ export default function ConvocatoriaDetailPage() {
           </div>
 
           <div className="grid gap-4">
-            {conv.estado !== "BORRADOR" && (
-              <CupoMeter confirmados={confirmados} cupoMaximo={porGrupos ? 0 : conv.cupoMaximo} enEspera={enEspera} sobreCancha />
+            {conv.estado !== "BORRADOR" && !porGrupos && (
+              <CupoMeter confirmados={confirmados} cupoMaximo={conv.cupoMaximo} enEspera={enEspera} sobreCancha />
             )}
+            {conv.estado !== "BORRADOR" &&
+              porGrupos &&
+              conv.gruposEquipo?.map((g) => {
+                const suyos = asistencias.filter((a) => a.bandoId === g.equipoId);
+                return (
+                  <div key={g.id} className="grid gap-1.5">
+                    <p className="break-words text-sm font-semibold">{g.grupoNombre}</p>
+                    <CupoMeter
+                      confirmados={suyos.filter((a) => a.estado === "ASISTIRE").length}
+                      cupoMaximo={conv.cupoMaximo}
+                      enEspera={suyos.filter((a) => a.estado === "LISTA_ESPERA").length}
+                      sobreCancha
+                    />
+                  </div>
+                );
+              })}
             {puedeContestar && <div ref={respuestaRef}>{rsvp}</div>}
             {puedeContestar && conv.inscripcionCerrada && (
               <p className="text-sm">
@@ -311,6 +335,15 @@ export default function ConvocatoriaDetailPage() {
             </Link>
           </p>
         </div>
+      )}
+
+      {porGrupos && !soloLectura && (
+        <RivalPanel
+          conv={conv}
+          version={`${conv.estado}:${conv.gruposEquipo?.map((g) => g.grupoId).join()}`}
+          onCambio={cargar}
+          onEnlace={abierto && caps.canManageConvocatoria ? () => setInvitarAbierto(true) : undefined}
+        />
       )}
 
       {info && (

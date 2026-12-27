@@ -49,4 +49,11 @@ public class InvitacionController {
                                                              @RequestBody(required = false) AceptarInvitacionRequest request) {
         return ResponseEntity.ok(invitacionService.aceptar(token, request));
     }
+
+    /** Con sesión: un grupo que organiza quien llama acepta ser el rival. */
+    @PostMapping("/api/invitaciones/{token}/reto/{grupoId}")
+    public ResponseEntity<Void> aceptarReto(@PathVariable String token, @PathVariable Long grupoId) {
+        invitacionService.aceptarReto(token, grupoId);
+        return ResponseEntity.noContent().build();
+    }
 }

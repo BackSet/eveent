@@ -7,7 +7,8 @@ import type { Convocatoria, Deporte, Grupo, ModoCierreVotacion, ReglaEditable, V
 import { getApiErrorMessage } from "@/lib/constants";
 import { toDateTimeLocalValue } from "@/lib/dateUtils";
 import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
-import { datosDelUltimo, type DatosPartido } from "@/lib/datosPartido";
+import { conMisGrupos, datosDelUltimo, type DatosPartido } from "@/lib/datosPartido";
+import { enfrentamiento, equiposDe, esPublico, hayQueInvitar, quienParaGuardar, SIN_NADIE } from "@/lib/quienJuega";
 import { sugerirTitulo } from "@/lib/tituloPartido";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { VotacionShareDialog } from "@/components/votacion/VotacionShareDialog";
 import { PresetChips, chipClass } from "@/components/ui/preset-chips";
 import { BarraEnviar, CampoDeporte, CampoLugar, CampoPlazas, CampoTexto, Pregunta } from "@/components/crear/campos";
 import { ModosCrear } from "@/components/crear/ModosCrear";
+import { CampoGrupo, CampoQuienJuega } from "@/components/crear/QuienJuega";
 import { ReglasEditor } from "@/components/reglas/ReglasEditor";
 import { reglasParaGuardar } from "@/lib/reglas";
 
@@ -84,7 +86,8 @@ export default function PartidoRapidoPage() {
   const [lugar, setLugar] = useState("");
   const [cupo, setCupo] = useState(10);
   const [limite, setLimite] = useState<LimiteId>("none");
-  const [grupoId, setGrupoId] = useState<number | null>(null);
+  const [quien, setQuien] = useState(SIN_NADIE);
+  const grupoId = quien.grupo?.id ?? null;
   const [titulo, setTitulo] = useState("");
   const [reglas, setReglas] = useState<ReglaEditable[]>([]);
   const [saving, setSaving] = useState(false);
@@ -129,7 +132,7 @@ export default function PartidoRapidoPage() {
       setDeporteId((cur) => conocido?.id ?? (cur && data.some((d) => d.id === cur) ? cur : data[0]?.id ?? null));
       setLugar(datos.lugar ?? "");
       if (datos.cupoMaximo != null) setCupo(datos.cupoMaximo);
-      setGrupoId(suyos.find((g) => g.id === datos.grupoId)?.id ?? null);
+      setQuien(conMisGrupos(datos.quien, suyos));
       setTitulo(datos.titulo ?? "");
       if (datos.hora) {
         const [h, m] = datos.hora.split(":").map(Number);
@@ -225,13 +228,10 @@ export default function PartidoRapidoPage() {
         fechaHora: toDateTimeLocalValue(fecha) + ":00",
         fechaLimiteInscripcion: limiteFecha ? toDateTimeLocalValue(limiteFecha) + ":00" : null,
         lugar: lugar.trim() || null,
-        cupoMaximo: cupo,
         duracionEstimadaMinutos: 90,
         manejoExcedente: "LISTA_ESPERA",
         estado: "ABIERTA",
-        tipoInvitacion: grupoId ? "GRUPO" : "ABIERTA",
-        grupoId,
-        modoFormacion: "BALANCEADO",
+        ...quienParaGuardar(quien, cupo),
         reglas: reglasParaGuardar(reglas),
       });
       localStorage.setItem(LAST_SPORT_KEY, String(deporteId));
@@ -289,8 +289,13 @@ export default function PartidoRapidoPage() {
 
   const elegirModoHora = (modo: ModoHora) => {
     setModoHora(modo);
-    if (modo === "votar" && !grupoId && grupos.length === 1) setGrupoId(grupos[0].id);
+    if (modo === "votar" && !grupoId && grupos.length === 1) setQuien((q) => ({ ...q, grupo: { id: grupos[0].id, nombre: grupos[0].nombre } }));
   };
+
+  const contra = enfrentamiento({
+    modoFormacion: quien.grupo && quien.contraOtro ? "EQUIPOS_POR_GRUPO" : "BALANCEADO",
+    gruposEquipo: quien.grupo ? [quien.grupo, ...quien.rivales] : [],
+  });
 
   const cierreOptions: { id: CierreId; label: string }[] = [
     { id: "2h", label: "En 2 horas" },
@@ -304,7 +309,7 @@ export default function PartidoRapidoPage() {
     <div className="page-shell page-shell--narrow space-y-6">
       <SeoHead title="Crear partido" noindex canonicalPath="/convocatorias/rapido" />
       <PageHeader title="Crear partido" />
-      <ModosCrear datos={{ deporteId: deporteId ?? undefined, lugar, cupoMaximo: cupo, grupoId, titulo, fechaHora: cuandoElegido && fecha && !votar ? toDateTimeLocalValue(fecha) : undefined, hora }} />
+      <ModosCrear datos={{ deporteId: deporteId ?? undefined, lugar, cupoMaximo: cupo, quien, titulo, fechaHora: cuandoElegido && fecha && !votar ? toDateTimeLocalValue(fecha) : undefined, hora }} />
 
       {!listo && !error && <Skeleton className="h-72 w-full rounded-lg" />}
       <form onSubmit={publicar} noValidate className={listo || error ? "space-y-8" : "hidden"}>
@@ -453,14 +458,15 @@ export default function PartidoRapidoPage() {
         {desplegado ? (
           <>
             <CampoLugar valor={lugar} onChange={setLugar} sugerencias={lugares} />
-            <CampoPlazas valor={cupo} onChange={setCupo} />
+            {!votar && <CampoQuienJuega valor={quien} grupos={grupos} onChange={setQuien} />}
+            <CampoPlazas valor={cupo} onChange={setCupo} equipos={votar ? 1 : equiposDe(quien)} />
           </>
         ) : (
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-semibold">{escrito ? "El partido" : "Como tu último partido"}</h2>
               <p className="mt-0.5 break-words text-muted-foreground">
-                {[deporte?.nombre, lugar, cupo > 0 ? `${cupo} jugadores` : "Sin límite", grupos.find((g) => g.id === grupoId)?.nombre ?? (votar ? null : "Va cualquiera")]
+                {[deporte?.nombre, lugar, cupo > 0 ? `${cupo} jugadores` : "Sin límite", ...(votar ? [quien.grupo?.nombre] : [contra ?? quien.grupo?.nombre, esPublico(quien) ? "Público" : "Privado"])]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -471,23 +477,17 @@ export default function PartidoRapidoPage() {
           </div>
         )}
 
-        {grupos.length > 0 && (desplegado || (votar && !grupoId)) && (
-          <Pregunta titulo={votar ? "¿Qué grupo vota?" : "¿Quién puede ir?"}>
-            <select
-              aria-label={votar ? "Grupo que vota" : "Quién puede ir"}
-              value={grupoId ?? ""}
-              onChange={(e) => setGrupoId(e.target.value ? Number(e.target.value) : null)}
-              className="select-native h-11 w-full rounded-md border border-input pl-3 text-base"
-            >
-              <option value="">{votar ? "Elige un grupo" : "Cualquiera"}</option>
-              {grupos.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {votar ? g.nombre : `Solo el grupo ${g.nombre}`}
-                </option>
-              ))}
-            </select>
-            {votar && <FieldError message={grupoError} />}
-          </Pregunta>
+        {votar && grupos.length > 0 && (desplegado || !grupoId) && (
+          <div className="space-y-2">
+            <CampoGrupo
+              titulo="¿Qué grupo vota?"
+              valor={quien.grupo}
+              grupos={grupos}
+              vacio="Elige un grupo"
+              onChange={(grupo) => setQuien((q) => ({ ...q, grupo }))}
+            />
+            <FieldError message={grupoError} />
+          </div>
         )}
 
         {!votar && (
@@ -549,7 +549,11 @@ export default function PartidoRapidoPage() {
           }}
           convocatoriaId={created.id}
           titulo={created.titulo}
-          intro="Tu partido ya está publicado. Comparte el enlace o enseña el QR; no hace falta cuenta para apuntarse."
+          intro={
+            hayQueInvitar(quien)
+              ? quien.grupo ? "Tu partido ya está publicado. Mándale este enlace al rival." : "Tu partido ya está publicado. Solo entra quien reciba este enlace."
+              : "Tu partido ya está publicado. Comparte el enlace o enseña el QR."
+          }
         />
       )}
     </div>

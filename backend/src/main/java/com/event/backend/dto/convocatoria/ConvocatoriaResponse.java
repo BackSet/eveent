@@ -35,8 +35,14 @@ public class ConvocatoriaResponse {
     private Long grupoId;
     private String grupoNombre;
     private List<ConvocatoriaGrupoEquipoResponse> gruposEquipo;
+    /** En un partido entre grupos, true mientras falte el segundo. */
+    private Boolean faltaRival;
+    /** Grupos a los que se pidió jugar y no han contestado. Solo al ver un partido. */
+    private List<com.event.backend.dto.reto.RetoResponse.Opcion> rivalesPendientes;
     private Boolean puedeVer;
     private Boolean puedeInscribirse;
+    /** Lo organiza o tiene permiso para cambiarlo. */
+    private Boolean puedeGestionar;
     /** True si ya pasó la fecha límite para confirmar asistencia. */
     private Boolean inscripcionCerrada;
     /** true si es BORRADOR y la fecha/hora del evento ya no es publicable */

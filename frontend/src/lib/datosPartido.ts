@@ -1,11 +1,13 @@
-import type { Convocatoria } from "@/types";
+import type { Convocatoria, Grupo } from "@/types";
+import { esPublico, plazasTotales, quienDePartido, SIN_NADIE, type QuienJuega } from "@/lib/quienJuega";
 
 /** Lo que ya se sabe de un partido nuevo: lo escrito en otra forma de crearlo o lo del último partido. */
 export interface DatosPartido {
   deporteId?: number;
   lugar?: string;
+  /** Las de toda la cancha, también entre grupos. */
   cupoMaximo?: number;
-  grupoId?: number | null;
+  quien?: QuienJuega;
   titulo?: string;
   /** Solo si ya se eligió día. */
   fechaHora?: string;
@@ -16,17 +18,22 @@ export interface DatosPartido {
 /** Los datos del último partido que creó esta persona, para no volver a pedirlos. */
 export function datosDelUltimo(partidos: Convocatoria[], usuarioId?: number): DatosPartido | null {
   const ultimo = partidos
-    // Con equipos por grupo las plazas son de cada equipo: no valen para un partido normal.
-    .filter((c) => c.creadoPorId === usuarioId && c.modoFormacion !== "EQUIPOS_POR_GRUPO")
+    .filter((c) => c.creadoPorId === usuarioId)
     .reduce<Convocatoria | null>((a, b) => (a && a.id > b.id ? a : b), null);
   if (!ultimo) return null;
   return {
     deporteId: ultimo.deporteId,
     lugar: ultimo.lugar && ultimo.lugar !== "Por definir" ? ultimo.lugar : "",
-    cupoMaximo: ultimo.cupoMaximo ?? 0,
-    grupoId: ultimo.tipoInvitacion === "GRUPO" ? ultimo.grupoId : null,
+    cupoMaximo: plazasTotales(ultimo),
+    quien: quienDePartido(ultimo),
     hora: ultimo.fechaHora?.slice(11, 16),
   };
+}
+
+/** Quita el grupo si quien crea el partido ya no lo organiza. */
+export function conMisGrupos(quien: QuienJuega | undefined, organizo: Grupo[]): QuienJuega {
+  if (!quien) return SIN_NADIE;
+  return quien.grupo && !organizo.some((g) => g.id === quien.grupo!.id) ? { ...SIN_NADIE, publico: esPublico(quien) } : quien;
 }
 
 /** Hoy a esa hora o, si ya no da tiempo, mañana. */

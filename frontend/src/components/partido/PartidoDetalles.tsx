@@ -18,7 +18,8 @@ function quienPuedeEntrar(conv: Convocatoria): string {
     return conv.grupoNombre ? `Quienes están en ${conv.grupoNombre}` : "Quienes están en el grupo";
   }
   if (conv.tipoInvitacion === "MANUAL") return "Solo quien reciba invitación";
-  return `Cualquiera que juegue ${conv.deporteNombre?.toLowerCase() ?? "este deporte"}`;
+  if (conv.gruposEquipo?.length) return "Cualquiera. Cada grupo tiene prioridad en su equipo";
+  return conv.grupoNombre ? `Cualquiera. Prioridad para ${conv.grupoNombre}` : "Cualquiera";
 }
 
 /** Los datos del partido que no hacen falta a primera vista. */
@@ -34,7 +35,7 @@ export function PartidoDetalles({
   const datos: [string, string | null | undefined | false][] = [
     ["Hora del partido", conv.fechaHora && `${formatTime(conv.fechaHora)}${conv.fechaHoraFin ? ` a ${formatTime(conv.fechaHoraFin)}` : ""}`],
     ["Se confirma hasta", conv.fechaLimiteInscripcion && formatDateTime(conv.fechaLimiteInscripcion)],
-    ["Plazas", conv.modoFormacion === "EQUIPOS_POR_GRUPO" && conv.cupoMaximo ? `${conv.cupoMaximo} por equipo` : !conv.cupoMaximo && "Sin límite"],
+    ["Plazas", conv.modoFormacion === "EQUIPOS_POR_GRUPO" && conv.cupoMaximo ? `${conv.cupoMaximo} por grupo` : !conv.cupoMaximo && "Sin límite"],
     ["Tipo", conv.categoria && (CATEGORIAS[conv.categoria.toUpperCase()] ?? conv.categoria)],
     ["Quién puede ir", quienPuedeEntrar(conv)],
     ["Organiza", conv.creadoPorNombre],

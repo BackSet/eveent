@@ -8,7 +8,9 @@ import java.util.List;
 /** El cobro de un partido o, si aún no tiene, los grupos en los que se puede anotar. */
 @Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class CuentaPartidoResponse {
+    /** Null también si es de un grupo ajeno: entonces solo se sabe la cuota. */
     private CobroResponse cobro;
+    private BigDecimal cuota;
     /** Lo que se celebra en este partido. A nadie le llegan sus sorpresas. */
     private List<CobroResponse> celebraciones;
     private List<Opcion> grupos;

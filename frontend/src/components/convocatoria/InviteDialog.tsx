@@ -69,7 +69,7 @@ export function InviteDialog({ open, onOpenChange, convocatoriaId, titulo, intro
               <p className="text-sm text-muted-foreground">
                 {link.permiteSinRegistro
                   ? "Pueden apuntarse sin cuenta, con su nombre y teléfono."
-                  : "Como se juega por grupos, necesitan crear una cuenta."}
+                  : "Necesitan una cuenta porque juegan dos grupos."}
                 {link.grupoNombre &&
                   (link.unionDirecta
                     ? ` Quien se registre entra al grupo ${link.grupoNombre}.`

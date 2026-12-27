@@ -6,6 +6,7 @@ import { ConvocatoriaEstadoCell } from "@/components/ui/entity-badges";
 import { RsvpButtons, type Respuesta } from "@/components/partido/RsvpButtons";
 import { resumenPartido } from "@/lib/convocatoriaList";
 import { formatDia, formatTime } from "@/lib/formatDate";
+import { plazasTotales } from "@/lib/quienJuega";
 import { horaLlegada } from "@/lib/reglas";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,7 @@ export function MiRespuesta({ estado }: { estado?: string | null }) {
  * mientras falta contestar. Va dentro de `ListaPartidos`.
  */
 export function PartidoCard({ conv, onResponder, guardando, bloqueado, menu, accion, className }: PartidoCardProps) {
-  const cupo = conv.cupoMaximo ?? 0;
+  const cupo = plazasTotales(conv);
   const confirmados = conv.confirmados ?? 0;
   const completo = cupo > 0 && confirmados >= cupo;
   const abierto = conv.estado === "ABIERTA" || conv.estado === "EN_PROGRESO";

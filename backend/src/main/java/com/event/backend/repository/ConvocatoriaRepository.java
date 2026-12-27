@@ -29,6 +29,13 @@ public interface ConvocatoriaRepository extends JpaRepository<Convocatoria, Long
     @EntityGraph(value = "Convocatoria.withDeporteAndCreador")
     List<Convocatoria> findByEstadoAndFechaHoraBefore(EstadoConvocatoria estado, LocalDateTime fechaHora);
 
+    /** Bloquea el partido mientras se decide quién es el rival, para que no lo acepten dos grupos a la vez. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Convocatoria c WHERE c.id = :id")
+    Optional<Convocatoria> bloquear(@Param("id") Long id);
+
+    Optional<Convocatoria> findFirstByConfiguracionRecurrenteIdAndIdNotOrderByFechaHoraDesc(Long configuracionId, Long id);
+
     /** Partidos que una regla ya creó para un día, o que se abren a la hora en que se abriría el de ese día. */
     @Query("SELECT c.fechaHora FROM Convocatoria c WHERE c.configuracionRecurrente.id = :configuracionId "
             + "AND (c.fechaHora BETWEEN :desde AND :hasta OR c.fechaAperturaInscripcion = :apertura)")

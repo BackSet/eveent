@@ -1,7 +1,6 @@
 package com.event.backend.service;
 
 import com.event.backend.dto.convocatoria.ConvocatoriaGrupoEquipoResponse;
-import com.event.backend.exception.BusinessException;
 import com.event.backend.exception.NotFoundException;
 import com.event.backend.model.BandoConvocatoria;
 import com.event.backend.model.Convocatoria;
@@ -9,15 +8,11 @@ import com.event.backend.model.ConvocatoriaGrupoEquipo;
 import com.event.backend.model.Grupo;
 import com.event.backend.repository.BandoConvocatoriaRepository;
 import com.event.backend.repository.ConvocatoriaGrupoEquipoRepository;
-import com.event.backend.repository.GrupoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -25,64 +20,49 @@ import java.util.Set;
 public class ConvocatoriaGrupoEquipoService {
 
     private final ConvocatoriaGrupoEquipoRepository repository;
-    private final GrupoRepository grupoRepository;
     private final BandoConvocatoriaRepository bandoRepository;
 
-    @Transactional(readOnly = true)
-    public List<Long> findGrupoIds(Long convocatoriaId) {
-        return repository.findGrupoIdsByConvocatoriaId(convocatoriaId);
+    /**
+     * Da su equipo a un grupo. El cupo de cada equipo es convocatorias.cupo_maximo (fuente única) y la espera es
+     * indefinida, por eso la tabla puente no guarda cupos.
+     */
+    public void agregar(Convocatoria convocatoria, Grupo grupo) {
+        int orden = repository.findByConvocatoriaIdOrderByOrdenAsc(convocatoria.getId()).stream()
+                .mapToInt(ConvocatoriaGrupoEquipo::getOrden).max().orElse(-1) + 1;
+        BandoConvocatoria equipo = bandoRepository.save(BandoConvocatoria.builder()
+                .convocatoria(convocatoria)
+                .nombre(grupo.getNombre())
+                .build());
+        repository.saveAndFlush(ConvocatoriaGrupoEquipo.builder()
+                .convocatoria(convocatoria)
+                .grupo(grupo)
+                .equipo(equipo)
+                .nombreEquipo(grupo.getNombre())
+                .orden(orden)
+                .build());
     }
 
-    public List<ConvocatoriaGrupoEquipo> syncForConvocatoria(
-            Convocatoria convocatoria,
-            List<Long> grupoIds
-    ) {
-        List<Long> normalizedGrupoIds = normalizeGrupoIds(grupoIds);
-        validateMinGroups(normalizedGrupoIds);
-
-        clearForConvocatoria(convocatoria.getId());
-
-        // El cupo de titulares por equipo es convocatorias.cupo_maximo (fuente única).
-        // La espera es indefinida, por eso la tabla puente no guarda cupos.
-        List<ConvocatoriaGrupoEquipo> relaciones = new ArrayList<>();
-        for (int i = 0; i < normalizedGrupoIds.size(); i++) {
-            Long grupoId = normalizedGrupoIds.get(i);
-            Grupo grupo = grupoRepository.findById(grupoId)
-                    .orElseThrow(() -> new NotFoundException("Grupo no encontrado con id: " + grupoId));
-            String nombreEquipo = grupo.getNombre();
-            BandoConvocatoria equipo = bandoRepository.save(BandoConvocatoria.builder()
-                    .convocatoria(convocatoria)
-                    .nombre(nombreEquipo)
-                    .build());
-
-            relaciones.add(repository.save(ConvocatoriaGrupoEquipo.builder()
-                    .convocatoria(convocatoria)
-                    .grupo(grupo)
-                    .equipo(equipo)
-                    .nombreEquipo(nombreEquipo)
-                    .orden(i)
-                    .build()));
-        }
-        return relaciones;
-    }
-
-    public void assertHasEnoughGroups(Long convocatoriaId) {
-        if (repository.countByConvocatoriaId(convocatoriaId) < 2) {
-            throw new BusinessException("Una convocatoria por grupos debe tener minimo 2 grupos participantes.");
-        }
-    }
-
-    public void clearForConvocatoria(Long convocatoriaId) {
-        List<ConvocatoriaGrupoEquipo> relaciones = repository.findByConvocatoriaIdOrderByOrdenAsc(convocatoriaId);
-        if (relaciones.isEmpty()) {
-            return;
-        }
-        List<BandoConvocatoria> equipos = relaciones.stream()
-                .map(ConvocatoriaGrupoEquipo::getEquipo)
-                .toList();
-        repository.deleteAll(relaciones);
+    /** Saca al grupo del partido. Su equipo sigue ahí hasta que se quite a la gente y se llame a borrarEquipo. */
+    public Long quitar(Long convocatoriaId, Long grupoId) {
+        ConvocatoriaGrupoEquipo relacion = repository.findByConvocatoriaIdOrderByOrdenAsc(convocatoriaId).stream()
+                .filter(r -> r.getGrupo().getId().equals(grupoId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Ese grupo no está en este partido."));
+        Long equipoId = relacion.getEquipo().getId();
+        repository.delete(relacion);
         repository.flush();
-        bandoRepository.deleteAll(equipos);
+        return equipoId;
+    }
+
+    public void borrarEquipo(Long equipoId) {
+        bandoRepository.deleteById(equipoId);
+    }
+
+    /** Quita todos los equipos del partido, también los del balanceo. Antes hay que sacar a la gente de ellos. */
+    public void quitarTodos(Long convocatoriaId) {
+        repository.deleteAll(repository.findByConvocatoriaIdOrderByOrdenAsc(convocatoriaId));
+        repository.flush();
+        bandoRepository.deleteAll(bandoRepository.findByConvocatoriaId(convocatoriaId));
     }
 
     @Transactional(readOnly = true)
@@ -90,28 +70,6 @@ public class ConvocatoriaGrupoEquipoService {
         return repository.findByConvocatoriaIdOrderByOrdenAsc(convocatoriaId).stream()
                 .map(this::toResponse)
                 .toList();
-    }
-
-    private List<Long> normalizeGrupoIds(List<Long> grupoIds) {
-        if (grupoIds == null) {
-            return List.of();
-        }
-        Set<Long> unique = new LinkedHashSet<>();
-        for (Long grupoId : grupoIds) {
-            if (grupoId == null) {
-                continue;
-            }
-            if (!unique.add(grupoId)) {
-                throw new BusinessException("Un grupo no puede repetirse en la misma convocatoria.");
-            }
-        }
-        return new ArrayList<>(unique);
-    }
-
-    private void validateMinGroups(List<Long> grupoIds) {
-        if (grupoIds.size() < 2) {
-            throw new BusinessException("Una convocatoria por grupos debe tener minimo 2 grupos participantes.");
-        }
     }
 
     private ConvocatoriaGrupoEquipoResponse toResponse(ConvocatoriaGrupoEquipo relacion) {

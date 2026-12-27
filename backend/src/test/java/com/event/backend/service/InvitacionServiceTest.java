@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -43,6 +44,8 @@ class InvitacionServiceTest {
     @Mock ReglaService reglaService;
     @Mock AvisoService avisoService;
     @Mock CajaService cajaService;
+    @Mock RetoService retoService;
+    @Spy CupoService cupoService = new CupoService(null, null);
 
     @InjectMocks InvitacionService service;
 
@@ -60,6 +63,7 @@ class InvitacionServiceTest {
                 .estado(EstadoConvocatoria.ABIERTA)
                 .fechaHora(LocalDateTime.now().plusDays(2))
                 .creadoPor(organizador)
+                .tipoInvitacion(TipoInvitacion.GRUPO)
                 .grupo(grupo)
                 .cupoMaximo(10)
                 .build();

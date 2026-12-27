@@ -35,7 +35,7 @@ export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
   const cobro = cuenta?.cobro;
   if (!cuenta) return null;
   const celebraciones = cuenta.celebraciones ?? [];
-  const conCancha = !!cobro || cuenta.grupos.length > 0;
+  const conCancha = !!cobro || !!cuenta.cuota || cuenta.grupos.length > 0;
   if (!conCancha && celebraciones.length === 0 && cumples.length === 0) return null;
 
   // Solo suma lo que le toca a quien mira: así sabe cuánto llevar.
@@ -71,6 +71,10 @@ export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
             </>
           )}
         </div>
+      ) : cuenta.cuota ? (
+        <p>
+          <span className="marcador text-xl">{formatDinero(cuenta.cuota)}</span> por persona
+        </p>
       ) : (
         cuenta.grupos.length > 0 && (
           <Button variant="outline" onClick={() => setAbierto(true)}>

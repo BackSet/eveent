@@ -34,6 +34,7 @@ public class AsistenciaService {
     private final UsuarioPosicionRepository usuarioPosicionRepository;
     private final ConvocatoriaAccessService convocatoriaAccessService;
     private final AutoAceptacionService autoAceptacionService;
+    private final CupoService cupoService;
     private final ConvocatoriaGrupoEquipoRepository convocatoriaGrupoEquipoRepository;
     private final ReglaPosicionEquipoRepository reglaPosicionEquipoRepository;
 
@@ -126,20 +127,6 @@ public class AsistenciaService {
         return response;
     }
 
-    private EstadoAsistencia evaluateEstadoWithCupo(Convocatoria conv, EstadoAsistencia requestedEstado) {
-        if (requestedEstado == EstadoAsistencia.ASISTIRE) {
-            if (conv.getCupoMaximo() != null && conv.getCupoMaximo() > 0) {
-                long countAsistire = asistenciaRepository.countByConvocatoriaIdAndEstado(conv.getId(), EstadoAsistencia.ASISTIRE);
-                if (countAsistire >= conv.getCupoMaximo()) {
-                    if ("LISTA_ESPERA".equals(conv.getManejoExcedente())) {
-                        return EstadoAsistencia.LISTA_ESPERA;
-                    }
-                }
-            }
-        }
-        return requestedEstado;
-    }
-
     private void checkSuspension(Usuario usuario) {
         if (usuario != null && usuario.getFechaFinSuspension() != null && usuario.getFechaFinSuspension().isAfter(LocalDateTime.now())) {
             throw new BusinessException("No puedes registrar asistencia ya que te encuentras suspendido hasta " + 
@@ -173,14 +160,13 @@ public class AsistenciaService {
             EstadoAsistencia requestedEstado = request.getEstado() != null 
                     ? EstadoAsistencia.valueOf(request.getEstado()) 
                     : EstadoAsistencia.ASISTIRE;
-            EstadoAsistencia finalEstado = evaluateEstadoWithCupo(convocatoria, requestedEstado);
 
             Asistencia.AsistenciaBuilder builder = Asistencia.builder()
                     .convocatoria(convocatoria)
                     .usuario(null)
                     .nombreExterno(request.getNombreExterno().trim())
                     .invitadoPor(usuario)
-                    .estado(finalEstado)
+                    .estado(requestedEstado)
                     .fechaRespuesta(LocalDateTime.now());
 
             if (request.getPosicionPreferidaId() != null) {
@@ -207,6 +193,7 @@ public class AsistenciaService {
                 selectedPos.add(asistencia.getPosicionPreferida());
             }
             asistencia.setPosicionesPreferidas(selectedPos);
+            if (requestedEstado == EstadoAsistencia.ASISTIRE) cupoService.darPlaza(asistencia);
             asistencia = asistenciaRepository.save(asistencia);
             
             AsistenciaResponse response = asistenciaMapper.toResponse(asistencia);
@@ -225,27 +212,19 @@ public class AsistenciaService {
             Asistencia asistencia = existing.get();
             if (request.getEstado() != null) {
                 EstadoAsistencia requestedEstado = EstadoAsistencia.valueOf(request.getEstado());
-                EstadoAsistencia oldEstado = asistencia.getEstado();
-                Long oldBandoId = asistencia.getBando() != null ? asistencia.getBando().getId() : null;
-                TipoConfirmacion oldTipo = asistencia.getTipoConfirmacion();
+                // Quien ya va o espera conserva su turno aunque vuelva a responder.
+                boolean yaEstaba = isAttending(asistencia.getEstado());
                 if (requestedEstado == EstadoAsistencia.ASISTIRE) {
-                    if (!isAttending(asistencia.getEstado())) {
+                    if (!yaEstaba) {
                         assertPuedeSumarse(convocatoria, usuario.getId());
+                        asistencia.setFechaRespuesta(LocalDateTime.now());
                     }
-                    if (isGroupFormation(asistencia.getConvocatoria())) {
-                        confirmarAsistenciaPorGrupo(asistencia, requestedEstado);
-                    } else if (asistencia.getEstado() != EstadoAsistencia.ASISTIRE) {
-                        asistencia.setEstado(evaluateEstadoWithCupo(asistencia.getConvocatoria(), requestedEstado));
-                    } else {
-                        asistencia.setEstado(requestedEstado);
-                    }
+                    if (asistencia.getEstado() != EstadoAsistencia.ASISTIRE) cupoService.darPlaza(asistencia);
                 } else {
-                    asistencia.setEstado(requestedEstado);
-                    clearGroupAssignmentIfNeeded(asistencia);
-                    promoteAfterLeaving(oldEstado, oldTipo, asistencia.getConvocatoria().getId(), oldBandoId);
+                    asistencia.setFechaRespuesta(LocalDateTime.now());
+                    asistencia = salir(asistencia, requestedEstado);
                 }
             }
-            asistencia.setFechaRespuesta(LocalDateTime.now());
             
             java.util.List<PosicionesDeporte> selectedPos = new java.util.ArrayList<>();
             if (request.getPosicionesPreferidasIds() != null && !request.getPosicionesPreferidasIds().isEmpty()) {
@@ -274,12 +253,11 @@ public class AsistenciaService {
         if (isAttending(requestedEstado)) {
             assertPuedeSumarse(convocatoria, usuario.getId());
         }
-        EstadoAsistencia finalEstado = evaluateEstadoWithCupo(convocatoria, requestedEstado);
 
         Asistencia.AsistenciaBuilder builder = Asistencia.builder()
                 .convocatoria(convocatoria)
                 .usuario(usuario)
-                .estado(finalEstado);
+                .estado(requestedEstado);
 
         if (request.getPosicionPreferidaId() != null) {
             PosicionesDeporte posicion = posicionRepository.findById(request.getPosicionPreferidaId())
@@ -305,6 +283,10 @@ public class AsistenciaService {
             selectedPos.add(asistencia.getPosicionPreferida());
         }
         asistencia.setPosicionesPreferidas(selectedPos);
+        if (requestedEstado == EstadoAsistencia.ASISTIRE) {
+            asistencia.setFechaRespuesta(LocalDateTime.now());
+            cupoService.darPlaza(asistencia);
+        }
         if (request.getEstado() == null
                 && autoAceptacionService.matches(usuario, convocatoria.getFechaHora(), LocalDateTime.now())) {
             autoAceptacionService.enrichAsistenciaForAutoAccept(asistencia, usuario);
@@ -312,9 +294,6 @@ public class AsistenciaService {
                 && EstadoAsistencia.valueOf(request.getEstado()) == EstadoAsistencia.ASISTIRE
                 && autoAceptacionService.matches(usuario, convocatoria.getFechaHora(), LocalDateTime.now())) {
             autoAceptacionService.enrichAsistenciaForAutoAccept(asistencia, usuario);
-        }
-        if (isGroupFormation(convocatoria) && asistencia.getEstado() == EstadoAsistencia.ASISTIRE) {
-            confirmarAsistenciaPorGrupo(asistencia, EstadoAsistencia.ASISTIRE);
         }
         asistencia = asistenciaRepository.save(asistencia);
         
@@ -349,7 +328,7 @@ public class AsistenciaService {
         boolean isHost = asistencia.getInvitadoPor() != null && asistencia.getInvitadoPor().getId().equals(currentUserId);
 
         if (!isOwner && !isHost
-                && !convocatoriaAccessService.canManageAttendance(asistencia.getConvocatoria(), currentUserId)) {
+                && !convocatoriaAccessService.canManageAsistencia(asistencia, currentUserId)) {
             throw new ForbiddenException("No tienes permiso para editar esta asistencia");
         }
 
@@ -365,38 +344,21 @@ public class AsistenciaService {
         }
 
         if (newEstado != null) {
-            boolean isOldAttending = (oldEstado == EstadoAsistencia.ASISTIRE || oldEstado == EstadoAsistencia.LISTA_ESPERA);
-            boolean isNewAttending = (newEstado == EstadoAsistencia.ASISTIRE || newEstado == EstadoAsistencia.LISTA_ESPERA);
-
-            Long oldBandoId = asistencia.getBando() != null ? asistencia.getBando().getId() : null;
-            TipoConfirmacion oldTipo = asistencia.getTipoConfirmacion();
-
-            if (isNewAttending && !isOldAttending) {
-                assertPuedeSumarse(asistencia.getConvocatoria(), currentUserId);
-            }
-
-            if (isGroupFormation(asistencia.getConvocatoria()) && newEstado == EstadoAsistencia.ASISTIRE) {
-                confirmarAsistenciaPorGrupo(asistencia, newEstado);
-                if (oldTipo == TipoConfirmacion.TITULAR
-                        && oldBandoId != null
-                        && !oldBandoId.equals(asistencia.getBando() != null ? asistencia.getBando().getId() : null)) {
-                    promoverSiguienteEnEspera(oldBandoId, asistencia.getConvocatoria().getId());
+            boolean iba = isAttending(oldEstado);
+            if (isAttending(newEstado)) {
+                if (!iba) {
+                    assertPuedeSumarse(asistencia.getConvocatoria(), currentUserId);
+                    asistencia.setFechaRespuesta(LocalDateTime.now());
                 }
-            } else if (isNewAttending && isOldAttending) {
-                newEstado = oldEstado;
-            } else if (newEstado == EstadoAsistencia.ASISTIRE && !isOldAttending) {
-                Convocatoria conv = asistencia.getConvocatoria();
-                newEstado = evaluateEstadoWithCupo(conv, newEstado);
-                asistencia.setFechaRespuesta(LocalDateTime.now());
+                boolean pideEspera = newEstado == EstadoAsistencia.LISTA_ESPERA && !isGroupFormation(asistencia.getConvocatoria());
+                if (!iba && pideEspera) {
+                    asistencia.setEstado(EstadoAsistencia.LISTA_ESPERA);
+                } else if (!iba || (oldEstado == EstadoAsistencia.LISTA_ESPERA && newEstado == EstadoAsistencia.ASISTIRE)) {
+                    cupoService.darPlaza(asistencia);
+                }
             } else if (newEstado != oldEstado) {
                 asistencia.setFechaRespuesta(LocalDateTime.now());
-            }
-            if (!isGroupFormation(asistencia.getConvocatoria()) || newEstado != EstadoAsistencia.ASISTIRE) {
-                asistencia.setEstado(newEstado);
-            }
-            if (!isNewAttending) {
-                clearGroupAssignmentIfNeeded(asistencia);
-                promoteAfterLeaving(oldEstado, oldTipo, asistencia.getConvocatoria().getId(), oldBandoId);
+                asistencia = salir(asistencia, newEstado);
             }
         }
 
@@ -425,13 +387,8 @@ public class AsistenciaService {
 
         if (request.getBandoId() != null) {
             if (isGroupFormation(asistencia.getConvocatoria()) && asistencia.getUsuario() != null) {
-                ConvocatoriaGrupoEquipo relacion = resolverEquipoDelUsuario(
-                        asistencia.getConvocatoria(), asistencia.getUsuario());
-                if (!relacion.getEquipo().getId().equals(request.getBandoId())) {
-                    throw new BusinessException("Un jugador no puede quedar en el equipo de otro grupo.");
-                }
-            }
-            if (request.getBandoId() <= 0) {
+                cambiarDeEquipo(asistencia, request.getBandoId());
+            } else if (request.getBandoId() <= 0) {
                 asistencia.setBando(null);
             } else {
                 BandoConvocatoria bando = bandoRepository.findById(request.getBandoId())
@@ -442,13 +399,6 @@ public class AsistenciaService {
 
         asistencia = asistenciaRepository.save(asistencia);
 
-        if (!isGroupFormation(asistencia.getConvocatoria())
-                && oldEstado == EstadoAsistencia.ASISTIRE
-                && newEstado != null
-                && newEstado != EstadoAsistencia.ASISTIRE) {
-            promoteFromWaitlist(asistencia.getConvocatoria().getId());
-        }
-
         AsistenciaResponse response = asistenciaMapper.toResponse(asistencia);
         if (asistencia.getConvocatoria().getDeporte() != null) {
             List<AsistenciaResponse> list = new java.util.ArrayList<>(List.of(response));
@@ -456,6 +406,29 @@ public class AsistenciaService {
             response = list.get(0);
         }
         return response;
+    }
+
+    /** Cada quien juega con su grupo. A la gente de fuera se la puede pasar al otro equipo si queda sitio. */
+    private void cambiarDeEquipo(Asistencia asistencia, Long bandoId) {
+        Convocatoria convocatoria = asistencia.getConvocatoria();
+        Long actual = asistencia.getBando() != null ? asistencia.getBando().getId() : null;
+        if (bandoId.equals(actual)) return;
+        if (cupoService.equipoPropio(convocatoria, asistencia.getUsuario()) != null) {
+            throw new BusinessException("Un jugador no puede quedar en el equipo de otro grupo.");
+        }
+        BandoConvocatoria destino = convocatoriaGrupoEquipoRepository.findByConvocatoriaIdOrderByOrdenAsc(convocatoria.getId()).stream()
+                .map(ConvocatoriaGrupoEquipo::getEquipo)
+                .filter(e -> e.getId().equals(bandoId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Bando no encontrado con id: " + bandoId));
+        if (asistencia.getEstado() != EstadoAsistencia.ASISTIRE) throw new BusinessException("Esta persona no tiene plaza en el partido.");
+        if (asistenciaRepository.countByConvocatoriaIdAndBandoIdAndTipoConfirmacion(convocatoria.getId(), bandoId, TipoConfirmacion.TITULAR)
+                >= cupoTitularesPorEquipo(convocatoria)) {
+            throw new BusinessException("Ese equipo ya está completo.");
+        }
+        asistencia.setBando(destino);
+        asistenciaRepository.save(asistencia);
+        cupoService.ocuparPlazaLibre(convocatoria, actual);
     }
 
     public void delete(Long id) {
@@ -470,22 +443,12 @@ public class AsistenciaService {
         boolean isHost = asistencia.getInvitadoPor() != null && asistencia.getInvitadoPor().getId().equals(currentUserId);
 
         if (!isOwner && !isHost
-                && !convocatoriaAccessService.canManageAttendance(asistencia.getConvocatoria(), currentUserId)) {
+                && !convocatoriaAccessService.canManageAsistencia(asistencia, currentUserId)) {
             throw new ForbiddenException("No tienes permiso para eliminar esta asistencia");
         }
 
-        EstadoAsistencia estado = asistencia.getEstado();
-        Long convocatoriaId = asistencia.getConvocatoria().getId();
-        Long bandoId = asistencia.getBando() != null ? asistencia.getBando().getId() : null;
-        TipoConfirmacion tipoConfirmacion = asistencia.getTipoConfirmacion();
-
         asistenciaRepository.deleteById(id);
-
-        if (isGroupFormation(asistencia.getConvocatoria()) && tipoConfirmacion == TipoConfirmacion.TITULAR && bandoId != null) {
-            promoverSiguienteEnEspera(bandoId, convocatoriaId);
-        } else if (estado == EstadoAsistencia.ASISTIRE) {
-            promoteFromWaitlist(convocatoriaId);
-        }
+        alBorrar(asistencia);
     }
 
     // ── Invitaciones por enlace ─────────────────────────────────────────
@@ -505,7 +468,7 @@ public class AsistenciaService {
         if (isGroupFormation(convocatoria)) {
             throw new BusinessException("Esta convocatoria se juega por grupos: para apuntarte necesitas una cuenta.");
         }
-        EstadoAsistencia estado = evaluarCupoParaNuevo(convocatoria);
+        assertQuedaSitio(convocatoria);
         Asistencia asistencia = Asistencia.builder()
                 .convocatoria(convocatoria)
                 .usuario(null)
@@ -514,21 +477,17 @@ public class AsistenciaService {
                 .codigoCancelacionHash(codigoHash)
                 .invitadoPor(invitacion.getCreadoPor())
                 .invitacion(invitacion)
-                .estado(estado)
                 .fechaRespuesta(now)
                 .build();
+        cupoService.darPlaza(asistencia);
         return asistenciaRepository.save(asistencia);
     }
 
     /** El invitado externo cancela su plaza; se promueve la lista de espera. */
     public void cancelarInvitadoExterno(Asistencia asistencia) {
         ConvocatoriaScheduleHelper.assertConvocatoriaActiveForSideEffects(asistencia.getConvocatoria(), LocalDateTime.now());
-        EstadoAsistencia estado = asistencia.getEstado();
-        Long convocatoriaId = asistencia.getConvocatoria().getId();
         asistenciaRepository.delete(asistencia);
-        if (estado == EstadoAsistencia.ASISTIRE) {
-            promoteFromWaitlist(convocatoriaId);
-        }
+        alBorrar(asistencia);
     }
 
     /**
@@ -556,16 +515,13 @@ public class AsistenciaService {
             asistencia = Asistencia.builder()
                     .convocatoria(convocatoria)
                     .usuario(usuario)
-                    .invitacion(invitacion)
                     .estado(EstadoAsistencia.PENDIENTE)
                     .build();
         }
+        if (asistencia.getInvitacion() == null) asistencia.setInvitacion(invitacion);
+        if (!isGroupFormation(convocatoria)) assertQuedaSitio(convocatoria);
         asistencia.setFechaRespuesta(now);
-        if (isGroupFormation(convocatoria)) {
-            confirmarAsistenciaPorGrupo(asistencia, EstadoAsistencia.ASISTIRE);
-        } else {
-            asistencia.setEstado(evaluarCupoParaNuevo(convocatoria));
-        }
+        cupoService.darPlaza(asistencia);
         if (autoAceptacionService.matches(usuario, convocatoria.getFechaHora(), now)) {
             autoAceptacionService.enrichAsistenciaForAutoAccept(asistencia, usuario);
         }
@@ -573,16 +529,13 @@ public class AsistenciaService {
         return toResponseWithPositions(asistencia);
     }
 
-    /** Cupo para alguien nuevo: titular, lista de espera o rechazo si está lleno y no hay lista de espera. */
-    private EstadoAsistencia evaluarCupoParaNuevo(Convocatoria convocatoria) {
-        EstadoAsistencia estado = evaluateEstadoWithCupo(convocatoria, EstadoAsistencia.ASISTIRE);
-        if (estado == EstadoAsistencia.ASISTIRE && convocatoria.getCupoMaximo() != null && convocatoria.getCupoMaximo() > 0) {
-            long confirmados = asistenciaRepository.countByConvocatoriaIdAndEstado(convocatoria.getId(), EstadoAsistencia.ASISTIRE);
-            if (confirmados >= convocatoria.getCupoMaximo()) {
-                throw new BusinessException("La convocatoria está completa.");
-            }
+    /** Por enlace no se entra si está lleno y no hay lista de espera. */
+    private void assertQuedaSitio(Convocatoria convocatoria) {
+        int cupo = convocatoria.getCupoMaximo() != null ? convocatoria.getCupoMaximo() : 0;
+        if (cupo > 0 && !"LISTA_ESPERA".equals(convocatoria.getManejoExcedente())
+                && asistenciaRepository.countByConvocatoriaIdAndEstado(convocatoria.getId(), EstadoAsistencia.ASISTIRE) >= cupo) {
+            throw new BusinessException("La convocatoria está completa.");
         }
-        return estado;
     }
 
     private AsistenciaResponse toResponseWithPositions(Asistencia asistencia) {
@@ -600,32 +553,6 @@ public class AsistenciaService {
         if (auth == null) return false;
         return auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals(authority));
-    }
-
-    private void promoteFromWaitlist(Long convocatoriaId) {
-        List<Asistencia> waitlist = asistenciaRepository.findByConvocatoriaIdAndEstado(convocatoriaId, EstadoAsistencia.LISTA_ESPERA);
-        if (!waitlist.isEmpty()) {
-            Asistencia first = waitlist.get(0);
-            first.setEstado(EstadoAsistencia.ASISTIRE);
-            first.setFechaRespuesta(LocalDateTime.now());
-            asistenciaRepository.save(first);
-        }
-    }
-
-    private void promoverSiguienteEnEspera(Long bandoId, Long convocatoriaId) {
-        if (bandoId == null) {
-            return;
-        }
-        List<Asistencia> waitlist = asistenciaRepository
-                .findByConvocatoriaIdAndBandoIdAndTipoConfirmacionOrderByFechaRespuestaAsc(
-                        convocatoriaId, bandoId, TipoConfirmacion.ESPERA);
-        if (!waitlist.isEmpty()) {
-            Asistencia first = waitlist.get(0);
-            first.setEstado(EstadoAsistencia.ASISTIRE);
-            first.setTipoConfirmacion(TipoConfirmacion.TITULAR);
-            first.setFechaRespuesta(LocalDateTime.now());
-            asistenciaRepository.save(first);
-        }
     }
 
     // ── Votaciones de horario ───────────────────────────────────────────
@@ -691,6 +618,33 @@ public class AsistenciaService {
         asistenciaRepository.saveAll(nuevas);
     }
 
+    /**
+     * Invita a quien todavía no esté en el partido y confirma a quien tenga la disponibilidad automática.
+     * Quien llama comprueba los permisos. No usa la sesión: también lo llama el generador de partidos.
+     *
+     * @return a cuánta gente nueva se ha invitado
+     */
+    public int invitar(Convocatoria convocatoria, java.util.Collection<Usuario> gente) {
+        Set<Long> yaEstan = asistenciaRepository.findByConvocatoriaId(convocatoria.getId()).stream()
+                .filter(a -> a.getUsuario() != null)
+                .map(a -> a.getUsuario().getId())
+                .collect(Collectors.toSet());
+        int nuevos = 0;
+        for (Usuario usuario : gente) {
+            if (!yaEstan.add(usuario.getId())) continue;
+            Asistencia asistencia = Asistencia.builder()
+                    .convocatoria(convocatoria)
+                    .usuario(usuario)
+                    .estado(EstadoAsistencia.PENDIENTE)
+                    .build();
+            autoAceptacionService.enrichAsistenciaForAutoAccept(asistencia, usuario);
+            // De una en una: cada plaza que se da cuenta para la siguiente.
+            asistenciaRepository.save(asistencia);
+            nuevos++;
+        }
+        return nuevos;
+    }
+
     public List<AsistenciaResponse> bulkInvite(Long convocatoriaId, List<Long> usuarioIds) {
         Convocatoria convocatoria = convocatoriaRepository.findById(convocatoriaId)
                 .orElseThrow(() -> new NotFoundException("Convocatoria no encontrada"));
@@ -701,33 +655,7 @@ public class AsistenciaService {
             throw new ForbiddenException("No tienes permiso para invitar jugadores a esta convocatoria.");
         }
 
-        List<Asistencia> existing = asistenciaRepository.findByConvocatoriaId(convocatoriaId);
-        Set<Long> existingUserIds = existing.stream()
-                .filter(a -> a.getUsuario() != null)
-                .map(a -> a.getUsuario().getId())
-                .collect(Collectors.toSet());
-
-        List<Long> newIds = usuarioIds.stream().filter(uid -> !existingUserIds.contains(uid)).toList();
-        if (newIds.isEmpty()) return List.of();
-
-        List<Usuario> users = usuarioRepository.findAllById(newIds);
-
-        List<Asistencia> newAsistencias = users.stream()
-                .map(usuario -> {
-                    Asistencia asistencia = Asistencia.builder()
-                            .convocatoria(convocatoria)
-                            .usuario(usuario)
-                            .estado(EstadoAsistencia.PENDIENTE)
-                            .build();
-                    autoAceptacionService.enrichAsistenciaForAutoAccept(asistencia, usuario);
-                    if (isGroupFormation(convocatoria) && asistencia.getEstado() == EstadoAsistencia.ASISTIRE) {
-                        confirmarAsistenciaPorGrupo(asistencia, EstadoAsistencia.ASISTIRE);
-                    }
-                    return asistencia;
-                })
-                .toList();
-
-        asistenciaRepository.saveAll(newAsistencias);
+        if (invitar(convocatoria, usuarioRepository.findAllById(usuarioIds)) == 0) return List.of();
 
         List<Asistencia> all = asistenciaRepository.findByConvocatoriaId(convocatoriaId);
         List<AsistenciaResponse> responses = all.stream()
@@ -755,7 +683,7 @@ public class AsistenciaService {
             boolean isOwner = a.getUsuario() != null && a.getUsuario().getId().equals(currentUserId);
             boolean isHost = a.getInvitadoPor() != null && a.getInvitadoPor().getId().equals(currentUserId);
             if (!isOwner && !isHost
-                    && !convocatoriaAccessService.canManageAttendance(a.getConvocatoria(), currentUserId)) {
+                    && !convocatoriaAccessService.canManageAsistencia(a, currentUserId)) {
                 throw new ForbiddenException("No tienes permiso para eliminar esta asistencia: " + a.getId());
             }
         }
@@ -763,52 +691,8 @@ public class AsistenciaService {
         asistenciaRepository.deleteAll(asistencias);
         
         for (Asistencia a : asistencias) {
-            if (isGroupFormation(a.getConvocatoria()) && a.getTipoConfirmacion() == TipoConfirmacion.TITULAR && a.getBando() != null) {
-                promoverSiguienteEnEspera(a.getBando().getId(), a.getConvocatoria().getId());
-            } else if (a.getEstado() == EstadoAsistencia.ASISTIRE) {
-                promoteFromWaitlist(a.getConvocatoria().getId());
-            }
+            alBorrar(a);
         }
-    }
-
-    private void confirmarAsistenciaPorGrupo(Asistencia asistencia, EstadoAsistencia requestedEstado) {
-        if (!isGroupFormation(asistencia.getConvocatoria()) || requestedEstado != EstadoAsistencia.ASISTIRE) {
-            return;
-        }
-        if (asistencia.getUsuario() == null) {
-            throw new BusinessException("Los invitados externos no pueden confirmar en convocatorias por grupos.");
-        }
-
-        ConvocatoriaGrupoEquipo relacion = resolverEquipoDelUsuario(asistencia.getConvocatoria(), asistencia.getUsuario());
-        TipoConfirmacion tipoConfirmacion = calcularTipoConfirmacion(asistencia, relacion);
-        asistencia.setBando(relacion.getEquipo());
-        asistencia.setTipoConfirmacion(tipoConfirmacion);
-        asistencia.setEstado(tipoConfirmacion == TipoConfirmacion.TITULAR
-                ? EstadoAsistencia.ASISTIRE
-                : EstadoAsistencia.LISTA_ESPERA);
-        asistencia.setFechaRespuesta(LocalDateTime.now());
-    }
-
-    private ConvocatoriaGrupoEquipo resolverEquipoDelUsuario(Convocatoria convocatoria, Usuario usuario) {
-        return convocatoriaGrupoEquipoRepository.findParticipatingGroupForUser(convocatoria.getId(), usuario.getId())
-                .orElseThrow(() -> new BusinessException(
-                        "No perteneces a ningun grupo participante de esta convocatoria."));
-    }
-
-    private TipoConfirmacion calcularTipoConfirmacion(Asistencia asistencia, ConvocatoriaGrupoEquipo relacion) {
-        // Fuente única del cupo de titulares por equipo: convocatorias.cupo_maximo. Espera indefinida.
-        int cupo = cupoTitularesPorEquipo(relacion.getConvocatoria());
-        long titulares = asistenciaRepository.countByConvocatoriaIdAndBandoIdAndTipoConfirmacion(
-                relacion.getConvocatoria().getId(),
-                relacion.getEquipo().getId(),
-                TipoConfirmacion.TITULAR);
-        if (asistencia.getId() != null
-                && asistencia.getBando() != null
-                && asistencia.getBando().getId().equals(relacion.getEquipo().getId())
-                && asistencia.getTipoConfirmacion() == TipoConfirmacion.TITULAR) {
-            titulares = Math.max(0, titulares - 1);
-        }
-        return titulares < cupo ? TipoConfirmacion.TITULAR : TipoConfirmacion.ESPERA;
     }
 
     private boolean isGroupFormation(Convocatoria convocatoria) {
@@ -824,16 +708,20 @@ public class AsistenciaService {
         return (cupoMaximo != null && cupoMaximo > 0) ? cupoMaximo : Integer.MAX_VALUE;
     }
 
-    private void clearGroupAssignmentIfNeeded(Asistencia asistencia) {
-        if (isGroupFormation(asistencia.getConvocatoria())) {
-            asistencia.setBando(null);
-            asistencia.setTipoConfirmacion(TipoConfirmacion.TITULAR);
-        }
+    /** Deja de ir. Si ocupaba una plaza, entra quien espera. */
+    private Asistencia salir(Asistencia asistencia, EstadoAsistencia estado) {
+        boolean ocupaba = asistencia.getEstado() == EstadoAsistencia.ASISTIRE;
+        Long bandoId = asistencia.getBando() != null ? asistencia.getBando().getId() : null;
+        asistencia.setEstado(estado);
+        cupoService.dejarEquipo(asistencia);
+        asistencia = asistenciaRepository.save(asistencia);
+        if (ocupaba) cupoService.ocuparPlazaLibre(asistencia.getConvocatoria(), bandoId);
+        return asistencia;
     }
 
-    private void promoteAfterLeaving(EstadoAsistencia oldEstado, TipoConfirmacion oldTipo, Long convocatoriaId, Long oldBandoId) {
-        if (oldTipo == TipoConfirmacion.TITULAR && oldBandoId != null && oldEstado == EstadoAsistencia.ASISTIRE) {
-            promoverSiguienteEnEspera(oldBandoId, convocatoriaId);
+    private void alBorrar(Asistencia asistencia) {
+        if (asistencia.getEstado() == EstadoAsistencia.ASISTIRE) {
+            cupoService.ocuparPlazaLibre(asistencia.getConvocatoria(), asistencia.getBando() != null ? asistencia.getBando().getId() : null);
         }
     }
 
@@ -894,11 +782,14 @@ public class AsistenciaService {
                 : reglaPosicionEquipoRepository.findByDeporteIdAndActivoTrueOrderByPosicionNombreAsc(convocatoria.getDeporte().getId());
         List<Asistencia> asistencias = asistenciaRepository.findByConvocatoriaId(convocatoriaId);
 
+        Long currentUserId = securityService.getCurrentUserId();
+        boolean gestionaTodo = convocatoriaAccessService.canEdit(convocatoria, currentUserId);
         for (ConvocatoriaGrupoEquipo equipo : equipos) {
+            if (!gestionaTodo && !convocatoriaAccessService.organizaGrupo(equipo.getGrupo().getId(), currentUserId)) continue;
             List<Asistencia> candidatos = asistencias.stream()
                     .filter(a -> a.getBando() != null && a.getBando().getId().equals(equipo.getEquipo().getId()))
                     .filter(a -> a.getEstado() == EstadoAsistencia.ASISTIRE || a.getEstado() == EstadoAsistencia.LISTA_ESPERA)
-                    .sorted(java.util.Comparator.comparing(Asistencia::getFechaRespuesta))
+                    .sorted(cupoService.orden(convocatoria, equipo.getGrupo()))
                     .toList();
             recalcularEquipoPorPosicion(equipo, candidatos, reglas);
         }
@@ -929,7 +820,6 @@ public class AsistenciaService {
             List<Asistencia> matches = candidatos.stream()
                     .filter(a -> !titularesIds.contains(a.getId()))
                     .filter(a -> matchesPosicion(a, regla.getPosicion()))
-                    .sorted(java.util.Comparator.comparing(Asistencia::getFechaRespuesta))
                     .toList();
             int asignados = 0;
             for (Asistencia asistencia : matches) {

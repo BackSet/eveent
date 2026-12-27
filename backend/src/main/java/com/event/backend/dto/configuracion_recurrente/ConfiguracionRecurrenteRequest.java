@@ -22,6 +22,8 @@ public class ConfiguracionRecurrenteRequest {
     private Long grupoDestinoId;
     private ModoFormacion modoFormacion;
     private List<Long> grupoEquipoIds;
+    private com.event.backend.model.TipoInvitacion tipoInvitacion;
+    private List<Long> invitadoIds;
     private Boolean activo;
     @jakarta.validation.constraints.Min(value = 0, message = "Las horas de cierre no pueden ser negativas")
     @jakarta.validation.constraints.Max(value = 168, message = "El cierre puede ser como máximo una semana antes")

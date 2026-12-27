@@ -56,6 +56,11 @@ export interface PosicionesDeporte {
 export type TipoInvitacion = "ABIERTA" | "GRUPO" | "MANUAL";
 export type ModoFormacion = "BALANCEADO" | "EQUIPOS_POR_GRUPO";
 
+export interface Opcion {
+  id: number;
+  nombre: string;
+}
+
 export enum EstadoConvocatoria {
   BORRADOR = "BORRADOR",
   ABIERTA = "ABIERTA",
@@ -89,9 +94,16 @@ export interface Convocatoria {
   modoFormacion?: ModoFormacion;
   grupoId?: number | null;
   grupoNombre?: string | null;
+  /** El primero es el que organiza. */
   gruposEquipo?: ConvocatoriaGrupoEquipo[];
+  /** Es entre grupos y todavía no hay rival. */
+  faltaRival?: boolean;
+  /** Grupos que aún no han aceptado; solo al consultar un partido concreto. */
+  rivalesPendientes?: Opcion[];
   puedeVer?: boolean;
   puedeInscribirse?: boolean;
+  /** Lo organizo o tengo permiso para cambiarlo. */
+  puedeGestionar?: boolean;
   /** BORRADOR con fecha de evento ya pasada */
   fechaEventoPasada?: boolean;
   /** Si el borrador puede publicarse (PUT /abrir) */
@@ -233,6 +245,9 @@ export interface ConfiguracionRecurrente {
   grupoDestinoNombre?: string;
   modoFormacion?: ModoFormacion;
   grupoEquipoIds?: number[];
+  gruposEquipo?: Opcion[];
+  tipoInvitacion?: TipoInvitacion;
+  invitados?: Opcion[];
   activo: boolean;
   /** Cerrar confirmaciones X horas antes de cada partido */
   horasLimiteAntes?: number | null;
@@ -242,6 +257,37 @@ export interface ConfiguracionRecurrente {
   reglas?: Regla[];
   creadoPorId?: number;
   fechaCreacion?: string;
+}
+
+// ── Partidos entre grupos ───────────────────────────────────────────
+
+/** Cómo está el rival de un partido y qué puede hacer quien mira. */
+export interface Reto {
+  faltaRival: boolean;
+  puedeElegirRival: boolean;
+  /** Se les pidió jugar y no han contestado. */
+  esperando: Opcion[];
+  rechazaron: Opcion[];
+  /** Mis grupos con los que puedo aceptar. */
+  puedoAceptarCon: Opcion[];
+  /** A alguno de ellos lo eligieron a propósito. */
+  invitado: boolean;
+  puedoRetirar: Opcion[];
+}
+
+export interface RetoPendiente {
+  convocatoriaId: number;
+  titulo: string;
+  fechaHora: string;
+  lugar?: string | null;
+  porEquipo?: number | null;
+  retador?: Opcion | null;
+  grupo: Opcion;
+}
+
+export interface Rival extends Opcion {
+  organiza: string;
+  personas: number;
 }
 
 // ── Invitaciones por enlace/QR ──────────────────────────────────────
@@ -291,6 +337,11 @@ export interface InvitacionPublica {
   grupoNombre?: string | null;
   unionDirecta: boolean;
   permiteSinRegistro: boolean;
+  /** Nombres de los grupos que juegan, si es entre grupos */
+  gruposEquipo?: string[] | null;
+  /** Quien organiza lo compartió para encontrar rival */
+  buscaRival?: boolean | null;
+  puedoAceptarCon?: Opcion[] | null;
   yaConfirmado?: boolean | null;
   yaMiembroGrupo?: boolean | null;
 }
@@ -491,6 +542,8 @@ export interface CuentaPartido {
   /** Grupos en los que se puede anotar, si aún no tiene cobro. */
   grupos: { id: number; nombre: string; ultimoCosto?: number | null; ultimaCuota?: number | null }[];
   previstas?: number | null;
+  /** Lo que paga cada persona. A quien no es del grupo solo le llega esto. */
+  cuota?: number | null;
 }
 
 /** Un día especial de alguien de mis grupos. Nunca mi cumpleaños ni una sorpresa para mí. */

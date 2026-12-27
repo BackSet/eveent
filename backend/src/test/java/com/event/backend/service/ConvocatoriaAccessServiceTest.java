@@ -6,7 +6,7 @@ import com.event.backend.repository.AsistenciaRepository;
 import com.event.backend.repository.ConvocatoriaGrupoEquipoRepository;
 import com.event.backend.repository.GrupoJugadorRepository;
 import com.event.backend.repository.GrupoRepository;
-import com.event.backend.repository.UsuarioPosicionRepository;
+import com.event.backend.repository.RetoGrupoRepository;
 import com.event.backend.security.SecurityService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class ConvocatoriaAccessServiceTest {
     @Mock SecurityService securityService;
     @Mock AsistenciaRepository asistenciaRepository;
     @Mock GrupoRepository grupoRepository;
-    @Mock UsuarioPosicionRepository usuarioPosicionRepository;
+    @Mock RetoGrupoRepository retoGrupoRepository;
     @Mock GrupoJugadorRepository grupoJugadorRepository;
     @Mock ConvocatoriaGrupoEquipoRepository convocatoriaGrupoEquipoRepository;
 

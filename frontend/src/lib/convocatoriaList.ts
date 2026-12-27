@@ -1,4 +1,5 @@
 import type { Convocatoria } from "@/types";
+import { enfrentamiento } from "@/lib/quienJuega";
 import { isBorradorConFechaPasada } from "@/lib/convocatoriaDraft";
 
 /** Datos mínimos para ordenar/agrupar por fecha de evento. */
@@ -285,8 +286,8 @@ export function lugarPartido(conv: Pick<Convocatoria, "lugar">): string | null {
   return lugar && lugar !== "Por definir" ? lugar : null;
 }
 
-/** «Fútbol · Cancha Norte». El deporte se omite si ya sale en el título. */
-export function resumenPartido(conv: Pick<Convocatoria, "titulo" | "deporteNombre" | "lugar">): string {
+/** «Los Lunes contra Los Tigres · Fútbol · Cancha Norte». El deporte se omite si ya sale en el título. */
+export function resumenPartido(conv: Pick<Convocatoria, "titulo" | "deporteNombre" | "lugar" | "modoFormacion" | "gruposEquipo" | "rivalesPendientes">): string {
   const deporte = conv.titulo.toLowerCase().includes(conv.deporteNombre?.toLowerCase() ?? "") ? null : conv.deporteNombre;
-  return [deporte, lugarPartido(conv)].filter(Boolean).join(" · ");
+  return [enfrentamiento(conv), deporte, lugarPartido(conv)].filter(Boolean).join(" · ");
 }

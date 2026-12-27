@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { humanizeRRule } from "@/lib/rruleHumanizer";
 import { formatTimeOnly } from "@/lib/formatDate";
+import { enfrentamiento } from "@/lib/quienJuega";
 import { textoApertura } from "@/lib/horarioFijo";
 
 const DIAS_CORTOS: Record<string, string> = { MO: "Lun", TU: "Mar", WE: "Mié", TH: "Jue", FR: "Vie", SA: "Sáb", SU: "Dom" };
@@ -30,10 +31,7 @@ export function PartidoFijoCard({ regla, puedeGestionar, puedeEliminar, onAltern
   const horario = horarios[0]?.[1];
   const variosHorarios = new Set(horarios.map(([, h]) => h.horaEvento)).size > 1;
   const aperturas = new Set(horarios.map(([, h]) => textoApertura(h)));
-  const grupo =
-    regla.modoFormacion === "EQUIPOS_POR_GRUPO"
-      ? `${regla.grupoEquipoIds?.length ?? 0} grupos, un equipo por grupo`
-      : regla.grupoDestinoNombre;
+  const quienes = [enfrentamiento(regla) ?? regla.grupoDestinoNombre, regla.tipoInvitacion === "ABIERTA" ? "Público" : "Privado"];
 
   return (
     <article className="flex items-start gap-4 px-4 py-4 sm:px-5">
@@ -51,7 +49,7 @@ export function PartidoFijoCard({ regla, puedeGestionar, puedeEliminar, onAltern
             {regla.publicarAutomaticamente === false ? "Se confirma cuando lo publicas" : `Se confirma desde ${[...aperturas][0]}`}
           </p>
         )}
-        <p className="truncate text-sm text-muted-foreground">{[regla.lugar, grupo].filter(Boolean).join(" · ")}</p>
+        <p className="break-words text-sm text-muted-foreground">{[regla.lugar, ...quienes].filter(Boolean).join(" · ")}</p>
         {!regla.activo && <RecurrenteEstadoBadge activo={false} className="mt-2" />}
       </div>
       {(puedeGestionar || puedeEliminar) && (

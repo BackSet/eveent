@@ -30,6 +30,7 @@ public class AutoAceptacionService {
     private final UsuarioRepository usuarioRepository;
     private final AsistenciaRepository asistenciaRepository;
     private final UsuarioPosicionRepository usuarioPosicionRepository;
+    private final CupoService cupoService;
 
     @Transactional(readOnly = true)
     public AutoAceptacionResponse getConfig(Long usuarioId) {
@@ -126,9 +127,11 @@ public class AutoAceptacionService {
         }
 
         applyPositionsFromProfile(asistencia, usuario, conv);
-        EstadoAsistencia finalEstado = evaluateEstadoWithCupo(conv, EstadoAsistencia.ASISTIRE);
-        asistencia.setEstado(finalEstado);
         asistencia.setFechaRespuesta(now);
+        // Quien ya confirmó en esta misma respuesta tiene su plaza.
+        if (asistencia.getEstado() != EstadoAsistencia.ASISTIRE && asistencia.getEstado() != EstadoAsistencia.LISTA_ESPERA) {
+            cupoService.darPlaza(asistencia);
+        }
         asistencia.setAutoAceptada(true);
         return true;
     }
@@ -192,20 +195,6 @@ public class AutoAceptacionService {
         }
         asistencia.setPosicionesPreferidas(selected);
         asistencia.setPosicionPreferida(positions.get(0).getPosicion());
-    }
-
-    private EstadoAsistencia evaluateEstadoWithCupo(Convocatoria conv, EstadoAsistencia requestedEstado) {
-        if (requestedEstado == EstadoAsistencia.ASISTIRE) {
-            if (conv.getCupoMaximo() != null && conv.getCupoMaximo() > 0) {
-                long countAsistire = asistenciaRepository.countByConvocatoriaIdAndEstado(conv.getId(), EstadoAsistencia.ASISTIRE);
-                if (countAsistire >= conv.getCupoMaximo()) {
-                    if ("LISTA_ESPERA".equals(conv.getManejoExcedente())) {
-                        return EstadoAsistencia.LISTA_ESPERA;
-                    }
-                }
-            }
-        }
-        return requestedEstado;
     }
 
     private boolean isSuspended(Usuario usuario, LocalDateTime now) {
