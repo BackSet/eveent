@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CalendarPlus, Check, CheckCircle2, Clock, HandCoins, Hourglass, MapPin, X } from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, HandCoins, Hourglass, MapPin, X } from "lucide-react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import type { AceptarInvitacionResult, InvitacionPublica, InvitadoExternoResult } from "@/types";
@@ -240,12 +240,10 @@ export default function InvitacionPage() {
       <h2 id={`${ids}-antes`} className="titulo-seccion">
         Antes de ir
       </h2>
-      {inv.avisos.length > 0 && <AvisosLista avisos={inv.avisos} />}
-      {inv.reglas.length > 0 && (
-        <div className="rounded-lg border border-border bg-card px-4">
-          <ReglasLista reglas={inv.reglas} fechaHora={inv.fechaHora} />
-        </div>
-      )}
+      <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+        {inv.avisos.length > 0 && <AvisosLista avisos={inv.avisos} />}
+        {inv.reglas.length > 0 && <ReglasLista reglas={inv.reglas} fechaHora={inv.fechaHora} />}
+      </div>
     </section>
   );
   const aceptaReglas = inv.reglas.length > 0 && (
@@ -257,11 +255,7 @@ export default function InvitacionPage() {
       <p className="text-sm font-semibold">{inv.invitadoPorNombre} te invita</p>
       <p className="marcador mt-3 text-[3.25rem] leading-none">{inv.fechaHora ? formatTime(inv.fechaHora) : "--:--"}</p>
       <p className="mt-2 font-semibold">{formatDiaLargo(inv.fechaHora)}</p>
-      {llegada && (
-        <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
-          <Clock size={16} aria-hidden /> Llega a las {llegada}
-        </p>
-      )}
+      {llegada && <p className="mt-1 text-sm font-semibold">Llega a las {llegada}</p>}
       <h1 id={`${ids}-titulo`} className="mt-4 break-words font-display text-2xl font-extrabold leading-tight">
         {inv.titulo}
       </h1>

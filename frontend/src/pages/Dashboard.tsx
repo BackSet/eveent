@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, ChevronRight, Plus, UserRoundX } from "lucide-react";
+import { AlertCircle, Plus, UserRoundX } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useResponder } from "@/hooks/useResponder";
 import api from "@/services/api";
@@ -13,13 +13,13 @@ import { PagosPendientes } from "@/components/cuentas/PagosPendientes";
 import { AvisosPendientes } from "@/components/reglas/AvisosPendientes";
 import { VotacionesAbiertas } from "@/components/votacion/VotacionesAbiertas";
 import { ProximoPartido } from "@/components/partido/ProximoPartido";
-import { PartidoCard, puedeResponder } from "@/components/partido/PartidoCard";
+import { ListaPartidos, PartidoCard, puedeResponder } from "@/components/partido/PartidoCard";
 import { compareConvocatorias, matchesQuickFilter } from "@/lib/convocatoriaList";
 import { canCreateConvocatorias, filterConvocatoriasForUser } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/formatDate";
 import { logError } from "@/lib/utils";
 
-const MAX_TARJETAS = 6;
+const MAX_PARTIDOS = 6;
 
 function saludo(hora = new Date().getHours()) {
   if (hora < 12) return "Buenos días";
@@ -75,18 +75,9 @@ export default function Dashboard() {
     )
     .sort(compareConvocatorias);
   const [proximo, ...resto] = activos;
-  const porResponder = resto.filter((c) => puedeResponder(c) && (!c.miEstado || c.miEstado === "PENDIENTE"));
-  const respondidos = resto.filter((c) => !porResponder.includes(c));
-  const pendientes = porResponder.length + (proximo && puedeResponder(proximo) && (!proximo.miEstado || proximo.miEstado === "PENDIENTE") ? 1 : 0);
-
-  const descripcion =
-    activos.length === 0
-      ? "No tienes partidos por delante."
-      : pendientes === 0
-        ? "Estás al día: ya respondiste a todo."
-        : pendientes === 1
-          ? "Tienes un partido por responder."
-          : `Tienes ${pendientes} partidos por responder.`;
+  const sinContestar = (c: Convocatoria) => puedeResponder(c) && (!c.miEstado || c.miEstado === "PENDIENTE");
+  // Lo que falta contestar siempre entra en la lista; el resto completa hasta el máximo.
+  const visibles = new Set([...resto.filter(sinContestar), ...resto.filter((c) => !sinContestar(c))].slice(0, MAX_PARTIDOS));
 
   const tarjeta = (conv: Convocatoria) => (
     <PartidoCard
@@ -99,11 +90,8 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="page-shell space-y-6">
-      <PageHeader
-        title={`${saludo()}, ${user?.nombre?.split(" ")[0] ?? ""}`}
-        description={error ? undefined : descripcion}
-      />
+    <div className="page-shell space-y-8">
+      <PageHeader title={`${saludo()}, ${user?.nombre?.split(" ")[0] ?? ""}`} />
 
       {suspendido && (
         <div role="alert" className="callout tone-danger">
@@ -165,42 +153,30 @@ export default function Dashboard() {
 
       <VotacionesAbiertas />
 
-      {porResponder.length > 0 && (
-        <section aria-labelledby="por-responder" className="space-y-3">
-          <h2 id="por-responder" className="titulo-seccion">
-            Por responder
-          </h2>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{porResponder.slice(0, MAX_TARJETAS).map(tarjeta)}</div>
+      {visibles.size > 0 && (
+        <section aria-labelledby="mas-partidos" className="space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="mas-partidos" className="titulo-seccion">
+              Más partidos
+            </h2>
+            <Link
+              to="/convocatorias"
+              className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold underline-offset-4 hover:underline"
+            >
+              Ver todos
+            </Link>
+          </div>
+          <ListaPartidos>{resto.filter((c) => visibles.has(c)).map(tarjeta)}</ListaPartidos>
         </section>
-      )}
-
-      {respondidos.length > 0 && (
-        <section aria-labelledby="mas-adelante" className="space-y-3">
-          <h2 id="mas-adelante" className="titulo-seccion">
-            Tus próximos partidos
-          </h2>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{respondidos.slice(0, MAX_TARJETAS).map(tarjeta)}</div>
-        </section>
-      )}
-
-      {activos.length > 1 && (
-        <Link
-          to="/convocatorias"
-          className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold text-primary-text underline-offset-4 hover:underline"
-        >
-          Ver todos los partidos <ChevronRight size={18} aria-hidden />
-        </Link>
       )}
 
       {sinPosiciones && (
-        <div className="callout items-center">
-          <p className="flex-1">
-            <span className="font-semibold">Dinos en qué posición juegas.</span> Así los equipos salen parejos.
-          </p>
-          <Button asChild variant="outline" size="sm" className="shrink-0">
-            <Link to="/perfil">Elegir posiciones</Link>
-          </Button>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          ¿En qué posición juegas?{" "}
+          <Link to="/perfil" className="font-semibold text-foreground underline underline-offset-4">
+            Elegir posiciones
+          </Link>
+        </p>
       )}
     </div>
   );

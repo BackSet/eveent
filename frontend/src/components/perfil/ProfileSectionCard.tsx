@@ -11,7 +11,7 @@ interface ProfileSectionCardProps {
 /** Un bloque de ajustes del perfil: título, para qué sirve y sus campos. */
 export function ProfileSectionCard({ title, description, children, className }: ProfileSectionCardProps) {
   return (
-    <section aria-label={title} className={cn("min-w-0 space-y-4 rounded-lg border border-border bg-card p-4 sm:p-6", className)}>
+    <section aria-label={title} className={cn("min-w-0 space-y-4", className)}>
       <div className="space-y-1">
         <h2 className="titulo-seccion">{title}</h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}

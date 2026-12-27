@@ -26,8 +26,6 @@ import {
   CampoLugar,
   CampoPlazas,
   CampoTexto,
-  OpcionTarjeta,
-  OpcionesTarjeta,
   Pregunta,
 } from "@/components/crear/campos";
 import { ModosCrear } from "@/components/crear/ModosCrear";
@@ -506,27 +504,16 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
         )}
 
         {!isRecurrent && !isEditing && !porGrupos && (
-          <Pregunta titulo="¿Quién puede ir?" ayuda="Después de crear el partido esto no se puede cambiar.">
-            <OpcionesTarjeta label="Quién puede ir" className="sm:grid-cols-3">
-              <OpcionTarjeta
-                activa={invitationMode === "NONE"}
-                titulo="Cualquiera"
-                texto="Quien juegue este deporte."
-                onClick={() => setInvitationMode("NONE")}
-              />
-              <OpcionTarjeta
-                activa={invitationMode === "GROUP"}
-                titulo="Un grupo"
-                texto="Se invita a todo el grupo."
-                onClick={() => setInvitationMode("GROUP")}
-              />
-              <OpcionTarjeta
-                activa={invitationMode === "MANUAL"}
-                titulo="Elijo yo"
-                texto="Solo a quien invites."
-                onClick={() => setInvitationMode("MANUAL")}
-              />
-            </OpcionesTarjeta>
+          <Pregunta titulo="¿Quién puede ir?" ayuda="No se puede cambiar después.">
+            <PresetChips
+              label="Quién puede ir"
+              activeId={invitationMode}
+              options={[
+                { id: "NONE", label: "Cualquiera", onClick: () => setInvitationMode("NONE") },
+                { id: "GROUP", label: "Un grupo", onClick: () => setInvitationMode("GROUP") },
+                { id: "MANUAL", label: "Elijo yo", onClick: () => setInvitationMode("MANUAL") },
+              ]}
+            />
 
             {invitationMode === "GROUP" && (
               <GrupoSearchSelect
@@ -712,20 +699,22 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
                 </CampoTexto>
                 {formData.cupoMaximo > 0 && !porGrupos && (
                   <Pregunta titulo="Si se llena">
-                    <OpcionesTarjeta label="Qué hacer si se llena">
-                      <OpcionTarjeta
-                        activa={formData.manejoExcedente === "LISTA_ESPERA"}
-                        titulo="Lista de espera"
-                        texto="Entran en orden si alguien se baja."
-                        onClick={() => setFormData({ ...formData, manejoExcedente: "LISTA_ESPERA" })}
-                      />
-                      <OpcionTarjeta
-                        activa={formData.manejoExcedente === "COMODIN"}
-                        titulo="Van sin equipo"
-                        texto="Quedan de comodines para el día del partido."
-                        onClick={() => setFormData({ ...formData, manejoExcedente: "COMODIN" })}
-                      />
-                    </OpcionesTarjeta>
+                    <PresetChips
+                      label="Qué hacer si se llena"
+                      activeId={formData.manejoExcedente}
+                      options={[
+                        {
+                          id: "LISTA_ESPERA",
+                          label: "Lista de espera",
+                          onClick: () => setFormData({ ...formData, manejoExcedente: "LISTA_ESPERA" }),
+                        },
+                        {
+                          id: "COMODIN",
+                          label: "Van sin equipo",
+                          onClick: () => setFormData({ ...formData, manejoExcedente: "COMODIN" }),
+                        },
+                      ]}
+                    />
                   </Pregunta>
                 )}
               </>

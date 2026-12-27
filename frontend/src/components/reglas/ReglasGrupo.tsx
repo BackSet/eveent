@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { ListChecks } from "lucide-react";
 import api from "@/services/api";
 import type { Grupo, Regla } from "@/types";
 import { ReglasDialog } from "@/components/reglas/ReglasDialog";
@@ -32,8 +31,8 @@ export function ReglasGrupo({ grupo }: { grupo: Grupo }) {
           {reglas.length === 0 && <p className="text-sm text-muted-foreground">Ponlas una vez y valen para todos sus partidos.</p>}
         </div>
         {grupo.puedeGestionar && (
-          <Button variant="outline" size="sm" className="shrink-0" onClick={() => setAbierto(true)}>
-            <ListChecks aria-hidden /> {reglas.length > 0 ? "Editar" : "Poner reglas"}
+          <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setAbierto(true)}>
+            {reglas.length > 0 ? "Editar" : "Poner reglas"}
           </Button>
         )}
       </div>

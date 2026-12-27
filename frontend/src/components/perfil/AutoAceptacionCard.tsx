@@ -142,7 +142,7 @@ export function AutoAceptacionCard() {
   const pendientes = modoUi === "OFF" ? 0 : (config?.pendientesAplicables ?? 0);
 
   return (
-    <ProfileSectionCard title="Responder por mí" description="Si ya sabes que puedes jugar, confirmamos tu plaza en cuanto te inviten.">
+    <ProfileSectionCard title="Responder por mí">
       {isSuspended && <p className="callout tone-warning">Mientras dure tu suspensión, no respondemos por ti.</p>}
       {loading ? (
         <Spinner size="sm" />

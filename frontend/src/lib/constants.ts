@@ -1,10 +1,3 @@
-export const ESTADO_COLORS: Record<string, "default" | "secondary" | "destructive" | "success" | "warning" | "info"> = {
-  ASISTIRE: "success",
-  NO_ASISTIRE: "destructive",
-  PENDIENTE: "warning",
-  LISTA_ESPERA: "info",
-};
-
 export const CONVOCATORIA_ESTADO_COLORS: Record<string, "default" | "secondary" | "destructive" | "success" | "warning" | "info"> = {
   BORRADOR: "secondary",
   ABIERTA: "success",

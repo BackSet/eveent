@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, CheckCheck, ListChecks, Megaphone, MessageCircle } from "lucide-react";
+import { Check, Megaphone } from "lucide-react";
 import api from "@/services/api";
 import type { Aviso, Convocatoria, InformacionPartido } from "@/types";
 import { AvisoDialog } from "@/components/reglas/AvisoDialog";
@@ -78,11 +78,10 @@ export function AntesDeIr({ conv, info, voy, onCambio }: AntesDeIrProps) {
 
       {vacio && <p className="text-muted-foreground">Di a qué hora llegar, qué traer o qué pide el dueño de la cancha.</p>}
 
-      {info.avisos.length > 0 && <AvisosLista avisos={info.avisos} onEliminar={info.puedeGestionar ? eliminar : undefined} />}
-
-      {info.reglas.length > 0 && (
-        <div className="rounded-lg border border-border bg-card px-4">
-          <ReglasLista reglas={info.reglas} fechaHora={conv.fechaHora} conOrigen />
+      {!vacio && (
+        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+          {info.avisos.length > 0 && <AvisosLista avisos={info.avisos} onEliminar={info.puedeGestionar ? eliminar : undefined} />}
+          {info.reglas.length > 0 && <ReglasLista reglas={info.reglas} fechaHora={conv.fechaHora} conOrigen />}
         </div>
       )}
 
@@ -90,11 +89,6 @@ export function AntesDeIr({ conv, info, voy, onCambio }: AntesDeIrProps) {
         <Button variant="outline" onClick={enterado} disabled={marcando} className="w-full sm:w-auto">
           {marcando ? <Spinner /> : <Check aria-hidden />} Entendido
         </Button>
-      )}
-      {voy && !vacio && !info.pendiente && !info.puedeGestionar && (
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <CheckCheck size={16} aria-hidden /> Ya lo leíste.
-        </p>
       )}
 
       {info.puedeGestionar && !vacio && conCuenta + sinCuenta.length > 0 && (
@@ -116,21 +110,21 @@ export function AntesDeIr({ conv, info, voy, onCambio }: AntesDeIrProps) {
       )}
 
       {(info.puedeAvisar || info.puedeEditarReglas) && (
-        <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1 max-sm:[&>*]:px-3">
+        <div className="flex flex-wrap gap-2 max-sm:[&>*]:px-3">
           {info.puedeAvisar && (
             <Button variant="outline" onClick={() => setAvisoAbierto(true)}>
               <Megaphone aria-hidden /> Dar un aviso
             </Button>
           )}
           {info.puedeEditarReglas && (
-            <Button variant="outline" onClick={() => setReglasAbierto(true)}>
-              <ListChecks aria-hidden /> {info.reglas.length > 0 ? "Editar reglas" : "Poner reglas"}
+            <Button variant={info.puedeAvisar ? "ghost" : "outline"} onClick={() => setReglasAbierto(true)}>
+              {info.reglas.length > 0 ? "Editar reglas" : "Poner reglas"}
             </Button>
           )}
           {!vacio && info.puedeAvisar && (
-            <Button asChild variant="outline">
+            <Button asChild variant="ghost">
               <a href={whatsappShareUrl(textoCompartir)} target="_blank" rel="noopener noreferrer">
-                <MessageCircle aria-hidden /> Enviar por WhatsApp
+                Enviar por WhatsApp
               </a>
             </Button>
           )}

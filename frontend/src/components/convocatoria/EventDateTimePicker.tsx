@@ -10,7 +10,7 @@ import {
   toLocalDateValue,
   validateIndividualEventDateTime,
 } from "@/lib/convocatoriaSchedule";
-import { formatDiaLargo, formatTime } from "@/lib/formatDate";
+import { formatDiaLargo } from "@/lib/formatDate";
 
 interface EventDateTimePickerProps {
   value: string;
@@ -36,7 +36,7 @@ export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProp
   return (
     <div className="space-y-3">
       <PresetChips label="Fechas habituales" options={atajos} activeId={value} />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)] gap-3">
         <CampoTexto id="event-date" label="Día">
           <Input
             id="event-date"
@@ -61,11 +61,6 @@ export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProp
         </CampoTexto>
       </div>
       <FieldError message={error} />
-      {!error && value && (
-        <p className="text-sm text-muted-foreground">
-          {formatDiaLargo(value)}, {formatTime(value)}
-        </p>
-      )}
     </div>
   );
 }

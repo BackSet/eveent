@@ -1,5 +1,4 @@
 import type { Convocatoria } from "@/types";
-import { isEventScheduleInPast } from "@/lib/convocatoriaSchedule";
 import { isBorradorConFechaPasada } from "@/lib/convocatoriaDraft";
 
 /** Datos mínimos para ordenar/agrupar por fecha de evento. */
@@ -99,7 +98,8 @@ export function isPastConvocatoria(conv: ConvocatoriaScheduleLike, now = new Dat
   if (conv.estado === "FINALIZADA" || conv.estado === "CANCELADA") return true;
   if (conv.estado === "EN_PROGRESO") return false;
   if (!conv.fechaHora) return false;
-  return isEventScheduleInPast(conv.fechaHora, now);
+  // Uno que empieza en unos minutos sigue siendo próximo: por eso no se usa la antelación mínima para crear.
+  return new Date(conv.fechaHora).getTime() < now.getTime();
 }
 
 export function matchesQuickFilter(
@@ -277,4 +277,16 @@ export function buildConvocatoriaSections(
     label: GROUP_LABELS[id],
     items: buckets.get(id) ?? [],
   })).filter((s) => s.items.length > 0);
+}
+
+/** El lugar, o nada si quedó por definir. */
+export function lugarPartido(conv: Pick<Convocatoria, "lugar">): string | null {
+  const lugar = conv.lugar?.trim();
+  return lugar && lugar !== "Por definir" ? lugar : null;
+}
+
+/** «Fútbol · Cancha Norte». El deporte se omite si ya sale en el título. */
+export function resumenPartido(conv: Pick<Convocatoria, "titulo" | "deporteNombre" | "lugar">): string {
+  const deporte = conv.titulo.toLowerCase().includes(conv.deporteNombre?.toLowerCase() ?? "") ? null : conv.deporteNombre;
+  return [deporte, lugarPartido(conv)].filter(Boolean).join(" · ");
 }

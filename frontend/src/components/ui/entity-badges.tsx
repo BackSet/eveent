@@ -1,6 +1,6 @@
 import { CalendarX, CheckCircle2, CirclePlay, Hourglass, Pencil, Repeat, XCircle, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { CONVOCATORIA_ESTADO_COLORS, ESTADO_COLORS, ESTADO_LABELS } from "@/lib/constants";
+import { CONVOCATORIA_ESTADO_COLORS, ESTADO_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { isBorradorConFechaPasada, type BorradorSchedule } from "@/lib/convocatoriaDraft";
 import { deadlineCountdown } from "@/lib/invite";
@@ -11,10 +11,6 @@ const ESTADO_ICONS: Record<string, LucideIcon> = {
   EN_PROGRESO: CirclePlay,
   FINALIZADA: CheckCircle2,
   CANCELADA: XCircle,
-  ASISTIRE: CheckCircle2,
-  NO_ASISTIRE: XCircle,
-  PENDIENTE: Hourglass,
-  LISTA_ESPERA: Hourglass,
 };
 
 /** Estado con icono y palabra: el color nunca va solo. */
@@ -22,16 +18,6 @@ export function ConvocatoriaEstadoBadge({ estado, className }: { estado: string;
   const Icon = ESTADO_ICONS[estado];
   return (
     <Badge variant={CONVOCATORIA_ESTADO_COLORS[estado] || "secondary"} className={className}>
-      {Icon && <Icon aria-hidden />}
-      {ESTADO_LABELS[estado] || estado}
-    </Badge>
-  );
-}
-
-export function AsistenciaEstadoBadge({ estado, className }: { estado: string; className?: string }) {
-  const Icon = ESTADO_ICONS[estado];
-  return (
-    <Badge variant={ESTADO_COLORS[estado] || "secondary"} className={className}>
       {Icon && <Icon aria-hidden />}
       {ESTADO_LABELS[estado] || estado}
     </Badge>

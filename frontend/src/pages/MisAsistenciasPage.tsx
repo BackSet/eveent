@@ -13,10 +13,11 @@ import { AutoAceptadaBadge } from "@/components/ui/auto-aceptada-badge";
 import { Buscador } from "@/components/ui/buscador";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { AsistenciaEstadoBadge, ConvocatoriaEstadoBadge } from "@/components/ui/entity-badges";
+import { ConvocatoriaEstadoBadge } from "@/components/ui/entity-badges";
 import { PageHeader } from "@/components/ui/page-header";
 import { InlineListSkeleton } from "@/components/ui/page-skeletons";
-import { PresetChips } from "@/components/ui/preset-chips";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MiRespuesta } from "@/components/partido/PartidoCard";
 
 const FILTROS = Object.keys(ASISTENCIA_FILTER_LABELS) as AsistenciaQuickFilter[];
 const MIN_PARA_BUSCAR = 8;
@@ -45,78 +46,78 @@ export default function MisAsistenciasPage() {
     return buildAsistenciaSections(visibles, filtro);
   }, [lista, busqueda, filtro]);
 
+  const pendientes = lista.filter((a) => matchesAsistenciaFilter(a, "PENDIENTES")).length;
+
   return (
     <div className="page-shell page-shell--narrow space-y-6">
-      <PageHeader title="Mis asistencias" description="Tus respuestas, por fecha del partido." />
+      <PageHeader title="Mis asistencias" />
 
-      <div className="space-y-3">
-        <PresetChips
-          label="Filtrar asistencias"
-          activeId={filtro}
-          options={FILTROS.map((id) => {
-            const n = lista.filter((a) => matchesAsistenciaFilter(a, id)).length;
-            return {
-              id,
-              label: n > 0 ? `${ASISTENCIA_FILTER_LABELS[id]} (${n})` : ASISTENCIA_FILTER_LABELS[id],
-              onClick: () => setFiltro(id),
-            };
-          })}
-        />
-        {lista.length >= MIN_PARA_BUSCAR && (
-          <Buscador label="Buscar en mis asistencias" placeholder="Nombre, lugar o deporte" value={busqueda} onChange={setBusqueda} />
-        )}
-      </div>
+      <Tabs value={filtro} onValueChange={(v) => setFiltro(v as AsistenciaQuickFilter)}>
+        <TabsList aria-label="Qué asistencias ver" className="gap-5">
+          {FILTROS.map((id) => (
+            <TabsTrigger key={id} value={id}>
+              {ASISTENCIA_FILTER_LABELS[id]}
+              {id === "PENDIENTES" && pendientes > 0 && <span className="font-normal tabular-nums">{pendientes}</span>}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value={filtro} className="mt-6 space-y-6">
+          {lista.length >= MIN_PARA_BUSCAR && (
+            <Buscador label="Buscar en mis asistencias" placeholder="Nombre, lugar o deporte" value={busqueda} onChange={setBusqueda} />
+          )}
 
-      {loading ? (
-        <InlineListSkeleton rows={5} />
-      ) : secciones.length === 0 ? (
-        <EmptyState
-          title={busqueda ? "Nada con ese nombre" : VACIO[filtro].title}
-          description={busqueda ? undefined : VACIO[filtro].description}
-          action={
-            busqueda ? (
-              <Button variant="outline" onClick={() => setBusqueda("")}>
-                Borrar búsqueda
-              </Button>
-            ) : filtro === "PROXIMAS" ? (
-              <Button asChild>
-                <Link to="/convocatorias">Ver partidos</Link>
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        secciones.map((s) => (
-          <section key={s.id} aria-label={s.label} className="space-y-2">
-            {filtro !== "PASADAS" && <h2 className="font-semibold">{s.label}</h2>}
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-              {s.items.map((a) => (
-                <li key={a.id}>
-                  <Link to={`/convocatorias/${a.convocatoriaId}`} className="flex items-center gap-4 p-4 hover:bg-accent">
-                    <span className="w-[4.75rem] shrink-0 border-r border-border pr-3">
-                      <span className="marcador block text-lg leading-6">
-                        {a.convocatoriaFechaHora ? formatTime(a.convocatoriaFechaHora) : "--:--"}
-                      </span>
-                      <span className="block text-xs font-semibold text-muted-foreground">{formatDia(a.convocatoriaFechaHora)}</span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 break-words font-semibold">{a.convocatoriaTitulo ?? "Partido"}</span>
-                      <span className="block truncate text-sm text-muted-foreground">
-                        {[a.convocatoriaLugar, a.posicionPreferidaNombre, a.bandoNombre].filter(Boolean).join(" · ")}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-1">
-                      <AsistenciaEstadoBadge estado={a.estado} />
-                      {a.autoAceptada && <AutoAceptadaBadge />}
-                      {a.convocatoriaEstado === "CANCELADA" && <ConvocatoriaEstadoBadge estado={a.convocatoriaEstado} />}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
-      )}
+          {loading ? (
+            <InlineListSkeleton rows={5} />
+          ) : secciones.length === 0 ? (
+            <EmptyState
+              title={busqueda ? "Nada con ese nombre" : VACIO[filtro].title}
+              description={busqueda ? undefined : VACIO[filtro].description}
+              action={
+                busqueda ? (
+                  <Button variant="outline" onClick={() => setBusqueda("")}>
+                    Borrar búsqueda
+                  </Button>
+                ) : filtro === "PROXIMAS" ? (
+                  <Button asChild>
+                    <Link to="/convocatorias">Ver partidos</Link>
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            secciones.map((s) => (
+              <section key={s.id} aria-label={s.label} className="space-y-2">
+                {filtro !== "PASADAS" && <h2 className="font-semibold">{s.label}</h2>}
+                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                  {s.items.map((a) => (
+                    <li key={a.id}>
+                      <Link to={`/convocatorias/${a.convocatoriaId}`} className="flex items-center gap-4 px-4 py-4 hover:bg-muted/50 sm:px-5">
+                        <span className="w-16 shrink-0">
+                          <span className="marcador block text-lg leading-6">
+                            {a.convocatoriaFechaHora ? formatTime(a.convocatoriaFechaHora) : "--:--"}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">{formatDia(a.convocatoriaFechaHora)}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="line-clamp-2 break-words font-semibold">{a.convocatoriaTitulo ?? "Partido"}</span>
+                          <span className="block truncate text-sm text-muted-foreground">
+                            {[a.convocatoriaLugar, a.bandoNombre].filter(Boolean).join(" · ")}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end gap-1 text-sm font-semibold">
+                          <MiRespuesta estado={a.estado} />
+                          {a.autoAceptada && <AutoAceptadaBadge />}
+                          {a.convocatoriaEstado === "CANCELADA" && <ConvocatoriaEstadoBadge estado={a.convocatoriaEstado} />}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

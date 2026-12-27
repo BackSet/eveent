@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ListChecks, MoreVertical, Pencil, Phone, Trash2, UserPlus, X } from "lucide-react";
+import { Check, ChevronDown, ListChecks, MoreVertical, Pencil, Phone, Trash2, UserPlus, X } from "lucide-react";
 import api from "@/services/api";
 import type { Asistencia } from "@/types";
 import { AutoAceptadaBadge } from "@/components/ui/auto-aceptada-badge";
@@ -35,10 +35,10 @@ interface JugadoresPanelProps {
 }
 
 const GRUPOS = [
-  { estado: "ASISTIRE", titulo: "Van" },
-  { estado: "LISTA_ESPERA", titulo: "En espera", ayuda: "Si alguien se baja, entra la primera persona de la lista." },
-  { estado: "PENDIENTE", titulo: "Sin responder" },
-  { estado: "NO_ASISTIRE", titulo: "No van" },
+  { estado: "ASISTIRE", titulo: "Van", abierto: true },
+  { estado: "LISTA_ESPERA", titulo: "En espera", abierto: true },
+  { estado: "PENDIENTE", titulo: "Sin responder", abierto: false },
+  { estado: "NO_ASISTIRE", titulo: "No van", abierto: false },
 ];
 
 const esInvitado = (a: Asistencia) => a.nombreExterno != null || a.invitadoPorId != null;
@@ -115,60 +115,21 @@ export function JugadoresPanel({ asistencias, caps, soloLectura, onCambio, onEdi
   }
 
   return (
-    <div className="space-y-6">
-      {puedeSeleccionar && (
-        <div className="flex flex-wrap items-center gap-2">
-          {seleccion === null ? (
-            <Button variant="outline" size="sm" onClick={() => setSeleccion([])}>
-              <ListChecks aria-hidden /> Seleccionar invitados
-            </Button>
-          ) : (
-            <>
-              <p className="mr-auto text-sm font-semibold" role="status">
-                {elegidos.length === 1 ? "1 elegido" : `${elegidos.length} elegidos`}
-              </p>
-              <Button variant="ghost" size="sm" onClick={() => setSeleccion(elegidos.length === invitados.length ? [] : invitados.map((a) => a.id))}>
-                {elegidos.length === invitados.length ? "Ninguno" : "Todos"}
-              </Button>
-              <Button variant="outline" size="sm" disabled={ocupado || !elegidos.length} onClick={() => cambiarEstado(elegidos, "ASISTIRE")}>
-                <Check aria-hidden /> Van
-              </Button>
-              <Button variant="outline" size="sm" disabled={ocupado || !elegidos.length} onClick={() => cambiarEstado(elegidos, "NO_ASISTIRE")}>
-                <X aria-hidden /> No van
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={ocupado || !elegidos.length}
-                onClick={() => {
-                  const uno = elegidos.length === 1 && asistencias.find((a) => a.id === elegidos[0]);
-                  void quitar(elegidos, uno ? nombreJugador(uno) : `${elegidos.length} invitados`);
-                }}
-              >
-                {ocupado ? <Spinner /> : <Trash2 aria-hidden />} Quitar
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setSeleccion(null)}>
-                Listo
-              </Button>
-            </>
-          )}
-        </div>
-      )}
-
+    <div className="space-y-2">
       {grupos.map((grupo) => (
-        <section key={grupo.estado} aria-labelledby={`jugadores-${grupo.estado}`}>
-          <h3 id={`jugadores-${grupo.estado}`} className="flex items-baseline gap-2 font-semibold">
-            {grupo.titulo} <span className="marcador text-sm text-muted-foreground">{grupo.personas.length}</span>
-          </h3>
-          {grupo.ayuda && <p className="text-sm text-muted-foreground">{grupo.ayuda}</p>}
-          <ol className="mt-2 divide-y divide-border rounded-lg border border-border bg-card px-4">
+        <details key={grupo.estado} open={grupo.abierto || seleccion !== null || undefined} className="group">
+          <summary className="flex min-h-11 items-center gap-2 rounded-md font-semibold [&::-webkit-details-marker]:hidden">
+            {grupo.titulo} <span className="font-normal tabular-nums text-muted-foreground">{grupo.personas.length}</span>
+            <ChevronDown size={18} className="ml-auto text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          {/* Dos columnas cuando caben: se ve a todo el mundo sin bajar. */}
+          <ol className="grid gap-x-10 pb-2 sm:grid-cols-2">
             {grupo.personas.map((a, i) => {
               const gestionable = !soloLectura && esInvitado(a) && canManageAsistencia(caps, a, user?.id);
               const seleccionable = seleccion !== null && esInvitado(a);
               const nombre = nombreJugador(a);
-              const detalle = [posicionesDe(a).slice(0, 2).join(", "), a.bandoNombre].filter(Boolean).join(" · ");
-              return (
-                <li key={a.id} className="flex min-h-14 items-center gap-3 py-2">
+                            return (
+                <li key={a.id} className="flex min-h-14 min-w-0 items-center gap-3 py-1.5">
                   {seleccionable && (
                     <Checkbox
                       checked={elegidos.includes(a.id)}
@@ -180,21 +141,13 @@ export function JugadoresPanel({ asistencias, caps, soloLectura, onCambio, onEdi
                   <div className={cn("min-w-0 flex-1", grupo.estado === "NO_ASISTIRE" && "opacity-70")}>
                     <PlayerIdentity
                       nombre={a.usuarioNombre}
-                      username={a.usuarioUsername}
                       nombreExterno={a.nombreExterno}
-                      invitadoPorNombre={a.invitadoPorNombre}
+                      invitadoPorNombre={a.nombreExterno ? a.invitadoPorNombre : null}
+                      detalle={posicionesDe(a)[0]}
                       variant="list"
                     />
-                    {(detalle || a.viaEnlace) && (
-                      <p className="pl-12 text-sm text-muted-foreground sm:hidden">
-                        {[detalle, a.viaEnlace && "Entró por el enlace"].filter(Boolean).join(" · ")}
-                      </p>
-                    )}
                   </div>
                   {a.usuarioId === user?.id && a.autoAceptada && <AutoAceptadaBadge />}
-                  <span className="hidden max-w-[45%] text-right text-sm text-muted-foreground sm:block">
-                    {[detalle, a.viaEnlace && "Entró por el enlace"].filter(Boolean).join(" · ")}
-                  </span>
                   {a.telefonoExterno && (
                     <Button asChild variant="ghost" size="icon">
                       <a href={`tel:${a.telefonoExterno.replace(/[^+0-9]/g, "")}`} aria-label={`Llamar a ${nombre}, ${a.telefonoExterno}`} title={a.telefonoExterno}>
@@ -236,8 +189,47 @@ export function JugadoresPanel({ asistencias, caps, soloLectura, onCambio, onEdi
               );
             })}
           </ol>
-        </section>
+        </details>
       ))}
+
+      {puedeSeleccionar && (
+        <div className="flex flex-wrap items-center gap-2">
+          {seleccion === null ? (
+            <Button variant="ghost" size="sm" className="-ml-3.5 text-muted-foreground" onClick={() => setSeleccion([])}>
+              <ListChecks aria-hidden /> Seleccionar invitados
+            </Button>
+          ) : (
+            <>
+              <p className="mr-auto text-sm font-semibold" role="status">
+                {elegidos.length === 1 ? "1 elegido" : `${elegidos.length} elegidos`}
+              </p>
+              <Button variant="ghost" size="sm" onClick={() => setSeleccion(elegidos.length === invitados.length ? [] : invitados.map((a) => a.id))}>
+                {elegidos.length === invitados.length ? "Ninguno" : "Todos"}
+              </Button>
+              <Button variant="outline" size="sm" disabled={ocupado || !elegidos.length} onClick={() => cambiarEstado(elegidos, "ASISTIRE")}>
+                <Check aria-hidden /> Van
+              </Button>
+              <Button variant="outline" size="sm" disabled={ocupado || !elegidos.length} onClick={() => cambiarEstado(elegidos, "NO_ASISTIRE")}>
+                <X aria-hidden /> No van
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={ocupado || !elegidos.length}
+                onClick={() => {
+                  const uno = elegidos.length === 1 && asistencias.find((a) => a.id === elegidos[0]);
+                  void quitar(elegidos, uno ? nombreJugador(uno) : `${elegidos.length} invitados`);
+                }}
+              >
+                {ocupado ? <Spinner /> : <Trash2 aria-hidden />} Quitar
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setSeleccion(null)}>
+                Listo
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

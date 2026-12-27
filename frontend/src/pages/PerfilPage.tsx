@@ -60,11 +60,11 @@ export default function PerfilPage() {
 
   return (
     <div className="page-shell space-y-6">
-      <PageHeader title="Mi perfil" description="Cómo te ven los demás y cómo quieres jugar." />
+      <PageHeader title="Mi perfil" />
 
       {/* En el teléfono, de qué juegas va antes que la contraseña. */}
-      <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
-        <div className="grid min-w-0 gap-4 max-lg:contents lg:gap-6">
+      <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
+        <div className="grid min-w-0 gap-10 max-lg:contents">
           <ProfileSectionCard title="Tus datos">
             {error && (
               <Alert variant="destructive">
@@ -126,7 +126,7 @@ export default function PerfilPage() {
           </ProfileSectionCard>
           <PasswordChangeCard className="max-lg:order-last" />
         </div>
-        <div className="grid min-w-0 gap-4 max-lg:contents lg:gap-6">
+        <div className="grid min-w-0 gap-10 max-lg:contents">
           <PosicionesCard />
           <AutoAceptacionCard />
         </div>
