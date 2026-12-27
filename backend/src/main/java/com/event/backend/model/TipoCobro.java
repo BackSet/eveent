@@ -8,8 +8,8 @@ public enum TipoCobro {
     /** Recaudación sin costo: todo lo que entra es de la caja. */
     FONDO,
     /**
-     * El pastel de alguien del grupo. Quien cumple años nunca lo ve, así que tampoco toca la caja:
-     * su saldo tiene que ser el mismo para todo el mundo.
+     * Una fecha especial: cumpleaños, casamiento… Puede no costar nada. No toca la caja, porque si es
+     * sorpresa el saldo la delataría.
      */
-    CUMPLEANOS
+    CELEBRACION
 }

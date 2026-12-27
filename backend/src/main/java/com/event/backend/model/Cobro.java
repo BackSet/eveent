@@ -26,7 +26,7 @@ public class Cobro {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Grupo grupo;
 
-    /** El partido que se cobra o en el que se celebra un cumpleaños; null si se eliminó. */
+    /** El partido que se cobra o en el que se celebra una fecha especial; null si se eliminó. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "convocatoria_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
@@ -36,7 +36,26 @@ public class Cobro {
     @Column(nullable = false, length = 20)
     private TipoCobro tipo;
 
-    /** Solo en los cumpleaños: a quién se le esconde este cobro. */
+    // Lo que sigue, hasta el nombre, solo se usa en las celebraciones.
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private MotivoCelebracion motivo;
+
+    /** El día del cumpleaños, la boda… {@code fecha} es cuándo se celebra. */
+    @Column(name = "fecha_especial")
+    private LocalDate fechaEspecial;
+
+    /** En qué se gasta el dinero, escrito por quien organiza. */
+    @Column(length = 150)
+    private String concepto;
+
+    /** True si hay que escondérselo a la persona homenajeada. */
+    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    @Builder.Default
+    private Boolean sorpresa = false;
+
+    /** A quién se celebra; null si no es nadie del grupo. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "homenajeado_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
@@ -78,8 +97,8 @@ public class Cobro {
         return cerradoEn != null;
     }
 
-    public boolean isFestejo() {
-        return tipo == TipoCobro.CUMPLEANOS;
+    public boolean isCelebracion() {
+        return tipo == TipoCobro.CELEBRACION;
     }
 
     /** True si paga quien va al partido; si no, la lista de personas es fija. */
@@ -89,5 +108,14 @@ public class Cobro {
 
     public boolean esPara(Long usuarioId) {
         return homenajeado != null && homenajeado.getId().equals(usuarioId);
+    }
+
+    public boolean esSorpresaPara(Long usuarioId) {
+        return sorpresa && esPara(usuarioId);
+    }
+
+    /** Cuándo se paga o se celebra: el día del partido, aunque lo hayan movido. */
+    public LocalDate getDia() {
+        return convocatoria != null ? convocatoria.getFechaHora().toLocalDate() : fecha;
     }
 }

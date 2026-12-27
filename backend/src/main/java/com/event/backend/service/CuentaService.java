@@ -19,6 +19,7 @@ import com.event.backend.model.EstadoAsistencia;
 import com.event.backend.model.EstadoConvocatoria;
 import com.event.backend.model.Grupo;
 import com.event.backend.model.ModoFormacion;
+import com.event.backend.model.MotivoCelebracion;
 import com.event.backend.model.MovimientoCaja;
 import com.event.backend.model.TipoCobro;
 import com.event.backend.model.TipoMovimientoCaja;
@@ -110,7 +111,7 @@ public class CuentaService {
                         .autorNombre(m.getAutor() != null ? m.getAutor().getNombre() : null)
                         .build());
         Stream<MovimientoResponse> deCobros = cobros.stream()
-                .filter(c -> c.getTipo() != TipoCobro.CUMPLEANOS)
+                .filter(c -> c.getTipo() != TipoCobro.CELEBRACION)
                 .filter(c -> c.getCerradoEn() != null || (c.getTipo() == TipoCobro.FONDO && c.getRecaudado().signum() > 0))
                 .map(c -> MovimientoResponse.builder()
                         .cobroId(c.getId())
@@ -145,8 +146,8 @@ public class CuentaService {
         convocatoriaAccessService.assertCanView(partido, userId);
 
         CuentaPartidoResponse cuenta = deLaCancha(partido, userId);
-        cuenta.setFestejos(visibles(cobroRepository.findByConvocatoriaIdOrderById(convocatoriaId)).stream()
-                .filter(Cobro::isFestejo)
+        cuenta.setCelebraciones(visibles(cobroRepository.findByConvocatoriaIdOrderById(convocatoriaId)).stream()
+                .filter(Cobro::isCelebracion)
                 .map(this::detalle)
                 .toList());
         return cuenta;
@@ -229,7 +230,7 @@ public class CuentaService {
     // ── Cobros ──────────────────────────────────────────────────────────
 
     public CobroResponse crear(Long grupoId, CobroRequest request) {
-        if (request.getTipo() == TipoCobro.CUMPLEANOS) return crearFestejo(grupoId, request);
+        if (request.getTipo() == TipoCobro.CELEBRACION) return crearCelebracion(grupoId, request);
         Grupo grupo = cargarConCuentas(grupoId);
         if (request.getTipo() == null) throw new BusinessException("Indica para qué es el dinero.");
 
@@ -255,43 +256,37 @@ public class CuentaService {
         return detalle(cobro);
     }
 
-    /** No hace falta que el grupo lleve cuentas: el pastel se paga aparte y no toca la caja. */
-    private CobroResponse crearFestejo(Long grupoId, CobroRequest request) {
+    /** No hace falta que el grupo lleve cuentas: una celebración se paga aparte y no toca la caja. */
+    private CobroResponse crearCelebracion(Long grupoId, CobroRequest request) {
         Grupo grupo = grupoService.cargarVisible(grupoId);
-        Usuario homenajeado = grupo.getMiembros().stream()
+        Usuario autor = securityService.getCurrentUser();
+        if (request.getMotivo() == null) throw new BusinessException("Indica qué celebran.");
+        if (request.getFechaEspecial() == null) throw new BusinessException("Indica qué día es.");
+
+        Usuario homenajeado = request.getHomenajeadoId() == null ? null : grupo.getMiembros().stream()
                 .filter(m -> m.getId().equals(request.getHomenajeadoId()))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException("Elige a alguien del grupo."));
-        if (homenajeado.getId().equals(securityService.getCurrentUserId())) {
+        boolean cumpleanos = request.getMotivo() == MotivoCelebracion.CUMPLEANOS;
+        if (cumpleanos && homenajeado != null && homenajeado.getId().equals(autor.getId())) {
             throw new BusinessException("Tu cumpleaños lo tiene que organizar otra persona.");
         }
-        if (!puedeOrganizarFestejo(grupo, homenajeado.getId())) {
+        if (!puedeCelebrar(grupo, request.getHomenajeadoId())) {
             throw new ForbiddenException("Solo quien organiza el grupo puede hacer esto.");
         }
+
         Cobro cobro = Cobro.builder()
                 .grupo(grupo)
-                .tipo(TipoCobro.CUMPLEANOS)
+                .tipo(TipoCobro.CELEBRACION)
+                .motivo(request.getMotivo())
                 .homenajeado(homenajeado)
-                .nombre("Cumpleaños de " + homenajeado.getNombre())
-                .fecha(request.getFecha())
-                .creadoPor(securityService.getCurrentUser())
+                .fechaEspecial(request.getFechaEspecial())
+                .creadoPor(autor)
                 .build();
-        if (request.getConvocatoriaId() != null) {
-            Convocatoria partido = cargarPartido(request.getConvocatoriaId());
-            convocatoriaAccessService.assertCanView(partido, securityService.getCurrentUserId());
-            if (partido.getEstado() == EstadoConvocatoria.CANCELADA) {
-                throw new BusinessException("Este partido está cancelado.");
-            }
-            Set<Long> suyos = grupoIds(partido);
-            if (!suyos.isEmpty() && !suyos.contains(grupoId)) {
-                throw new BusinessException("Este partido es de otro grupo.");
-            }
-            cobro.setConvocatoria(partido);
-            cobro.setFecha(partido.getFechaHora().toLocalDate());
-        }
-        if (cobro.getFecha() == null) throw new BusinessException("Indica qué día lo celebran.");
-        if (cobroRepository.findByGrupoIdInAndTipo(List.of(grupoId), TipoCobro.CUMPLEANOS).stream()
-                .anyMatch(c -> c.esPara(homenajeado.getId()) && esDelMismoCumpleanos(c, cobro.getFecha()))) {
+        if (request.getConvocatoriaId() != null) cobro.setConvocatoria(partidoParaCelebrar(grupoId, request.getConvocatoriaId()));
+        if (cumpleanos && homenajeado != null
+                && cobroRepository.findByGrupoIdInAndTipo(List.of(grupoId), TipoCobro.CELEBRACION).stream()
+                        .anyMatch(c -> esDelCumpleanos(c, homenajeado.getId(), request.getFechaEspecial()))) {
             throw new BusinessException("El cumpleaños de " + homenajeado.getNombre() + " ya se está organizando.");
         }
         aplicar(cobro, request);
@@ -300,18 +295,58 @@ public class CuentaService {
         return detalle(guardado);
     }
 
-    /** Un festejo cuenta para un cumpleaños si cae a menos de dos meses. */
-    static boolean esDelMismoCumpleanos(Cobro festejo, LocalDate dia) {
-        return festejo.getFecha() != null && Math.abs(ChronoUnit.DAYS.between(festejo.getFecha(), dia)) < 60;
+    private Convocatoria partidoParaCelebrar(Long grupoId, Long convocatoriaId) {
+        Convocatoria partido = cargarPartido(convocatoriaId);
+        convocatoriaAccessService.assertCanView(partido, securityService.getCurrentUserId());
+        if (partido.getEstado() == EstadoConvocatoria.CANCELADA) {
+            throw new BusinessException("Este partido está cancelado.");
+        }
+        Set<Long> suyos = grupoIds(partido);
+        if (!suyos.isEmpty() && !suyos.contains(grupoId)) {
+            throw new BusinessException("Este partido es de otro grupo.");
+        }
+        return partido;
     }
 
-    /** Organiza quien lleva el grupo o, si nadie más lo lleva que quien cumple años, cualquiera del grupo. */
+    /** True si ya se organiza ese cumpleaños, aunque la fecha se haya puesto con unos días de diferencia. */
+    static boolean esDelCumpleanos(Cobro celebracion, Long usuarioId, LocalDate dia) {
+        return celebracion.getMotivo() == MotivoCelebracion.CUMPLEANOS && celebracion.esPara(usuarioId)
+                && Math.abs(ChronoUnit.DAYS.between(celebracion.getFechaEspecial(), dia)) < 60;
+    }
+
+    /** Organiza quien lleva el grupo o, si nadie más lo lleva que la persona homenajeada, cualquiera del grupo. */
     @Transactional(readOnly = true)
-    public boolean puedeOrganizarFestejo(Grupo grupo, Long homenajeadoId) {
+    public boolean puedeCelebrar(Grupo grupo, Long homenajeadoId) {
         Long userId = securityService.getCurrentUserId();
-        if (userId.equals(homenajeadoId)) return false;
-        return grupoService.puedeGestionarMiembros(grupo)
-                || (grupoService.esMiembro(grupo, userId) && grupoService.organizadorIds(grupo).equals(Set.of(homenajeadoId)));
+        if (grupoService.puedeGestionarMiembros(grupo)) return true;
+        return homenajeadoId != null && !homenajeadoId.equals(userId)
+                && grupoService.esMiembro(grupo, userId) && grupoService.organizadorIds(grupo).equals(Set.of(homenajeadoId));
+    }
+
+    private void aplicarCelebracion(Cobro cobro, CobroRequest request) {
+        Usuario homenajeado = cobro.getHomenajeado();
+        boolean esMia = cobro.esPara(securityService.getCurrentUserId());
+        boolean cumpleanos = cobro.getMotivo() == MotivoCelebracion.CUMPLEANOS;
+        if (request.getNombre() != null && !request.getNombre().isBlank()) {
+            cobro.setNombre(request.getNombre().trim());
+        } else if (homenajeado != null && cobro.getMotivo() != MotivoCelebracion.OTRO) {
+            cobro.setNombre(switch (cobro.getMotivo()) {
+                case CUMPLEANOS -> "Cumpleaños de ";
+                case CASAMIENTO -> "Casamiento de ";
+                default -> "Graduación de ";
+            } + homenajeado.getNombre());
+        } else if (cobro.getNombre() == null) {
+            throw new BusinessException("Ponle un nombre a la celebración.");
+        }
+        if (request.getFechaEspecial() != null) cobro.setFechaEspecial(request.getFechaEspecial());
+        if (cobro.getConvocatoria() != null) cobro.setFecha(cobro.getDia());
+        else if (request.getFecha() != null) cobro.setFecha(request.getFecha());
+        else if (cobro.getFecha() == null) cobro.setFecha(cobro.getFechaEspecial());
+        cobro.setConcepto(request.getConcepto() == null || request.getConcepto().isBlank() ? null : request.getConcepto().trim());
+        if (homenajeado == null) cobro.setSorpresa(false);
+        else if (cumpleanos) cobro.setSorpresa(true);
+        else if (request.getSorpresa() != null) cobro.setSorpresa(request.getSorpresa());
+        if (esMia && cobro.getSorpresa()) throw new BusinessException("No puede ser sorpresa para ti.");
     }
 
     private Convocatoria partidoParaCobrar(Grupo grupo, Long convocatoriaId) {
@@ -335,8 +370,8 @@ public class CuentaService {
 
     private void aplicar(Cobro cobro, CobroRequest request) {
         boolean fondo = cobro.getTipo() == TipoCobro.FONDO;
-        if (cobro.isFestejo()) {
-            if (cobro.getConvocatoria() == null && request.getFecha() != null) cobro.setFecha(request.getFecha());
+        if (cobro.isCelebracion()) {
+            aplicarCelebracion(cobro, request);
         } else if (cobro.getTipo() != TipoCobro.PARTIDO) {
             if (request.getNombre() == null || request.getNombre().isBlank()) {
                 throw new BusinessException(fondo ? "Ponle un nombre a la recaudación." : "Ponle un nombre al evento.");
@@ -346,7 +381,8 @@ public class CuentaService {
         }
         BigDecimal costo = fondo ? BigDecimal.ZERO : oCero(request.getCosto());
         BigDecimal aporteCaja = cobro.getTipo() == TipoCobro.EVENTO ? oCero(request.getAporteCaja()) : BigDecimal.ZERO;
-        if (!fondo && costo.signum() == 0) {
+        // Una celebración puede ser solo un aviso, sin dinero.
+        if (!fondo && !cobro.isCelebracion() && costo.signum() == 0) {
             throw new BusinessException("Indica cuánto cuesta.");
         }
         if (aporteCaja.compareTo(costo) > 0) {
@@ -362,7 +398,7 @@ public class CuentaService {
             }
         }
         cobro.setCosto(costo);
-        cobro.setCuota(oCero(request.getCuota()));
+        cobro.setCuota(cobro.isCelebracion() && costo.signum() == 0 ? BigDecimal.ZERO : oCero(request.getCuota()));
         cobro.setAporteCaja(aporteCaja);
     }
 
@@ -375,7 +411,7 @@ public class CuentaService {
 
         if (request.getUsuarioIds() != null) {
             Set<Long> pedidos = new LinkedHashSet<>(request.getUsuarioIds());
-            // Quien cumple años no paga su propio pastel.
+            // Nadie paga su propia celebración.
             pedidos.removeIf(cobro::esPara);
             for (Aporte a : actuales) {
                 if (a.getUsuario() != null && !pedidos.remove(a.getUsuario().getId())) quitar.add(a);
@@ -495,9 +531,9 @@ public class CuentaService {
         return cobro;
     }
 
-    /** Quien cumple años no puede saber que hay un festejo: para esa persona, no existe. */
+    /** Una sorpresa no existe para la persona homenajeada. */
     private boolean esVisible(Cobro cobro) {
-        return !cobro.esPara(securityService.getCurrentUserId()) && (cobro.isFestejo() || cobro.getGrupo().getCuentasActivas());
+        return !cobro.esSorpresaPara(securityService.getCurrentUserId()) && (cobro.isCelebracion() || cobro.getGrupo().getCuentasActivas());
     }
 
     private List<Cobro> visibles(List<Cobro> cobros) {
@@ -507,7 +543,7 @@ public class CuentaService {
     private boolean gestiona(Cobro cobro) {
         if (grupoService.puedeGestionarMiembros(cobro.getGrupo())) return true;
         Long userId = securityService.getCurrentUserId();
-        return cobro.isFestejo() && userId.equals(idDe(cobro.getCreadoPor())) && grupoService.esMiembro(cobro.getGrupo(), userId);
+        return cobro.isCelebracion() && userId.equals(idDe(cobro.getCreadoPor())) && grupoService.esMiembro(cobro.getGrupo(), userId);
     }
 
     private Grupo cargarConCuentas(Long grupoId) {
@@ -540,10 +576,11 @@ public class CuentaService {
         return van.stream().filter(s -> !cobro.esPara(idDe(s.getUsuario()))).toList();
     }
 
-    /** Entre cuánta gente se reparte un pastel: las plazas del partido menos la de quien cumple años. */
+    /** Entre cuánta gente se reparte una celebración: las plazas del partido menos la de quien se celebra. */
     @Transactional(readOnly = true)
-    public int previstasParaFestejo(Convocatoria partido, Long homenajeadoId) {
+    public int previstasParaCelebrar(Convocatoria partido, Long homenajeadoId) {
         List<Asistencia> van = asistenciaRepository.findByConvocatoriaIdInAndEstado(List.of(partido.getId()), EstadoAsistencia.ASISTIRE);
+        if (homenajeadoId == null) return previstas(partido, van.size());
         int pagan = (int) van.stream().filter(s -> !homenajeadoId.equals(idDe(s.getUsuario()))).count();
         return Math.max(previstas(partido, van.size()) - 1, pagan);
     }
@@ -564,9 +601,7 @@ public class CuentaService {
         List<PersonaCobroResponse> personas = personas(cobro, aportes, van);
         CobroResponse response = toResponse(cobro, personas);
         if (cobro.getConvocatoria() != null) {
-            response.setPrevistas(cobro.getHomenajeado() != null
-                    ? previstasParaFestejo(cobro.getConvocatoria(), cobro.getHomenajeado().getId())
-                    : previstas(cobro.getConvocatoria(), van.size()));
+            response.setPrevistas(previstasParaCelebrar(cobro.getConvocatoria(), idDe(cobro.getHomenajeado())));
         }
         if (gestiona) response.setPersonas(personas);
         return response;
@@ -642,10 +677,14 @@ public class CuentaService {
                 .grupoId(c.getGrupo().getId())
                 .grupoNombre(c.getGrupo().getNombre())
                 .convocatoriaId(partido != null ? partido.getId() : null)
+                .motivo(c.getMotivo())
+                .fechaEspecial(c.getFechaEspecial())
+                .concepto(c.getConcepto())
+                .sorpresa(c.getSorpresa())
                 .homenajeadoId(idDe(c.getHomenajeado()))
                 .homenajeadoNombre(c.getHomenajeado() != null ? c.getHomenajeado().getNombre() : null)
-                .nombre(partido != null && !c.isFestejo() ? partido.getTitulo() : c.getNombre())
-                .fecha(partido != null ? partido.getFechaHora().toLocalDate() : c.getFecha())
+                .nombre(partido != null && !c.isCelebracion() ? partido.getTitulo() : c.getNombre())
+                .fecha(c.getDia())
                 .cancelado(cancelado(c))
                 .costo(c.getCosto())
                 .cuota(c.getCuota())

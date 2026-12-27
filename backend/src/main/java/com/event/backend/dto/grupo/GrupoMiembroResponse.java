@@ -16,6 +16,8 @@ public class GrupoMiembroResponse {
     private String username;
     private String email;
     private Integer numeroCamiseta;
+    /** Mes y día, "MM-dd". */
+    private String cumpleanos;
     private String rolGrupo;
     private List<UsuarioPosicionDto> posiciones;
     private LocalDateTime fechaFinSuspension;

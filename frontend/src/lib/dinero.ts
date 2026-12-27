@@ -53,7 +53,7 @@ export function textoRecordatorio(cobro: Cobro, url: string): string {
   return [
     `${cobro.nombre}: falta por pagar`,
     deben.map((p) => `- ${p.nombre}: ${formatDinero(p.debe)}`).join("\n"),
-    cobro.homenajeadoNombre && `Es sorpresa: ${cobro.homenajeadoNombre} no lo sabe.`,
+    cobro.sorpresa && `Es sorpresa: ${cobro.homenajeadoNombre} no lo sabe.`,
     url,
   ]
     .filter(Boolean)

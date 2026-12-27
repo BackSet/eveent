@@ -37,7 +37,7 @@ public class CajaService {
         return cobroRepository.sumReservado(grupoId);
     }
 
-    /** Lo que paga cada persona por la cancha, o null si no hay que pagar. Sale en enlaces públicos: sin cumpleaños. */
+    /** Lo que paga cada persona por la cancha, o null si no hay que pagar. Sale en enlaces públicos: sin celebraciones. */
     @Transactional(readOnly = true)
     public BigDecimal cuotaDePartido(Long convocatoriaId) {
         return cobroRepository.findByConvocatoriaIdAndTipo(convocatoriaId, TipoCobro.PARTIDO)
@@ -64,9 +64,9 @@ public class CajaService {
     @Transactional(readOnly = true)
     public void assertSinDinero(Long grupoId) {
         Long userId = securityService.getCurrentUserId();
-        // A quien cumple años no se le puede decir que hay dinero de su festejo.
+        // No se le puede decir a nadie que hay dinero de su sorpresa.
         boolean pagosSinCerrar = cobroRepository.findByGrupoIdOrderByIdDesc(grupoId).stream()
-                .filter(c -> !c.esPara(userId))
+                .filter(c -> !c.esSorpresaPara(userId))
                 .anyMatch(c -> !c.isCerrado() && tienePagos(c));
         if (pagosSinCerrar || saldo(grupoId).signum() != 0) {
             throw new BusinessException("Este grupo tiene dinero en sus cuentas. Cierra lo pendiente y deja la caja en cero antes de eliminarlo.");

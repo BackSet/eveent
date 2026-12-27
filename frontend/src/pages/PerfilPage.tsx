@@ -3,7 +3,7 @@ import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/constants";
 import { validateDorsal, validateEmail, validateRequiredTrim } from "@/lib/formValidation";
-import { CampoCumpleanos } from "@/components/cumpleanos/CampoCumpleanos";
+import { CampoCumpleanos } from "@/components/celebraciones/CampoCumpleanos";
 import { AutoAceptacionCard } from "@/components/perfil/AutoAceptacionCard";
 import { PasswordChangeCard } from "@/components/perfil/PasswordChangeCard";
 import { PosicionesCard } from "@/components/perfil/PosicionesCard";

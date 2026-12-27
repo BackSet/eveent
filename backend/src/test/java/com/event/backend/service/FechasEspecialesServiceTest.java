@@ -5,7 +5,7 @@ import com.event.backend.dto.cuenta.CobroResponse;
 import com.event.backend.dto.cuenta.CuentasResponse;
 import com.event.backend.dto.cuenta.PagosRequest.Pago;
 import com.event.backend.dto.cuenta.PersonaCobroResponse;
-import com.event.backend.dto.cumpleanos.CumpleanosResponse;
+import com.event.backend.dto.celebracion.FechasEspecialesResponse.Fecha;
 import com.event.backend.dto.usuario.UsuarioProfileRequest;
 import com.event.backend.exception.BusinessException;
 import com.event.backend.exception.ForbiddenException;
@@ -35,9 +35,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** Lo importante: quien cumple años no se entera de nada, ni siquiera si organiza el grupo. */
 @SpringBootTest
 @Transactional
-class CumpleanosServiceTest {
+class FechasEspecialesServiceTest {
 
-    @Autowired CumpleanosService service;
+    @Autowired FechasEspecialesService service;
     @Autowired CuentaService cuentas;
     @Autowired CajaService caja;
     @Autowired ConvocatoriaService convocatorias;
@@ -95,7 +95,11 @@ class CumpleanosServiceTest {
     }
 
     private CobroRequest.CobroRequestBuilder pastel(Usuario para) {
-        return CobroRequest.builder().tipo(TipoCobro.CUMPLEANOS).homenajeadoId(para.getId()).costo($("18")).cuota($("2"));
+        return CobroRequest.builder().tipo(TipoCobro.CELEBRACION).motivo(MotivoCelebracion.CUMPLEANOS).homenajeadoId(para.getId()).fechaEspecial(dia).costo($("18")).cuota($("2"));
+    }
+
+    private List<Fecha> fechas() {
+        return service.proximas(null).getFechas();
     }
 
     private Long pastelEnElPartido() {
@@ -104,24 +108,28 @@ class CumpleanosServiceTest {
 
     @Test
     void avisaATodosMenosAQuienCumpleAnos() {
-        assertThat(service.proximos()).singleElement().satisfies(c -> {
-            assertThat(c.getNombre()).isEqualTo("Ana");
+        assertThat(fechas()).singleElement().satisfies(c -> {
+            assertThat(c.getHomenajeadoNombre()).isEqualTo("Ana");
             assertThat(c.getFecha()).isEqualTo(dia);
-            CumpleanosResponse.Opcion opcion = c.getGrupos().get(0);
-            assertThat(opcion.getPartido().getId()).isEqualTo(partido.getId());
-            assertThat(opcion.getPartido().getPersonas()).isEqualTo(9);
+            assertThat(c.getCelebracion()).isNull();
+            assertThat(c.getGrupos()).hasSize(1);
         });
-        assertThat(service.dePartido(partido.getId())).hasSize(1);
+        assertThat(service.sinCelebrarEn(partido.getId())).hasSize(1);
+        assertThat(service.partidoCercano(grupo.getId(), dia, ana.getId(), null)).hasValueSatisfying(p -> {
+            assertThat(p.getId()).isEqualTo(partido.getId());
+            assertThat(p.getPersonas()).isEqualTo(9);
+        });
+        assertThat(service.partidoCercano(grupo.getId(), dia.plusDays(20), ana.getId(), null)).isEmpty();
 
         entrarComo(marco);
-        assertThat(service.proximos()).singleElement().satisfies(c -> assertThat(c.getGrupos()).isEmpty());
+        assertThat(fechas()).singleElement().satisfies(c -> assertThat(c.getGrupos()).isEmpty());
 
         entrarComo(ana);
-        assertThat(service.proximos()).isEmpty();
-        assertThat(service.dePartido(partido.getId())).isEmpty();
+        assertThat(fechas()).isEmpty();
+        assertThat(service.sinCelebrarEn(partido.getId())).isEmpty();
 
         entrarComo(usuario("Otra persona"));
-        assertThat(service.proximos()).isEmpty();
+        assertThat(fechas()).isEmpty();
     }
 
     @Test
@@ -134,15 +142,16 @@ class CumpleanosServiceTest {
         assertThat(pastel.getNombre()).isEqualTo("Cumpleaños de Ana");
         assertThat(pastel.getPersonas()).extracting(PersonaCobroResponse::getNombre).containsExactly("Lucía", "Marco");
         assertThat(pastel.getPrevistas()).isEqualTo(9);
-        assertThat(service.proximos()).singleElement().satisfies(c -> {
-            assertThat(c.getFestejos()).extracting(CumpleanosResponse.Festejo::getId).containsExactly(id);
+        assertThat(fechas()).singleElement().satisfies(c -> {
+            assertThat(c.getCelebracion().getId()).isEqualTo(id);
+            assertThat(c.getCelebracion().getFecha()).isEqualTo(dia.plusDays(1));
             assertThat(c.getGrupos()).isEmpty();
         });
         assertThatThrownBy(this::pastelEnElPartido).isInstanceOf(BusinessException.class);
 
         entrarComo(marco);
         assertThat(cuentas.pendientes()).extracting(c -> c.getYo().getDebe().intValue()).containsExactlyInAnyOrder(3, 2);
-        assertThat(cuentas.dePartido(partido.getId()).getFestejos()).hasSize(1);
+        assertThat(cuentas.dePartido(partido.getId()).getCelebraciones()).hasSize(1);
         assertThat(cuentas.verCobro(id).getPersonas()).isNull();
         assertThatThrownBy(() -> cuentas.eliminar(id)).isInstanceOf(ForbiddenException.class);
     }
@@ -158,7 +167,7 @@ class CumpleanosServiceTest {
 
         entrarComo(ana, "ROLE_SUPERADMIN", "editar_grupos", "editar_convocatorias");
         assertThat(cuentas.pendientes()).extracting(CobroResponse::getTipo).containsExactly(TipoCobro.PARTIDO);
-        assertThat(cuentas.dePartido(partido.getId()).getFestejos()).isEmpty();
+        assertThat(cuentas.dePartido(partido.getId()).getCelebraciones()).isEmpty();
         assertThat(cuentas.dePartido(partido.getId()).getCobro().getCuota()).isEqualByComparingTo("3");
         CuentasResponse suyas = cuentas.ver(grupo.getId());
         assertThat(suyas.getCobros()).extracting(CobroResponse::getTipo).containsExactly(TipoCobro.PARTIDO);
@@ -173,6 +182,65 @@ class CumpleanosServiceTest {
         assertThatThrownBy(() -> cuentas.anotarPagos(id, List.of())).hasMessage(noExiste);
         assertThatThrownBy(() -> cuentas.crear(grupo.getId(), pastel(ana).fecha(dia).build())).isInstanceOf(BusinessException.class);
         assertThat(usuarios.findById(lucia.getId()).getCumpleanos()).isNull();
+    }
+
+    @Test
+    void elCumpleanosSeCelebraOtroDiaYSoloSeAvisaUnaVez() {
+        cuentas.crear(grupo.getId(), pastel(ana).fecha(dia.plusDays(3)).concepto(" Pizza y regalo ").usuarioIds(List.of(marco.getId())).build());
+
+        assertThat(fechas()).singleElement().satisfies(f -> {
+            assertThat(f.getFecha()).isEqualTo(dia);
+            assertThat(f.getCelebracion().getFecha()).isEqualTo(dia.plusDays(3));
+        });
+        assertThat(service.sinCelebrarEn(partido.getId())).isEmpty();
+        assertThat(cuentas.pendientes()).isEmpty();
+        entrarComo(marco);
+        assertThat(cuentas.pendientes()).singleElement().satisfies(c -> assertThat(c.getConcepto()).isEqualTo("Pizza y regalo"));
+        entrarComo(ana);
+        assertThat(fechas()).isEmpty();
+    }
+
+    private CobroRequest.CobroRequestBuilder boda(Usuario de) {
+        return CobroRequest.builder().tipo(TipoCobro.CELEBRACION).motivo(MotivoCelebracion.CASAMIENTO)
+                .homenajeadoId(de.getId()).fechaEspecial(dia.plusDays(40));
+    }
+
+    @Test
+    void otrasFechasSonSorpresaSoloSiSePide() {
+        ana.setCumpleanos(null);
+        CobroResponse boda = cuentas.crear(grupo.getId(), boda(ana).build());
+        assertThat(boda.getNombre()).isEqualTo("Casamiento de Ana");
+        assertThat(boda.getFecha()).isEqualTo(dia.plusDays(40));
+        assertThat(boda.getCosto()).isEqualByComparingTo("0");
+
+        entrarComo(ana);
+        assertThat(fechas()).singleElement().satisfies(f -> assertThat(f.getMotivo()).isEqualTo(MotivoCelebracion.CASAMIENTO));
+        assertThat(cuentas.verCobro(boda.getId()).getYo()).isNull();
+
+        entrarComo(lucia);
+        cuentas.actualizar(boda.getId(), CobroRequest.builder().sorpresa(true).costo($("20")).cuota($("10"))
+                .usuarioIds(List.of(lucia.getId(), marco.getId(), ana.getId())).build());
+        assertThat(cuentas.verCobro(boda.getId()).getPersonas()).hasSize(2);
+        entrarComo(ana);
+        assertThat(fechas()).isEmpty();
+        assertThatThrownBy(() -> cuentas.verCobro(boda.getId())).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void sePuedeCelebrarLoPropioYLoQueNoEsDeNadie() {
+        assertThat(cuentas.crear(grupo.getId(), boda(lucia).build()).getSorpresa()).isFalse();
+        assertThatThrownBy(() -> cuentas.crear(grupo.getId(), boda(lucia).sorpresa(true).build())).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> cuentas.crear(grupo.getId(), pastel(lucia).build())).isInstanceOf(BusinessException.class);
+
+        CobroRequest.CobroRequestBuilder otra = CobroRequest.builder().tipo(TipoCobro.CELEBRACION).motivo(MotivoCelebracion.OTRO)
+                .fechaEspecial(dia).convocatoriaId(partido.getId()).costo($("10")).cuota($("1"));
+        assertThatThrownBy(() -> cuentas.crear(grupo.getId(), otra.build())).isInstanceOf(BusinessException.class);
+        CobroResponse aniversario = cuentas.crear(grupo.getId(), otra.nombre("Aniversario del grupo").build());
+        assertThat(aniversario.getPersonas()).hasSize(3);
+        assertThat(aniversario.getPrevistas()).isEqualTo(10);
+
+        entrarComo(marco);
+        assertThatThrownBy(() -> cuentas.crear(grupo.getId(), boda(ana).build())).isInstanceOf(ForbiddenException.class);
     }
 
     @Test
@@ -213,7 +281,7 @@ class CumpleanosServiceTest {
 
         entrarComo(lucia);
         assertThat(cuentas.ver(grupo.getId()).getCobros()).isEmpty();
-        assertThat(service.proximos()).extracting(CumpleanosResponse::getNombre).containsExactly("Ana");
+        assertThat(fechas()).extracting(Fecha::getHomenajeadoNombre).containsExactly("Ana");
         // Ni al borrar el partido o el grupo se le dice que hay dinero.
         em.clear();
         convocatorias.delete(partido.getId());
@@ -246,9 +314,9 @@ class CumpleanosServiceTest {
     @Test
     void elDiaSeCalculaAlCambiarDeAnoYEnAnosNoBisiestos() {
         Usuario u = Usuario.builder().cumpleanos("01-02").build();
-        assertThat(CumpleanosService.siguiente(u, LocalDate.of(2026, 12, 27))).isEqualTo("2027-01-02");
-        assertThat(CumpleanosService.masCercano(u, LocalDate.of(2026, 12, 30))).isEqualTo("2027-01-02");
+        assertThat(FechasEspecialesService.siguiente(u, LocalDate.of(2026, 12, 27))).isEqualTo("2027-01-02");
+        assertThat(FechasEspecialesService.masCercano(u, LocalDate.of(2026, 12, 30))).isEqualTo("2027-01-02");
         u.setCumpleanos("02-29");
-        assertThat(CumpleanosService.siguiente(u, LocalDate.of(2027, 1, 1))).isEqualTo("2027-02-28");
+        assertThat(FechasEspecialesService.siguiente(u, LocalDate.of(2027, 1, 1))).isEqualTo("2027-02-28");
     }
 }

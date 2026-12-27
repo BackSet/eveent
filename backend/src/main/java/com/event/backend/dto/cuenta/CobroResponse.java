@@ -1,5 +1,6 @@
 package com.event.backend.dto.cuenta;
 
+import com.event.backend.model.MotivoCelebracion;
 import com.event.backend.model.TipoCobro;
 import lombok.*;
 
@@ -15,7 +16,11 @@ public class CobroResponse {
     private Long grupoId;
     private String grupoNombre;
     private Long convocatoriaId;
-    /** Quién cumple años. Esa persona nunca recibe este cobro. */
+    // Solo en las celebraciones. Si es sorpresa, la persona homenajeada nunca recibe este cobro.
+    private MotivoCelebracion motivo;
+    private LocalDate fechaEspecial;
+    private String concepto;
+    private Boolean sorpresa;
     private Long homenajeadoId;
     private String homenajeadoNombre;
     private String nombre;

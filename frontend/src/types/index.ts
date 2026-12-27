@@ -199,6 +199,8 @@ export type RolGrupo = "CREADOR" | "ORGANIZADOR" | "JUGADOR";
 export interface GrupoMiembro {
   id: number;
   nombre: string;
+  /** "MM-dd" */
+  cumpleanos?: string | null;
   username?: string;
   email: string;
   numeroCamiseta?: number;
@@ -388,8 +390,9 @@ export interface PartidoPendiente {
 
 // ── Cuentas y caja chica ────────────────────────────────────────────
 
-/** PARTIDO: la cancha. EVENTO: una cena o un paseo. FONDO: recaudación para la caja. CUMPLEANOS: un pastel, sorpresa. */
-export type TipoCobro = "PARTIDO" | "EVENTO" | "FONDO" | "CUMPLEANOS";
+/** PARTIDO: la cancha. EVENTO: una cena o un paseo. FONDO: recaudación para la caja. CELEBRACION: una fecha especial, que puede no costar nada. */
+export type TipoCobro = "PARTIDO" | "EVENTO" | "FONDO" | "CELEBRACION";
+export type MotivoCelebracion = "CUMPLEANOS" | "CASAMIENTO" | "GRADUACION" | "OTRO";
 export type TipoMovimientoCaja = "INGRESO" | "GASTO";
 
 export interface PersonaCobro {
@@ -421,7 +424,14 @@ export interface Cobro {
   grupoId: number;
   grupoNombre: string;
   convocatoriaId?: number | null;
-  /** Quién cumple años. A esa persona el servidor nunca le manda este cobro. */
+  // Solo en las celebraciones.
+  motivo?: MotivoCelebracion | null;
+  /** El día especial; `fecha` es cuándo se celebra. */
+  fechaEspecial?: string | null;
+  /** En qué se gasta. */
+  concepto?: string | null;
+  /** El servidor no le manda este cobro a la persona homenajeada. */
+  sorpresa?: boolean | null;
   homenajeadoId?: number | null;
   homenajeadoNombre?: string | null;
   nombre: string;
@@ -474,27 +484,40 @@ export interface Cuentas {
 
 export interface CuentaPartido {
   cobro?: Cobro | null;
-  /** Pasteles que se pagan en este partido. */
-  festejos?: Cobro[];
+  /** Lo que se celebra en este partido. */
+  celebraciones?: Cobro[];
   /** Grupos en los que se puede anotar, si aún no tiene cobro. */
   grupos: { id: number; nombre: string; ultimoCosto?: number | null; ultimaCuota?: number | null }[];
   previstas?: number | null;
 }
 
-/** Cumpleaños de alguien de mis grupos, nunca el mío. */
-export interface Cumpleanos {
-  usuarioId: number;
+/** Un día especial de alguien de mis grupos. Nunca mi cumpleaños ni una sorpresa para mí. */
+export interface FechaEspecial {
+  motivo: MotivoCelebracion;
   nombre: string;
-  /** Día sin hora. */
+  homenajeadoId?: number | null;
+  homenajeadoNombre?: string | null;
+  /** El día en sí, sin hora; se puede celebrar otro. */
   fecha: string;
-  festejos: { id: number; grupoId: number }[];
-  /** Grupos en los que puedo organizarlo; vacío si ya se está organizando. */
-  grupos: {
-    id: number;
-    nombre: string;
-    /** El partido más cercano, para celebrarlo ahí. */
-    partido?: { id: number; fechaHora: string; personas: number; cuota?: number | null } | null;
-  }[];
+  /** Ausente si nadie organiza nada todavía. */
+  celebracion?: { id: number; grupoId: number; fecha: string; sorpresa: boolean } | null;
+  /** Sin celebración: grupos en los que puedo organizarla. */
+  grupos: { id: number; nombre: string }[];
+}
+
+export interface FechasEspeciales {
+  fechas: FechaEspecial[];
+  /** Grupos en los que puedo añadir una. */
+  grupos: { id: number; nombre: string }[];
+}
+
+/** Partido en el que se puede celebrar una fecha especial. */
+export interface PartidoCercano {
+  id: number;
+  fechaHora: string;
+  /** Quiénes pagan, sin contar a quien se celebra. */
+  personas: number;
+  cuota?: number | null;
 }
 
 // ── Votación de horarios ────────────────────────────────────────────

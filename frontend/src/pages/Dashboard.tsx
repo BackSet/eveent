@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DashboardSkeleton } from "@/components/ui/page-skeletons";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ProximosCumpleanos } from "@/components/cumpleanos/ProximosCumpleanos";
+import { FechasEspeciales } from "@/components/celebraciones/FechasEspeciales";
 import { PagosPendientes } from "@/components/cuentas/PagosPendientes";
 import { AvisosPendientes } from "@/components/reglas/AvisosPendientes";
 import { VotacionesAbiertas } from "@/components/votacion/VotacionesAbiertas";
@@ -152,7 +152,7 @@ export default function Dashboard() {
 
       <PagosPendientes version={activos.map((c) => `${c.id}:${c.miEstado}`).join()} />
 
-      <ProximosCumpleanos />
+      <FechasEspeciales />
 
       <VotacionesAbiertas />
 

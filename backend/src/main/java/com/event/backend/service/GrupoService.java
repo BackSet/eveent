@@ -449,6 +449,7 @@ public class GrupoService {
                             .username(u.getUsername())
                             .email(u.getEmail())
                             .numeroCamiseta(u.getNumeroCamiseta())
+                            .cumpleanos(u.getCumpleanos())
                             .rolGrupo(rolesByUser.getOrDefault(u.getId(), RolGrupo.JUGADOR).name())
                             .posiciones(userPosDtos)
                             .fechaFinSuspension(u.getFechaFinSuspension())
