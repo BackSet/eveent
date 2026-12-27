@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, UsersRound } from "lucide-react";
+import { Clock, MapPin, UsersRound } from "lucide-react";
 import type { Convocatoria } from "@/types";
 import { DeporteIcon } from "@/components/ui/page-icon";
 import { ConvocatoriaEstadoCell } from "@/components/ui/entity-badges";
 import { CupoMeter } from "@/components/partido/CupoMeter";
 import { RsvpButtons, type Respuesta } from "@/components/partido/RsvpButtons";
 import { formatDia, formatTime } from "@/lib/formatDate";
+import { horaLlegada } from "@/lib/reglas";
 import { cn } from "@/lib/utils";
 
 interface PartidoCardProps {
@@ -30,6 +31,7 @@ export function puedeResponder(conv: Convocatoria): boolean {
 /** Un partido de un vistazo: a qué hora, dónde, cuántos faltan y tu respuesta. */
 export function PartidoCard({ conv, onResponder, guardando, bloqueado, menu, accion, className }: PartidoCardProps) {
   const completo = !!conv.cupoMaximo && (conv.confirmados ?? 0) >= conv.cupoMaximo;
+  const llegada = conv.estado === "ABIERTA" ? horaLlegada(conv.fechaHora, conv.minutosAntes) : null;
   const responde = onResponder && puedeResponder(conv);
   const mostrarCupo = conv.confirmados != null && (conv.estado === "ABIERTA" || conv.estado === "EN_PROGRESO");
 
@@ -56,6 +58,12 @@ export function PartidoCard({ conv, onResponder, guardando, bloqueado, menu, acc
               <li className="flex items-center gap-1.5">
                 <MapPin size={16} className="shrink-0" aria-hidden />
                 <span className="truncate">{conv.lugar}</span>
+              </li>
+            )}
+            {llegada && (
+              <li className="flex items-center gap-1.5">
+                <Clock size={16} className="shrink-0" aria-hidden />
+                <span>Llega a las {llegada}</span>
               </li>
             )}
             {conv.grupoNombre && (

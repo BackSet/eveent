@@ -1,5 +1,6 @@
 package com.event.backend.service;
 
+import com.event.backend.dto.convocatoria.ConvocatoriaRequest;
 import com.event.backend.dto.convocatoria.ConvocatoriaResponse;
 import com.event.backend.model.Convocatoria;
 import com.event.backend.model.EstadoAsistencia;
@@ -10,14 +11,18 @@ import com.event.backend.repository.ConvocatoriaRepository;
 import com.event.backend.security.SecurityService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,6 +35,8 @@ class ConvocatoriaServiceTest {
     @Mock private SecurityService securityService;
     @Mock private ConvocatoriaAccessService convocatoriaAccessService;
     @Mock private ConvocatoriaGrupoEquipoService convocatoriaGrupoEquipoService;
+    @Mock private ReglaService reglaService;
+    @Mock private AvisoService avisoService;
 
     @InjectMocks private ConvocatoriaService convocatoriaService;
 
@@ -58,6 +65,28 @@ class ConvocatoriaServiceTest {
         assertThat(lista.get(1).getConfirmados()).isZero();
         assertThat(lista.get(1).getMiEstado()).isEqualTo(EstadoAsistencia.NO_ASISTIRE);
         assertThat(lista.get(1).getMiAsistenciaId()).isEqualTo(55L);
+    }
+
+    @Test
+    void cambiarHoraOLugarDeUnPartidoPublicadoGeneraUnAviso() {
+        LocalDateTime antes = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime nueva = antes.plusMinutes(30);
+        Convocatoria c = convocatoria(10L);
+        c.setFechaHora(antes);
+        c.setLugar("Cancha norte");
+        when(convocatoriaRepository.findById(10L)).thenReturn(Optional.of(c));
+        when(convocatoriaRepository.save(c)).thenReturn(c);
+        when(securityService.getCurrentUserId()).thenReturn(1L);
+        when(convocatoriaAccessService.canEdit(c, 1L)).thenReturn(true);
+
+        // Guardar sin tocar hora ni lugar no avisa.
+        convocatoriaService.update(10L, ConvocatoriaRequest.builder().titulo("Otro").fechaHora(antes).lugar("Cancha norte ").build());
+        verify(avisoService, never()).avisarCambio(any(), any());
+
+        convocatoriaService.update(10L, ConvocatoriaRequest.builder().fechaHora(nueva).lugar("Cancha sur").build());
+        ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+        verify(avisoService).avisarCambio(eq(c), texto.capture());
+        assertThat(texto.getValue()).contains("a las 20:30").contains("Cancha sur");
     }
 
     @Test

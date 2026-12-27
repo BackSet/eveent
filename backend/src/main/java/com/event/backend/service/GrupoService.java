@@ -202,6 +202,22 @@ public class GrupoService {
                 && (isGroupOrganizerOrCreator(grupo) || securityService.isSuperAdmin() || securityService.hasAuthority("editar_grupos"));
     }
 
+    @Transactional(readOnly = true)
+    public void assertPuedeVer(Long grupoId) {
+        loadAndAssertCanView(grupoId);
+    }
+
+    /** El grupo, solo si el usuario actual lo organiza. */
+    @Transactional(readOnly = true)
+    public Grupo cargarGestionable(Long grupoId) {
+        Grupo grupo = grupoRepository.findById(grupoId)
+                .orElseThrow(() -> new NotFoundException("Grupo no encontrado con id: " + grupoId));
+        if (!puedeGestionarMiembros(grupo)) {
+            throw new ForbiddenException("Solo quien organiza el grupo puede cambiar sus reglas.");
+        }
+        return grupo;
+    }
+
     public boolean esMiembro(Grupo grupo, Long usuarioId) {
         return grupo.getMiembros().stream().anyMatch(u -> u.getId().equals(usuarioId));
     }

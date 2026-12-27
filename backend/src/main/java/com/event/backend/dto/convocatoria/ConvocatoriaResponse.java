@@ -48,4 +48,6 @@ public class ConvocatoriaResponse {
     /** Respuesta de quien consulta; null si todavía no tiene registro de asistencia. */
     private EstadoAsistencia miEstado;
     private Long miAsistenciaId;
+    /** Cuántos minutos antes hay que llegar, según las reglas; null si no se pide. */
+    private Integer minutosAntes;
 }

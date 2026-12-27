@@ -15,6 +15,7 @@ Repositorio: [github.com/BackSet/eveent](https://github.com/BackSet/eveent)
 | **Bandos y alineación** | Creación de equipos, asignación manual o balanceo automático según posiciones preferidas. |
 | **Convocatorias recurrentes** | Reglas RRULE con horarios por día; generación programada de instancias. |
 | **Grupos** | Agrupación de jugadores para convocatorias restringidas por grupo. |
+| **Reglas y avisos** | Hora de llegada, qué traer y normas, por partido, partido fijo o grupo. Avisos a quienes van, con confirmación de lectura. |
 | **Deportes y posiciones** | Catálogo de disciplinas (reglas por equipos, cupos por bando) y posiciones oficiales. |
 | **Perfil de jugador** | Datos personales, contraseña y prioridades de posición por deporte. |
 | **Usuarios** | Alta, edición, baja y suspensión temporal de jugadores. |
@@ -191,6 +192,8 @@ Documentación de endpoints: controladores en `backend/src/main/java/com/event/b
 - La **cancelación** aplica a convocatorias abiertas; otras transiciones dependen del estado y permisos.
 - La **eliminación** valida integridad (asistencias, bandos, etc.) según `ConvocatoriaScheduleHelper`.
 - **Tipo de invitación**: pública, por grupo o restringida; el acceso se valida en `ConvocatoriaAccessService`.
+- **Reglas**: un partido aplica las suyas y hereda las de su partido fijo y su grupo; si varias piden llegar antes, manda la más concreta. Cambiar una regla vuelve a pedir que se lea.
+- **Avisos**: los publica quien organiza mientras el partido está abierto o en juego. Cambiar la hora o el lugar de un partido abierto genera uno automático.
 - **Recurrencia**: el planificador (`RecurrenciaScheduler`) materializa instancias según la regla configurada.
 
 ---

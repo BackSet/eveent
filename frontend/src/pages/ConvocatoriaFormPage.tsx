@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FormPageSkeleton } from "@/components/ui/page-skeletons";
 import { Check, Search, Send, X } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import type { Deporte, Grupo, HorarioDia } from "@/types";
+import type { Deporte, Grupo, HorarioDia, InformacionPartido, Regla, ReglaEditable } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
 import { useUsuarioDirectory, MIN_BUSQUEDA_USUARIOS } from "@/hooks/useUsuarioDirectory";
 import { hasAnyPermission } from "@/lib/permissions";
@@ -31,6 +31,8 @@ import {
   Pregunta,
 } from "@/components/crear/campos";
 import { ModosCrear } from "@/components/crear/ModosCrear";
+import { ReglasEditor } from "@/components/reglas/ReglasEditor";
+import { aEditable, reglasParaGuardar } from "@/lib/reglas";
 import { PresetChips, chipClass } from "@/components/ui/preset-chips";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useFormDirty } from "@/hooks/useFormDirty";
@@ -115,6 +117,9 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
     publicarAutomaticamente: true,
   });
 
+  // null = no se pudieron cargar: al guardar no se tocan.
+  const [reglas, setReglas] = useState<ReglaEditable[] | null>(isEditing ? null : []);
+
   const [invitationMode, setInvitationMode] = useState<"NONE" | "GROUP" | "MANUAL">("NONE");
   const [selectedGrupoId, setSelectedGrupoId] = useState<string>("");
   const [selectedGrupoEquipoIds, setSelectedGrupoEquipoIds] = useState<number[]>([]);
@@ -157,8 +162,13 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               publicarAutomaticamente: data.publicarAutomaticamente !== false,
             });
             setSelectedGrupoEquipoIds(data.grupoEquipoIds || []);
+            setReglas((data.reglas as Regla[]).map(aEditable));
           } else {
-            const { data } = await api.get(`/api/convocatorias/${id}`);
+            const [{ data }, { data: info }] = await Promise.all([
+              api.get(`/api/convocatorias/${id}`),
+              api.get<InformacionPartido>(`/api/convocatorias/${id}/informacion`),
+            ]);
+            setReglas(info.reglas.filter((r) => r.origen === "PARTIDO").map(aEditable));
             setFormData({
               titulo: data.titulo, descripcion: data.descripcion || "", deporteId: data.deporteId,
               fechaHora: data.fechaHora ? data.fechaHora.slice(0, 16) : "", lugar: data.lugar || "",
@@ -197,8 +207,9 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
       selectedGrupoId,
       selectedGrupoEquipoIds,
       selectedUserIds,
+      reglas,
     }),
-    [isRecurrent, formData, recurrenteData, invitationMode, selectedGrupoId, selectedGrupoEquipoIds, selectedUserIds]
+    [isRecurrent, formData, recurrenteData, invitationMode, selectedGrupoId, selectedGrupoEquipoIds, selectedUserIds, reglas]
   );
   const { isDirty, checkDirty, resetSnapshot } = useFormDirty(dirtySnapshot);
 
@@ -329,6 +340,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
         const esEquiposPorGrupo = recurrenteData.modoFormacion === "EQUIPOS_POR_GRUPO";
         const payload = {
           ...datosFijo,
+          reglas: reglas && reglasParaGuardar(reglas),
           titulo,
           activo: publicar,
           // En equipos por grupo el acceso lo definen los grupos participantes (sin grupo destino).
@@ -358,6 +370,7 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
           : invitationMode === "NONE" ? "ABIERTA" : invitationMode === "GROUP" ? "GRUPO" : "MANUAL";
         const payload = {
           ...formData,
+          reglas: reglas && reglasParaGuardar(reglas),
           titulo,
           estado: publicar ? "ABIERTA" : "BORRADOR",
           fechaHora: formData.fechaHora + ":00",
@@ -598,6 +611,20 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
               </>
             )}
           </Pregunta>
+        )}
+
+        {reglas && (
+          <details className="rounded-lg border border-border bg-card" open={isEditing || undefined}>
+            <summary className="flex min-h-13 cursor-pointer items-center px-4 font-semibold">Reglas: hora de llegada y qué traer</summary>
+            <div className="border-t border-border p-4">
+              <ReglasEditor
+                reglas={reglas}
+                onChange={setReglas}
+                deporteNombre={deporteElegido}
+                grupoId={porGrupos ? null : Number(isRecurrent ? recurrenteData.grupoDestinoId : invitationMode === "GROUP" && selectedGrupoId) || null}
+              />
+            </div>
+          </details>
         )}
 
         <details className="rounded-lg border border-border bg-card" open={isEditing || undefined}>

@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "@/lib/constants";
 import { formatDia } from "@/lib/formatDate";
 import { validateRequiredTrim } from "@/lib/formValidation";
 import { useAuth } from "@/hooks/useAuth";
+import { ReglasGrupo } from "@/components/reglas/ReglasGrupo";
 import { SelectorJugadores } from "@/components/grupos/SelectorJugadores";
 import { SolicitudesGrupoPanel } from "@/components/grupos/SolicitudesGrupoPanel";
 import { SuspensionDialog } from "@/components/usuarios/SuspensionDialog";
@@ -249,6 +250,8 @@ export default function GruposPage() {
                 />
               </div>
             </div>
+
+            <ReglasGrupo grupo={grupo} />
 
             {(grupo.miembros?.length ?? 0) >= MIN_PARA_BUSCAR && (
               <Buscador label="Buscar en el grupo" placeholder="Nombre o usuario" value={busqueda} onChange={setBusqueda} className="sm:max-w-xs" />

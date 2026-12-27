@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { Hourglass, MapPin, Pencil, Send, ShieldAlert, Timer, UserPlus, UserRoundPlus, Zap } from "lucide-react";
+import { Clock, Hourglass, MapPin, Pencil, Send, ShieldAlert, Timer, UserPlus, UserRoundPlus, Zap } from "lucide-react";
 import api from "@/services/api";
-import type { Asistencia, BandoConvocatoria, Convocatoria, PosicionesDeporte, UsuarioPosicionDto } from "@/types";
+import type { Asistencia, BandoConvocatoria, Convocatoria, InformacionPartido, PosicionesDeporte, UsuarioPosicionDto } from "@/types";
 import { Button } from "@/components/ui/button";
 import { ConvocatoriaDetailSkeleton } from "@/components/ui/page-skeletons";
 import { ConvocatoriaEstadoCell } from "@/components/ui/entity-badges";
@@ -21,6 +21,8 @@ import { MisPosicionesDialog } from "@/components/partido/MisPosicionesDialog";
 import { PartidoDetalles } from "@/components/partido/PartidoDetalles";
 import { PartidoMenu } from "@/components/partido/PartidoMenu";
 import { RsvpButtons, type Respuesta } from "@/components/partido/RsvpButtons";
+import { AceptarReglasDialog } from "@/components/reglas/AceptarReglasDialog";
+import { AntesDeIr } from "@/components/reglas/AntesDeIr";
 import { useAuth } from "@/hooks/useAuth";
 import { useConvocatoriaCapabilities } from "@/hooks/useConvocatoriaCapabilities";
 import { usePartidoAcciones } from "@/hooks/usePartidoAcciones";
@@ -29,6 +31,7 @@ import { MENSAJE_BORRADOR_FECHA_PASADA, puedePublicarBorrador } from "@/lib/conv
 import { isEventScheduleInPast } from "@/lib/convocatoriaSchedule";
 import { formatDateTime, formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { deadlineCountdown } from "@/lib/invite";
+import { horaLlegada } from "@/lib/reglas";
 import { logError } from "@/lib/utils";
 
 const InviteDialog = lazy(() => import("@/components/convocatoria/InviteDialog"));
@@ -51,12 +54,14 @@ export default function ConvocatoriaDetailPage() {
   const [bandos, setBandos] = useState<BandoConvocatoria[]>([]);
   const [misPosiciones, setMisPosiciones] = useState<UsuarioPosicionDto[]>([]);
   const [posiciones, setPosiciones] = useState<PosicionesDeporte[]>([]);
+  const [info, setInfo] = useState<InformacionPartido | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ mensaje: string; restringido: boolean } | null>(null);
 
   const [respondiendo, setRespondiendo] = useState<Respuesta | null>(null);
   const [invitarAbierto, setInvitarAbierto] = useState(false);
   const [posicionesAbierto, setPosicionesAbierto] = useState(false);
+  const [reglasAbierto, setReglasAbierto] = useState(false);
   const [invitadoDialog, setInvitadoDialog] = useState<{ abierto: boolean; invitado: Asistencia | null }>({ abierto: false, invitado: null });
   const [bandoDialog, setBandoDialog] = useState<{ abierto: boolean; bando: BandoConvocatoria | null }>({ abierto: false, bando: null });
 
@@ -67,13 +72,14 @@ export default function ConvocatoriaDetailPage() {
     if (!userId) return;
     try {
       const { data: partido } = await api.get<Convocatoria>(`/api/convocatorias/${id}`);
-      const [asis, equipos, mias, delDeporte] = await Promise.all([
+      const [asis, equipos, mias, delDeporte, antesDeIr] = await Promise.all([
         api.get<Asistencia[]>(`/api/convocatorias/${id}/asistencias`),
         api.get<BandoConvocatoria[]>(`/api/convocatorias/${id}/bandos`),
         api.get<UsuarioPosicionDto[]>("/api/usuarios/me/posiciones"),
         partido.deporteId
           ? api.get<PosicionesDeporte[]>(`/api/deportes/${partido.deporteId}/posiciones`).catch(() => ({ data: [] }))
           : { data: [] },
+        api.get<InformacionPartido>(`/api/convocatorias/${id}/informacion`).catch(() => ({ data: null })),
       ]);
       if (!montado.current) return;
       setConv(partido);
@@ -81,6 +87,7 @@ export default function ConvocatoriaDetailPage() {
       setBandos(equipos.data);
       setMisPosiciones(mias.data ?? []);
       setPosiciones(delDeporte.data);
+      setInfo(antesDeIr.data);
       setError(null);
     } catch (err) {
       logError("Error al cargar el partido", err);
@@ -130,6 +137,17 @@ export default function ConvocatoriaDetailPage() {
   }
 
   function responder(estado: Respuesta) {
+    if (estado === "ASISTIRE" && info?.pendiente) setReglasAbierto(true);
+    else confirmar(estado);
+  }
+
+  async function aceptarReglas() {
+    // Si falla, el partido sigue apareciendo con avisos sin leer; no impide apuntarse.
+    await api.post(`/api/convocatorias/${id}/enterado`, { hasta: info?.ultimoCambio }).catch((err) => logError("Error al marcar como leído", err));
+    confirmar("ASISTIRE");
+  }
+
+  function confirmar(estado: Respuesta) {
     const sinPosiciones = posiciones.length > 0 && !misPosiciones.some((p) => p.deporteId === conv?.deporteId);
     if (estado === "ASISTIRE" && sinPosiciones) setPosicionesAbierto(true);
     else void guardarRespuesta(estado);
@@ -180,6 +198,7 @@ export default function ConvocatoriaDetailPage() {
   const organizaEquipos = caps.showMatchmakingTools && !soloLectura;
   const muestraEquipos = organizaEquipos || bandos.length > 0;
   const dia = formatDia(conv.fechaHora);
+  const llegada = horaLlegada(conv.fechaHora, info?.minutosAntes);
   const cierre = deadlineCountdown(conv.fechaLimiteInscripcion);
 
   const rsvp = (
@@ -206,6 +225,11 @@ export default function ConvocatoriaDetailPage() {
             <p className="mt-2 text-base font-semibold">
               {dia === "Hoy" || dia === "Mañana" ? `${dia}, ${formatDiaLargo(conv.fechaHora).toLowerCase()}` : formatDiaLargo(conv.fechaHora)}
             </p>
+            {llegada && (
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+                <Clock size={16} aria-hidden /> Llega a las {llegada}
+              </p>
+            )}
             <h1 id="partido-titulo" className="mt-4 break-words font-display text-2xl font-extrabold leading-tight">
               {conv.titulo}
             </h1>
@@ -296,6 +320,15 @@ export default function ConvocatoriaDetailPage() {
         </div>
       )}
 
+      {info && (
+        <AntesDeIr
+          conv={conv}
+          info={info}
+          voy={miAsistencia?.estado === "ASISTIRE" || miAsistencia?.estado === "LISTA_ESPERA"}
+          onCambio={setInfo}
+        />
+      )}
+
       {(puedeInvitar || puedeLlevarInvitado) && (
         <div className="grid grid-cols-2 gap-2 sm:flex">
           {puedeInvitar && (
@@ -348,14 +381,14 @@ export default function ConvocatoriaDetailPage() {
             </TabsContent>
           )}
           <TabsContent value="detalles" className="lg:hidden">
-            <PartidoDetalles conv={conv} conCalendario={abierto} />
+            <PartidoDetalles conv={conv} info={info} conCalendario={abierto} />
           </TabsContent>
         </Tabs>
 
         <aside aria-label="Detalles del partido" className="hidden lg:block">
           <h2 className="flex min-h-11 items-center border-b border-border text-sm font-semibold">Detalles</h2>
           <div className="pt-4">
-            <PartidoDetalles conv={conv} conCalendario={abierto} />
+            <PartidoDetalles conv={conv} info={info} conCalendario={abierto} />
           </div>
         </aside>
       </div>
@@ -384,6 +417,9 @@ export default function ConvocatoriaDetailPage() {
         bando={bandoDialog.bando}
         onGuardado={cargar}
       />
+      {info && (
+        <AceptarReglasDialog open={reglasAbierto} onOpenChange={setReglasAbierto} info={info} fechaHora={conv.fechaHora} onAceptar={aceptarReglas} />
+      )}
       {conv.deporteId && (
         <MisPosicionesDialog
           open={posicionesAbierto}

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DashboardSkeleton } from "@/components/ui/page-skeletons";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AvisosPendientes } from "@/components/reglas/AvisosPendientes";
 import { VotacionesAbiertas } from "@/components/votacion/VotacionesAbiertas";
 import { ProximoPartido } from "@/components/partido/ProximoPartido";
 import { PartidoCard, puedeResponder } from "@/components/partido/PartidoCard";
@@ -125,6 +126,8 @@ export default function Dashboard() {
           </Button>
         </div>
       )}
+
+      <AvisosPendientes version={activos.map((c) => `${c.id}:${c.miEstado}`).join()} />
 
       {proximo && (
         <ProximoPartido

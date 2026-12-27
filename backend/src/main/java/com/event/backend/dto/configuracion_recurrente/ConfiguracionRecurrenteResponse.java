@@ -27,6 +27,8 @@ public class ConfiguracionRecurrenteResponse {
     private Boolean publicarAutomaticamente;
     private Long creadoPorId;
     private LocalDateTime fechaCreacion;
+    /** Solo al consultar o guardar una en concreto. */
+    private List<com.event.backend.dto.regla.ReglaResponse> reglas;
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
     public static class HorarioDiaResponse {

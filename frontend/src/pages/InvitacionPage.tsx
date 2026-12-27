@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CalendarPlus, Check, CheckCircle2, Hourglass, MapPin, X } from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, Clock, Hourglass, MapPin, X } from "lucide-react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import type { AceptarInvitacionResult, InvitacionPublica, InvitadoExternoResult } from "@/types";
@@ -18,6 +18,8 @@ import {
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SeoHead } from "@/components/SeoHead";
 import { CampoTexto } from "@/components/crear/campos";
+import { AvisosLista } from "@/components/reglas/AvisosLista";
+import { ReglasLista } from "@/components/reglas/ReglasLista";
 import { Cancha } from "@/components/partido/Cancha";
 import { CupoMeter } from "@/components/partido/CupoMeter";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -32,6 +34,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FieldError } from "@/components/ui/field-error";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { horaLlegada, resumenTexto } from "@/lib/reglas";
 import { cn } from "@/lib/utils";
 
 const ESTADO_MENSAJE: Record<string, { title: string; text: string }> = {
@@ -182,6 +185,7 @@ export default function InvitacionPage() {
       fechaHora: inv.fechaHora,
       duracionMinutos: inv.duracionMinutos,
       lugar: inv.lugar,
+      descripcion: resumenTexto(inv, inv.fechaHora),
       url: inviteUrl(token),
     });
   }
@@ -227,13 +231,36 @@ export default function InvitacionPage() {
       ? `Entras al grupo ${inv.grupoNombre} y te enteras de sus próximos partidos.`
       : `Pedimos que te sumen al grupo ${inv.grupoNombre} para sus próximos partidos.`
     : "Confirmas con un toque y ves quién más va.";
+  const llegada = horaLlegada(inv.fechaHora, inv.minutosAntes);
   const nombreCorto = plaza?.nombre.split(" ")[0];
+
+  const antesDeIr = (inv.reglas.length > 0 || inv.avisos.length > 0) && (
+    <section aria-labelledby={`${ids}-antes`} className="space-y-3">
+      <h2 id={`${ids}-antes`} className="titulo-seccion">
+        Antes de ir
+      </h2>
+      {inv.avisos.length > 0 && <AvisosLista avisos={inv.avisos} />}
+      {inv.reglas.length > 0 && (
+        <div className="rounded-lg border border-border bg-card px-4">
+          <ReglasLista reglas={inv.reglas} fechaHora={inv.fechaHora} />
+        </div>
+      )}
+    </section>
+  );
+  const aceptaReglas = inv.reglas.length > 0 && (
+    <p className="text-center text-sm text-muted-foreground">Al apuntarte aceptas las reglas de este partido.</p>
+  );
 
   const tarjeta = (
     <Cancha aria-labelledby={`${ids}-titulo`} className="p-5">
       <p className="text-sm font-semibold">{inv.invitadoPorNombre} te invita</p>
       <p className="marcador mt-3 text-[3.25rem] leading-none">{inv.fechaHora ? formatTime(inv.fechaHora) : "--:--"}</p>
       <p className="mt-2 font-semibold">{formatDiaLargo(inv.fechaHora)}</p>
+      {llegada && (
+        <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+          <Clock size={16} aria-hidden /> Llega a las {llegada}
+        </p>
+      )}
       <h1 id={`${ids}-titulo`} className="mt-4 break-words font-display text-2xl font-extrabold leading-tight">
         {inv.titulo}
       </h1>
@@ -287,6 +314,7 @@ export default function InvitacionPage() {
             </p>
           </div>
           {tarjeta}
+          {antesDeIr}
           <div className="grid grid-cols-2 gap-2 [&>*]:px-3">
             {calendario}
             <Button type="button" variant="outline" onClick={cancelarPlaza} disabled={busy}>
@@ -323,6 +351,7 @@ export default function InvitacionPage() {
             </p>
           </div>
           {tarjeta}
+          {antesDeIr}
           <div className="grid grid-cols-2 gap-2 [&>*]:px-3">
             <Button asChild>
               <Link to={`/convocatorias/${inv.convocatoriaId}`}>Ver el partido</Link>
@@ -341,6 +370,7 @@ export default function InvitacionPage() {
       <SeoHead title={inv.titulo} noindex canonicalPath={path} />
       <div className="space-y-4">
         {tarjeta}
+        {antesDeIr}
 
         {(bloqueo || completa) && (
           <p role="status" className="callout tone-warning">
@@ -356,6 +386,8 @@ export default function InvitacionPage() {
             <AlertDescription>{actionError}</AlertDescription>
           </Alert>
         )}
+
+        {puedeResponder && aceptaReglas}
 
         {puedeResponder && isAuthenticated && (
           <>

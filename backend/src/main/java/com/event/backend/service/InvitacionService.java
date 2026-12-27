@@ -25,6 +25,7 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 
 /**
  * Invitaciones por enlace/QR: quien organiza (o un jugador confirmado con permiso para invitar externos)
@@ -47,6 +48,8 @@ public class InvitacionService {
     private final GrupoService grupoService;
     private final ConvocatoriaAccessService convocatoriaAccessService;
     private final SecurityService securityService;
+    private final ReglaService reglaService;
+    private final AvisoService avisoService;
 
     // ── Crear enlace ────────────────────────────────────────────────────
 
@@ -125,6 +128,7 @@ public class InvitacionService {
         Convocatoria c = invitacion.getConvocatoria();
         long confirmados = asistenciaRepository.countByConvocatoriaIdAndEstado(c.getId(), EstadoAsistencia.ASISTIRE);
         Grupo grupo = invitacion.getGrupo();
+        List<Regla> reglas = reglaService.aplicables(c);
 
         InvitacionPublicaResponse.InvitacionPublicaResponseBuilder builder = InvitacionPublicaResponse.builder()
                 .token(invitacion.getToken())
@@ -141,6 +145,9 @@ public class InvitacionService {
                 .listaEspera("LISTA_ESPERA".equals(c.getManejoExcedente()))
                 .fechaLimiteInscripcion(c.getFechaLimiteInscripcion())
                 .invitadoPorNombre(invitacion.getCreadoPor().getNombre())
+                .minutosAntes(AvisoService.minutosAntes(reglas))
+                .reglas(ReglaService.toResponses(reglas))
+                .avisos(avisoService.avisosDe(c.getId()))
                 .grupoId(grupo != null ? grupo.getId() : null)
                 .grupoNombre(grupo != null ? grupo.getNombre() : null)
                 .unionDirecta(Boolean.TRUE.equals(invitacion.getUnionDirecta()))
@@ -201,6 +208,7 @@ public class InvitacionService {
         Usuario usuario = securityService.getCurrentUser();
 
         var asistencia = asistenciaService.confirmarPorInvitacion(invitacion, usuario);
+        avisoService.marcarLeidoDesdeInvitacion(invitacion.getConvocatoria().getId(), usuario.getId());
         invitacion.setUsos(invitacion.getUsos() + 1);
         invitacionRepository.save(invitacion);
 

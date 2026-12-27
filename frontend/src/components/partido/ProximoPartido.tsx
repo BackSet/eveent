@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, Clock, MapPin } from "lucide-react";
 import type { Convocatoria } from "@/types";
 import { Cancha } from "@/components/partido/Cancha";
 import { CupoMeter } from "@/components/partido/CupoMeter";
@@ -9,6 +9,7 @@ import { DeporteIcon } from "@/components/ui/page-icon";
 import { Button } from "@/components/ui/button";
 import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { deadlineCountdown } from "@/lib/invite";
+import { horaLlegada } from "@/lib/reglas";
 
 interface ProximoPartidoProps {
   conv: Convocatoria;
@@ -21,6 +22,7 @@ interface ProximoPartidoProps {
 export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: ProximoPartidoProps) {
   const completo = !!conv.cupoMaximo && (conv.confirmados ?? 0) >= conv.cupoMaximo;
   const dia = formatDia(conv.fechaHora);
+  const llegada = horaLlegada(conv.fechaHora, conv.minutosAntes);
   const cierre = conv.inscripcionCerrada ? "Confirmaciones cerradas" : deadlineCountdown(conv.fechaLimiteInscripcion);
 
   return (
@@ -36,6 +38,11 @@ export function ProximoPartido({ conv, onResponder, guardando, bloqueado }: Prox
           <p className="mt-2 text-base font-semibold">
             {dia === "Hoy" || dia === "Mañana" ? dia : formatDiaLargo(conv.fechaHora)}
           </p>
+          {llegada && (
+            <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+              <Clock size={16} aria-hidden /> Llega a las {llegada}
+            </p>
+          )}
           <h2 id="proximo-partido" className="mt-4 break-words text-xl font-bold">
             <Link to={`/convocatorias/${conv.id}`} className="rounded-sm underline-offset-4 hover:underline">
               {conv.titulo}

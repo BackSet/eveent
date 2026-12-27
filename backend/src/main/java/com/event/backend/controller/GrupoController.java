@@ -4,7 +4,10 @@ import com.event.backend.dto.grupo.GrupoRequest;
 import com.event.backend.dto.grupo.GrupoResponse;
 import com.event.backend.dto.grupo.GrupoMiembroResponse;
 import com.event.backend.dto.grupo.SolicitudGrupoResponse;
+import com.event.backend.dto.regla.ReglaResponse;
+import com.event.backend.dto.regla.ReglasRequest;
 import com.event.backend.service.GrupoService;
+import com.event.backend.service.ReglaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +23,7 @@ import java.util.List;
 public class GrupoController {
 
     private final GrupoService grupoService;
+    private final ReglaService reglaService;
 
     @GetMapping
     @PreAuthorize("hasAuthority('ver_grupos')")
@@ -50,6 +54,19 @@ public class GrupoController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         grupoService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/reglas")
+    @PreAuthorize("hasAuthority('ver_grupos')")
+    public ResponseEntity<List<ReglaResponse>> findReglas(@PathVariable Long id) {
+        grupoService.assertPuedeVer(id);
+        return ResponseEntity.ok(reglaService.deGrupo(id));
+    }
+
+    @PutMapping("/{id}/reglas")
+    @PreAuthorize("hasAuthority('ver_grupos')")
+    public ResponseEntity<List<ReglaResponse>> guardarReglas(@PathVariable Long id, @Valid @RequestBody ReglasRequest request) {
+        return ResponseEntity.ok(reglaService.guardarDeGrupo(grupoService.cargarGestionable(id), request.getReglas()));
     }
 
     @GetMapping("/solicitudes/pendientes")

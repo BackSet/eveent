@@ -41,6 +41,14 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, Long> {
             @org.springframework.data.repository.query.Param("ids") List<Long> ids,
             @org.springframework.data.repository.query.Param("usuarioId") Long usuarioId);
 
+    /** Convocatorias de una persona según su respuesta y el estado del partido, de la más cercana a la más lejana. */
+    @org.springframework.data.jpa.repository.Query("SELECT c FROM Asistencia a JOIN a.convocatoria c "
+            + "WHERE a.usuario.id = :usuarioId AND a.estado IN :respuestas AND c.estado IN :estados ORDER BY c.fechaHora")
+    List<com.event.backend.model.Convocatoria> findConvocatoriasDeUsuario(
+            @org.springframework.data.repository.query.Param("usuarioId") Long usuarioId,
+            @org.springframework.data.repository.query.Param("respuestas") List<EstadoAsistencia> respuestas,
+            @org.springframework.data.repository.query.Param("estados") List<com.event.backend.model.EstadoConvocatoria> estados);
+
     long countByConvocatoriaIdAndBandoIdAndTipoConfirmacion(Long convocatoriaId, Long bandoId, TipoConfirmacion tipoConfirmacion);
 
     @EntityGraph(value = "Asistencia.withRelations")

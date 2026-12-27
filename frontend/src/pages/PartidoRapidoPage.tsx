@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Plus, Send, Vote, X } from "lucide-react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
-import type { Convocatoria, Deporte, Grupo, ModoCierreVotacion, Votacion } from "@/types";
+import type { Convocatoria, Deporte, Grupo, ModoCierreVotacion, ReglaEditable, Votacion } from "@/types";
 import { getApiErrorMessage } from "@/lib/constants";
 import { toDateTimeLocalValue } from "@/lib/dateUtils";
 import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
@@ -20,6 +20,8 @@ import { VotacionShareDialog } from "@/components/votacion/VotacionShareDialog";
 import { PresetChips, chipClass } from "@/components/ui/preset-chips";
 import { BarraEnviar, CampoDeporte, CampoLugar, CampoPlazas, CampoTexto, OpcionTarjeta, OpcionesTarjeta, Pregunta } from "@/components/crear/campos";
 import { ModosCrear } from "@/components/crear/ModosCrear";
+import { ReglasEditor } from "@/components/reglas/ReglasEditor";
+import { reglasParaGuardar } from "@/lib/reglas";
 
 const LAST_SPORT_KEY = "event:quickMatch:deporteId";
 
@@ -74,6 +76,7 @@ export default function PartidoRapidoPage() {
   const [limite, setLimite] = useState<LimiteId>("none");
   const [grupoId, setGrupoId] = useState<number | null>(null);
   const [titulo, setTitulo] = useState("");
+  const [reglas, setReglas] = useState<ReglaEditable[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Convocatoria | null>(null);
@@ -197,6 +200,7 @@ export default function PartidoRapidoPage() {
         tipoInvitacion: grupoId ? "GRUPO" : "ABIERTA",
         grupoId,
         modoFormacion: "BALANCEADO",
+        reglas: reglasParaGuardar(reglas),
       });
       localStorage.setItem(LAST_SPORT_KEY, String(deporteId));
       setCreated(data);
@@ -428,6 +432,15 @@ export default function PartidoRapidoPage() {
                   : "Lo ve quien juegue este deporte o reciba tu enlace."}
             </p>
           </Pregunta>
+        )}
+
+        {!votar && (
+          <details className="rounded-lg border border-border bg-card">
+            <summary className="flex min-h-13 cursor-pointer items-center px-4 font-semibold">Reglas: hora de llegada y qué traer</summary>
+            <div className="border-t border-border p-4">
+              <ReglasEditor reglas={reglas} onChange={setReglas} deporteNombre={deporte?.nombre} grupoId={grupoId} />
+            </div>
+          </details>
         )}
 
         <details className="group rounded-lg border border-border bg-card">
