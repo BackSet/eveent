@@ -324,7 +324,6 @@ export default function ConvocatoriaDetailPage() {
 
       <CuentaDelPartido
         conv={conv}
-        confirmados={confirmados}
         version={asistencias.map((a) => `${a.id}:${a.estado}`).join()}
       />
 
@@ -414,6 +413,7 @@ export default function ConvocatoriaDetailPage() {
         onOpenChange={(abierto) => setBandoDialog((d) => ({ ...d, abierto }))}
         convocatoriaId={conv.id}
         bando={bandoDialog.bando}
+        existentes={bandos}
         onGuardado={cargar}
       />
       {info && (

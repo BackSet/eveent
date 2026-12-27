@@ -22,7 +22,7 @@ interface CobroDialogProps {
   grupos: CuentaPartido["grupos"];
   /** Null = nuevo. */
   cobro?: Cobro | null;
-  /** Solo en partidos: cuál es y entre cuántas personas se calcula. */
+  /** Solo en partidos: cuál es y entre cuántas personas se reparte, según la convocatoria. */
   partido?: { id: number; personas: number };
   /** Dinero libre en la caja, para los eventos. */
   disponible?: number;
@@ -55,11 +55,11 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
   const [costo, setCosto] = useState("");
   const [cuota, setCuota] = useState("");
   const [aporteCaja, setAporteCaja] = useState("");
-  const [entre, setEntre] = useState(0);
   const [miembros, setMiembros] = useState<GrupoMiembro[]>([]);
   const [elegidos, setElegidos] = useState<number[]>([]);
   const [invitados, setInvitados] = useState<Invitado[]>([]);
   const [nuevoInvitado, setNuevoInvitado] = useState("");
+  const [verLista, setVerLista] = useState(false);
   const [listo, setListo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -76,10 +76,10 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
     setCosto(dineroEditable(cobro ? cobro.costo : esPartido ? ultimo?.ultimoCosto : null));
     setCuota(dineroEditable(cobro ? cobro.cuota : esPartido ? ultimo?.ultimaCuota : null));
     setAporteCaja(dineroEditable(cobro?.aporteCaja));
-    setEntre(partido?.personas ?? 0);
     setElegidos((cobro?.personas ?? []).flatMap((p) => p.usuarioId ?? []));
     setInvitados((cobro?.personas ?? []).filter((p) => !p.usuarioId).map((p) => ({ aporteId: p.aporteId!, nombre: p.nombre })));
     setNuevoInvitado("");
+    setVerLista(false);
     setError("");
     setListo(esPartido);
     if (esPartido) return;
@@ -113,7 +113,7 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
 
   const invitadoPendiente = nuevoInvitado.trim();
   const listaInvitados = invitadoPendiente ? [...invitados, { nombre: invitadoPendiente }] : invitados;
-  const n = esPartido ? entre : elegidos.length + listaInvitados.length;
+  const n = esPartido ? (partido?.personas ?? 0) : elegidos.length + listaInvitados.length;
   const montoCosto = leerDinero(costo) ?? 0;
   const montoCuota = leerDinero(cuota) ?? 0;
   const montoCaja = tipo === "EVENTO" ? (leerDinero(aporteCaja) ?? 0) : 0;
@@ -206,37 +206,20 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
       )}
 
       {tipo !== "FONDO" && (
-        <div className="flex flex-wrap gap-4">
-          <CampoTexto id="cobro-costo" label={esPartido ? "Cuesta la cancha" : "Cuesta en total"}>
-            <CampoDinero id="cobro-costo" value={costo} onChange={setCosto} />
-          </CampoTexto>
-          {esPartido && (
-            <CampoTexto id="cobro-entre" label="Personas que irán">
-              <Input
-                id="cobro-entre"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={999}
-                value={entre || ""}
-                placeholder="0"
-                onChange={(e) => setEntre(Math.max(0, parseInt(e.target.value) || 0))}
-                className="marcador w-28"
-              />
-            </CampoTexto>
-          )}
-        </div>
+        <CampoTexto id="cobro-costo" label={esPartido ? "Cuesta la cancha" : "Cuesta en total"}>
+          <CampoDinero id="cobro-costo" value={costo} onChange={setCosto} />
+        </CampoTexto>
       )}
 
-      {tipo === "EVENTO" && (
+      {tipo === "EVENTO" && maximoCaja > 0 && (
         <div className="space-y-2">
           <CampoTexto id="cobro-caja" label="Sale de la caja" opcional>
-            <CampoDinero id="cobro-caja" value={aporteCaja} onChange={setAporteCaja} disabled={maximoCaja === 0} aria-invalid={cajaExcedida} />
+            <CampoDinero id="cobro-caja" value={aporteCaja} onChange={setAporteCaja} aria-invalid={cajaExcedida} />
           </CampoTexto>
           <p className={cajaExcedida ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-            {maximoCaja === 0 ? "Ahora no hay dinero libre en la caja." : `Hay ${formatDinero(maximoCaja)} libres en la caja.`}
+            Hay {formatDinero(maximoCaja)} libres en la caja.
           </p>
-          {maximoCaja > 0 && montoCosto > 0 && montoCaja !== Math.min(maximoCaja, montoCosto) && (
+          {montoCosto > 0 && montoCaja !== Math.min(maximoCaja, montoCosto) && (
             <Button type="button" variant="outline" size="sm" onClick={() => setAporteCaja(dineroEditable(Math.min(maximoCaja, montoCosto)))}>
               Usar {formatDinero(Math.min(maximoCaja, montoCosto))}
             </Button>
@@ -244,7 +227,19 @@ export function CobroDialog({ open, onOpenChange, tipo, grupos, cobro, partido, 
         </div>
       )}
 
-      {!esPartido && (
+      {!esPartido && !verLista && listo && (
+        <div className="flex items-center justify-between gap-3">
+          <p>
+            <span className="font-semibold">Participan</span>{" "}
+            {elegidos.length === miembros.length && listaInvitados.length === 0 ? `todo el grupo (${n})` : personas(n)}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={() => setVerLista(true)}>
+            Cambiar
+          </Button>
+        </div>
+      )}
+
+      {!esPartido && verLista && (
         <Pregunta titulo={`¿Quiénes participan?${n > 0 ? ` (${n})` : ""}`}>
           {miembros.length > 0 && (
             <>

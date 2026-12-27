@@ -280,6 +280,30 @@ class CuentaServiceTest {
     }
 
     @Test
+    void elCostoSeReparteEntreLasPlazasDelPartido() {
+        va(lucia, null);
+        va(marco, null);
+        partido.setCupoMaximo(0);
+        em.flush();
+        assertThat(service.dePartido(partido.getId()).getPrevistas()).isEqualTo(2);
+
+        partido.setCupoMaximo(10);
+        assertThat(service.dePartido(partido.getId()).getPrevistas()).isEqualTo(10);
+        assertThat(cobrarPartido("30", "4").getPrevistas()).isEqualTo(10);
+
+        partido.setModoFormacion(ModoFormacion.EQUIPOS_POR_GRUPO);
+        Grupo rival = Grupo.builder().nombre("Rivales").creadoPor(lucia).build();
+        em.persist(rival);
+        for (Grupo g : List.of(grupo, rival)) {
+            BandoConvocatoria equipo = BandoConvocatoria.builder().convocatoria(partido).nombre(g.getNombre()).build();
+            em.persist(equipo);
+            em.persist(ConvocatoriaGrupoEquipo.builder().convocatoria(partido).grupo(g).equipo(equipo).nombreEquipo(g.getNombre()).build());
+        }
+        em.flush();
+        assertThat(service.dePartido(partido.getId()).getCobro().getPrevistas()).isEqualTo(20);
+    }
+
+    @Test
     void eliminarElPartidoConservaLosPagosYElGrupoConDineroNoSeElimina() {
         Asistencia primo = va(null, "Primo de Iván");
         Long id = cobrarPartido("10", "5").getId();

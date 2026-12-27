@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import type { DatosPartido } from "@/lib/datosPartido";
 import { cn } from "@/lib/utils";
 
 const MODOS = [
@@ -7,8 +8,8 @@ const MODOS = [
   { to: "/convocatorias/recurrentes/new", titulo: "Se repite" },
 ];
 
-/** Las tres formas de crear un partido, siempre a la vista para poder cambiar. */
-export function ModosCrear() {
+/** Las tres formas de crear un partido, siempre a la vista para poder cambiar. Lo ya escrito pasa de una a otra. */
+export function ModosCrear({ datos }: { datos: DatosPartido }) {
   const { pathname } = useLocation();
   return (
     <nav aria-label="Forma de crear el partido" className="flex gap-6 border-b border-border">
@@ -18,6 +19,7 @@ export function ModosCrear() {
           <Link
             key={to}
             to={to}
+            state={{ datos }}
             replace
             aria-current={actual ? "page" : undefined}
             className={cn(

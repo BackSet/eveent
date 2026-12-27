@@ -9,9 +9,11 @@ import {
   deadlineCountdown,
   downloadIcs,
   getGuestPlaza,
+  getVotanteNombre,
   inviteUrl,
   removeGuestPlaza,
   saveGuestPlaza,
+  saveVotanteNombre,
   setPendingInvite,
   type GuestPlaza,
 } from "@/lib/invite";
@@ -62,7 +64,7 @@ export default function InvitacionPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [showGuestForm, setShowGuestForm] = useState(false);
-  const [nombre, setNombre] = useState("");
+  const [nombre, setNombre] = useState(getVotanteNombre);
   const [telefono, setTelefono] = useState("");
   const [errors, setErrors] = useState<{ nombre?: string | null; telefono?: string | null }>({});
 
@@ -92,6 +94,7 @@ export default function InvitacionPage() {
       state: {
         from: path,
         mode,
+        nombre: plaza?.nombre || nombre.trim(),
         invite: inv
           ? { titulo: inv.titulo, grupoNombre: inv.grupoNombre, unionDirecta: inv.unionDirecta }
           : undefined,
@@ -140,6 +143,7 @@ export default function InvitacionPage() {
         estado: data.estado,
       };
       saveGuestPlaza(token, saved);
+      saveVotanteNombre(saved.nombre);
       setPlaza(saved);
       load();
     } catch (err) {

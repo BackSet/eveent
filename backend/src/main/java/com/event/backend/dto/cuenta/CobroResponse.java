@@ -28,6 +28,8 @@ public class CobroResponse {
     /** Cuánta gente tiene que pagar y cuánta lo ha hecho del todo. */
     private Integer pagan;
     private Integer alDia;
+    /** Entre cuánta gente se reparte un partido, según sus plazas. Solo al abrir un cobro concreto. */
+    private Integer previstas;
     private Boolean puedeGestionar;
     /** Quien consulta, si participa o ha pagado. */
     private PersonaCobroResponse yo;

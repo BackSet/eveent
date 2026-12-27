@@ -18,6 +18,7 @@ import com.event.backend.model.Convocatoria;
 import com.event.backend.model.EstadoAsistencia;
 import com.event.backend.model.EstadoConvocatoria;
 import com.event.backend.model.Grupo;
+import com.event.backend.model.ModoFormacion;
 import com.event.backend.model.MovimientoCaja;
 import com.event.backend.model.TipoCobro;
 import com.event.backend.model.TipoMovimientoCaja;
@@ -160,6 +161,8 @@ public class CuentaService {
                         .filter(g -> g.getCuentasActivas() && grupoService.puedeGestionarMiembros(g))
                         .map(this::toOpcion)
                         .toList())
+                .previstas(previstas(partido, asistenciaRepository.findByConvocatoriaIdInAndEstado(
+                        List.of(convocatoriaId), EstadoAsistencia.ASISTIRE).size()))
                 .build();
     }
 
@@ -442,11 +445,22 @@ public class CuentaService {
         return partidos.isEmpty() ? List.of() : asistenciaRepository.findByConvocatoriaIdInAndEstado(partidos, EstadoAsistencia.ASISTIRE);
     }
 
+    /** Las plazas del partido (por equipos, las de todos) o, si no tiene límite, quienes ya van. */
+    private int previstas(Convocatoria partido, int confirmados) {
+        int cupo = partido.getCupoMaximo() != null ? partido.getCupoMaximo() : 0;
+        if (partido.getModoFormacion() == ModoFormacion.EQUIPOS_POR_GRUPO) {
+            cupo *= convocatoriaGrupoEquipoRepository.findGrupoIdsByConvocatoriaId(partido.getId()).size();
+        }
+        return Math.max(cupo, confirmados);
+    }
+
     private CobroResponse detalle(Cobro cobro) {
         boolean gestiona = grupoService.puedeGestionarMiembros(cobro.getGrupo());
         List<Aporte> aportes = aporteRepository.findByCobroIdInOrderByNombreAsc(List.of(cobro.getId()));
-        List<PersonaCobroResponse> personas = personas(cobro, aportes, quienesVan(List.of(cobro)));
+        List<Asistencia> van = quienesVan(List.of(cobro));
+        List<PersonaCobroResponse> personas = personas(cobro, aportes, van);
         CobroResponse response = toResponse(cobro, personas, gestiona);
+        if (cobro.getConvocatoria() != null) response.setPrevistas(previstas(cobro.getConvocatoria(), van.size()));
         if (gestiona) response.setPersonas(personas);
         return response;
     }

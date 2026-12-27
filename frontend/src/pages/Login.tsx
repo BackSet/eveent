@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Lock, Mail, Megaphone, ShieldAlert, User, Volleyball } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/constants";
-import { validateDorsal, validateEmail, validatePassword } from "@/lib/formValidation";
+import { suggestUsername, validateDorsal, validateEmail, validatePassword } from "@/lib/formValidation";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
@@ -29,13 +29,15 @@ export default function Login() {
     from?: string;
     sessionExpired?: boolean;
     mode?: Mode;
+    /** El que ya escribió al apuntarse sin cuenta. */
+    nombre?: string;
     invite?: { titulo: string; grupoNombre?: string | null; unionDirecta?: boolean };
   } | null;
   const [mode, setMode] = useState<Mode>(navState?.mode === "register" ? "register" : "login");
   const [step, setStep] = useState<1 | 2>(1);
   const [registerAsOrganizador, setRegisterAsOrganizador] = useState(false);
 
-  const [nombre, setNombre] = useState("");
+  const [nombre, setNombre] = useState(navState?.nombre ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
@@ -138,6 +140,7 @@ export default function Login() {
           email: validateEmail(email),
           password: validatePassword(password),
         })) return;
+        if (!username) setUsername(suggestUsername(email));
         setStep(2);
         return;
       }

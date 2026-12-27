@@ -434,6 +434,8 @@ export interface Cobro {
   /** Cuánta gente tiene que pagar y cuánta lo ha hecho del todo. */
   pagan: number;
   alDia: number;
+  /** Entre cuánta gente se reparte un partido, según sus plazas. */
+  previstas?: number | null;
   puedeGestionar: boolean;
   yo?: PersonaCobro | null;
   /** Solo para quien organiza y al abrir un cobro concreto. */
@@ -471,6 +473,7 @@ export interface CuentaPartido {
   cobro?: Cobro | null;
   /** Grupos en los que se puede anotar, si aún no tiene cobro. */
   grupos: { id: number; nombre: string; ultimoCosto?: number | null; ultimaCuota?: number | null }[];
+  previstas?: number | null;
 }
 
 // ── Votación de horarios ────────────────────────────────────────────

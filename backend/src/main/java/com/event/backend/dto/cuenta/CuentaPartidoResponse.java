@@ -10,6 +10,8 @@ import java.util.List;
 public class CuentaPartidoResponse {
     private CobroResponse cobro;
     private List<Opcion> grupos;
+    /** Entre cuánta gente se reparte el costo, según las plazas del partido. */
+    private Integer previstas;
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
     public static class Opcion {

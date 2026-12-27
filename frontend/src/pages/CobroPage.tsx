@@ -123,6 +123,25 @@ export default function CobroPage() {
     cerrar().catch((err) => toast.error("No se pudo terminar", getApiErrorMessage(err)));
   }
 
+  /** El costo ya está puesto; solo se vuelve a preguntar si el partido se canceló. */
+  async function cerrarCuentas() {
+    const { cancelado, recaudado, costo } = cobro!;
+    if (cancelado) {
+      setCerrando(true);
+      return;
+    }
+    const ok = await confirm({
+      title: "Cerrar cuentas",
+      description:
+        `Costó ${formatDinero(costo)} y juntaron ${formatDinero(recaudado)}. ${efectoEnCaja(recaudado, costo, false)}` +
+        (deben > 0 ? ` Faltan por pagar ${personas(deben)}: podrás anotar sus pagos después.` : ""),
+      confirmLabel: "Cerrar cuentas",
+      variant: "info",
+    });
+    if (!ok) return;
+    cerrar().catch((err) => toast.error("No se pudo cerrar", getApiErrorMessage(err)));
+  }
+
   async function reabrir() {
     try {
       const { data } = await api.post<Cobro>(`${url}/reabrir`);
@@ -185,7 +204,7 @@ export default function CobroPage() {
         <MiParte cobro={cobro} />
         <div className="flex flex-wrap items-center gap-2">
           {cobro.puedeGestionar && !cerrado && (
-            <Button onClick={() => (esFondo ? void terminarFondo() : setCerrando(true))}>
+            <Button onClick={() => (esFondo ? void terminarFondo() : void cerrarCuentas())}>
               {esFondo ? "Terminar" : "Cerrar cuentas"}
             </Button>
           )}
@@ -220,7 +239,7 @@ export default function CobroPage() {
         tipo={cobro.tipo}
         grupos={[{ id: cobro.grupoId, nombre: cobro.grupoNombre }]}
         cobro={cobro}
-        partido={cobro.convocatoriaId ? { id: cobro.convocatoriaId, personas: cobro.pagan } : undefined}
+        partido={cobro.convocatoriaId ? { id: cobro.convocatoriaId, personas: cobro.previstas ?? cobro.pagan } : undefined}
         disponible={editar ?? 0}
         onGuardado={setCobro}
       />
@@ -228,10 +247,9 @@ export default function CobroPage() {
         open={cerrando}
         onOpenChange={setCerrando}
         title="Cerrar cuentas"
-        description={deben > 0 ? `Todavía faltan por pagar ${personas(deben)}. Podrás anotar sus pagos después.` : undefined}
-        label="¿Cuánto costó al final?"
+        label="¿Cuánto cobró la cancha?"
         submitLabel="Cerrar cuentas"
-        inicial={cobro.cancelado ? 0 : cobro.costo}
+        inicial={0}
         permiteCero
         resumen={(costo) => (
           <p className={`callout ${costo > cobro.recaudado ? "tone-warning" : "tone-success"}`}>

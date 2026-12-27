@@ -10,13 +10,12 @@ import { formatDinero } from "@/lib/dinero";
 
 interface CuentaDelPartidoProps {
   conv: Convocatoria;
-  confirmados: number;
   /** Cambia cuando cambia quién va. */
   version: string;
 }
 
 /** Cuánto paga cada quien por la cancha. Solo aparece si el grupo lleva cuentas. */
-export function CuentaDelPartido({ conv, confirmados, version }: CuentaDelPartidoProps) {
+export function CuentaDelPartido({ conv, version }: CuentaDelPartidoProps) {
   const [cuenta, setCuenta] = useState<CuentaPartido | null>(null);
   const [abierto, setAbierto] = useState(false);
 
@@ -30,9 +29,6 @@ export function CuentaDelPartido({ conv, confirmados, version }: CuentaDelPartid
 
   const cobro = cuenta?.cobro;
   if (!cuenta || (!cobro && cuenta.grupos.length === 0)) return null;
-
-  // En los partidos por grupos el cupo es de cada equipo: vale más contar quién va.
-  const personas = conv.modoFormacion === "EQUIPOS_POR_GRUPO" ? confirmados : conv.cupoMaximo || confirmados;
 
   return (
     <section aria-labelledby="pagos" className="space-y-3">
@@ -68,7 +64,7 @@ export function CuentaDelPartido({ conv, confirmados, version }: CuentaDelPartid
         onOpenChange={setAbierto}
         tipo="PARTIDO"
         grupos={cuenta.grupos}
-        partido={{ id: conv.id, personas }}
+        partido={{ id: conv.id, personas: cuenta.previstas ?? 0 }}
         onGuardado={(guardado) => setCuenta({ cobro: guardado, grupos: [] })}
       />
     </section>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useLocation, useParams, useNavigate } from "react-router-dom";
 import api from "@/services/api";
 import { getApiErrorMessage, parseRrule, RRULE_DAYS } from "@/lib/constants";
 import { RRuleBuilder } from "@/components/RRuleBuilder";
@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FormPageSkeleton } from "@/components/ui/page-skeletons";
 import { Check, Search, Send, X } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import type { Deporte, Grupo, HorarioDia, InformacionPartido, Regla, ReglaEditable } from "@/types";
+import type { Convocatoria, Deporte, Grupo, HorarioDia, InformacionPartido, Regla, ReglaEditable } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
 import { useUsuarioDirectory, MIN_BUSQUEDA_USUARIOS } from "@/hooks/useUsuarioDirectory";
 import { hasAnyPermission } from "@/lib/permissions";
@@ -35,6 +35,8 @@ import { PresetChips, chipClass } from "@/components/ui/preset-chips";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useFormDirty } from "@/hooks/useFormDirty";
 import { validateInscripcionDeadline } from "@/lib/formValidation";
+import { datosDelUltimo, proximaVez, type DatosPartido } from "@/lib/datosPartido";
+import { toDateTimeLocalValue } from "@/lib/dateUtils";
 import { sugerirTitulo } from "@/lib/tituloPartido";
 import { cn } from "@/lib/utils";
 import {
@@ -124,7 +126,9 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
   const [userSearchQuery, setUserSearchQuery] = useState("");
   const directorio = useUsuarioDirectory(userSearchQuery);
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
+  // Lo escrito en otra forma de crear el partido, si se viene de ahí.
+  const escrito = (useLocation().state as { datos?: DatosPartido } | null)?.datos;
   // Un evento solo puede dirigirse a grupos que la persona organiza (salvo gestores globales).
   const canUseAnyGrupo = hasAnyPermission(hasPermission, "editar_convocatorias", "editar_grupos");
   const gruposOrganizados = canUseAnyGrupo ? grupos : grupos.filter((g) => g.puedeGestionar);
@@ -142,8 +146,39 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
         setGrupos(gruposRes.data);
 
         if (deportesRes.data.length > 0 && !isEditing) {
-          setFormData(prev => ({ ...prev, deporteId: deportesRes.data[0].id }));
-          setRecurrenteData(prev => ({ ...prev, deporteId: deportesRes.data[0].id }));
+          const ultimo = await api
+            .get<Convocatoria[]>("/api/convocatorias")
+            .then(({ data }) => datosDelUltimo(data, user?.id))
+            .catch(() => null);
+          const datos: DatosPartido = { ...ultimo, ...escrito };
+          const comunes = {
+            deporteId: deportesRes.data.find((d) => d.id === datos.deporteId)?.id ?? deportesRes.data[0].id,
+            lugar: datos.lugar ?? "",
+            cupoMaximo: datos.cupoMaximo ?? 10,
+            titulo: datos.titulo ?? "",
+          };
+          const grupo = gruposRes.data.find((g) => g.id === datos.grupoId && (canUseAnyGrupo || g.puedeGestionar));
+          const fechaHora = datos.fechaHora ?? (datos.hora ? toDateTimeLocalValue(proximaVez(datos.hora)) : null);
+          setFormData(prev => ({ ...prev, ...comunes, fechaHora: fechaHora ?? prev.fechaHora }));
+          if (grupo) {
+            setInvitationMode("GROUP");
+            setSelectedGrupoId(String(grupo.id));
+          }
+          setRecurrenteData(prev => {
+            const elegida = datos.fechaHora ? new Date(datos.fechaHora) : null;
+            const dia = elegida ? RRULE_DAYS[(elegida.getDay() + 6) % 7].value : "MO";
+            const horaEvento = datos.fechaHora?.slice(11, 16) ?? datos.hora ?? DEFAULT_HORARIO.horaEvento;
+            const horario = horaEvento > DEFAULT_HORARIO.horaApertura
+              ? { ...DEFAULT_HORARIO, horaEvento }
+              : { ...DEFAULT_HORARIO, horaEvento, horaApertura: "00:00" };
+            return {
+              ...prev,
+              ...comunes,
+              grupoDestinoId: grupo ? String(grupo.id) : "0",
+              rruleExpression: `FREQ=WEEKLY;BYDAY=${dia}`,
+              horariosPorDia: { [dia]: horario },
+            };
+          });
         }
 
         if (isEditing) {
@@ -447,7 +482,19 @@ export default function ConvocatoriaFormPage({ recurrente }: { recurrente?: bool
   return (
     <div className="page-shell page-shell--narrow space-y-6">
       <PageHeader title={!isEditing ? "Crear partido" : isRecurrent ? "Editar partido fijo" : "Editar partido"} />
-      {!isEditing && <ModosCrear />}
+      {!isEditing && (
+        <ModosCrear
+          datos={{
+            deporteId: datos.deporteId,
+            lugar: datos.lugar,
+            cupoMaximo: porGrupos ? undefined : datos.cupoMaximo,
+            titulo: datos.titulo,
+            grupoId: Number(isRecurrent ? recurrenteData.grupoDestinoId : invitationMode === "GROUP" && selectedGrupoId) || null,
+            fechaHora: isRecurrent ? undefined : formData.fechaHora,
+            hora: isRecurrent ? Object.values(recurrenteData.horariosPorDia)[0]?.horaEvento : formData.fechaHora.slice(11, 16),
+          }}
+        />
+      )}
 
       <form
         onSubmit={(e) => {

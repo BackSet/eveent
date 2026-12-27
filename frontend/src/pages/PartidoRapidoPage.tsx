@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Plus, Send, Vote, X } from "lucide-react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
@@ -7,12 +7,14 @@ import type { Convocatoria, Deporte, Grupo, ModoCierreVotacion, ReglaEditable, V
 import { getApiErrorMessage } from "@/lib/constants";
 import { toDateTimeLocalValue } from "@/lib/dateUtils";
 import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
+import { datosDelUltimo, type DatosPartido } from "@/lib/datosPartido";
 import { sugerirTitulo } from "@/lib/tituloPartido";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { FieldError } from "@/components/ui/field-error";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { SeoHead } from "@/components/SeoHead";
 import { InviteDialog } from "@/components/convocatoria/InviteDialog";
@@ -68,8 +70,16 @@ export default function PartidoRapidoPage() {
     const saved = Number(localStorage.getItem(LAST_SPORT_KEY));
     return Number.isFinite(saved) && saved > 0 ? saved : null;
   });
-  const hoyDisponible = at(0, 20).getTime() > Date.now() + 30 * 60 * 1000;
-  const [cuando, setCuando] = useState<CuandoId>(hoyDisponible ? "hoy" : "manana");
+  // Lo escrito en «A medida» o «Se repite», si se viene de ahí.
+  const escrito = (useLocation().state as { datos?: DatosPartido } | null)?.datos;
+  const [listo, setListo] = useState(false);
+  /** Deporte, lugar, plazas y quién se toman del último partido y solo se despliegan para cambiarlos. */
+  const [desplegado, setDesplegado] = useState(true);
+  const [hora, setHora] = useState("20:00");
+  const aLaHora = (dias: number) => at(dias, ...(hora.split(":").map(Number) as [number, number]));
+  const hoyDisponible = aLaHora(0).getTime() > Date.now() + 30 * 60 * 1000;
+  const [cuandoElegido, setCuando] = useState<CuandoId | null>(null);
+  const cuando = cuandoElegido ?? (hoyDisponible ? "hoy" : "manana");
   const [otraFecha, setOtraFecha] = useState(() => toDateTimeLocalValue(at(1, 20)));
   const [lugar, setLugar] = useState("");
   const [cupo, setCupo] = useState(10);
@@ -94,34 +104,56 @@ export default function PartidoRapidoPage() {
   const votar = modoHora === "votar";
 
   useEffect(() => {
-    api.get<Deporte[]>("/api/deportes").then(({ data }) => {
-      setDeportes(data);
-      setDeporteId((cur) => (cur && data.some((d) => d.id === cur) ? cur : data[0]?.id ?? null));
-    }).catch(() => setError("No pudimos cargar los deportes."));
-
-    // Lugares usados antes por esta persona, para sugerirlos.
-    api.get<Convocatoria[]>("/api/convocatorias").then(({ data }) => {
+    const partidos = api.get<Convocatoria[]>("/api/convocatorias").then(({ data }) => {
+      // Lugares usados antes por esta persona, para sugerirlos.
       const mine = data
         .filter((c) => c.creadoPorId === user?.id && c.lugar && c.lugar !== "Por definir")
         .sort((a, b) => (b.fechaHora ?? "").localeCompare(a.fechaHora ?? ""))
         .map((c) => c.lugar!.trim());
       setLugares([...new Set(mine)].slice(0, 8));
-    }).catch(() => {});
+      return datosDelUltimo(data, user?.id);
+    }).catch(() => null);
 
-    if (hasPermission("ver_grupos")) {
-      api.get<Grupo[]>("/api/grupos").then(({ data }) => {
-        setGrupos(data.filter((g) => g.puedeGestionar || g.creadoPorId === user?.id));
-      }).catch(() => {});
-    }
+    const misGrupos = hasPermission("ver_grupos")
+      ? api.get<Grupo[]>("/api/grupos").then(({ data }) => {
+          const suyos = data.filter((g) => g.puedeGestionar || g.creadoPorId === user?.id);
+          setGrupos(suyos);
+          return suyos;
+        }).catch((): Grupo[] => [])
+      : Promise.resolve<Grupo[]>([]);
+
+    Promise.all([api.get<Deporte[]>("/api/deportes"), partidos, misGrupos]).then(([{ data }, ultimo, suyos]) => {
+      setDeportes(data);
+      const datos = { ...ultimo, ...escrito };
+      const conocido = data.find((d) => d.id === datos.deporteId);
+      setDeporteId((cur) => conocido?.id ?? (cur && data.some((d) => d.id === cur) ? cur : data[0]?.id ?? null));
+      setLugar(datos.lugar ?? "");
+      if (datos.cupoMaximo != null) setCupo(datos.cupoMaximo);
+      setGrupoId(suyos.find((g) => g.id === datos.grupoId)?.id ?? null);
+      setTitulo(datos.titulo ?? "");
+      if (datos.hora) {
+        const [h, m] = datos.hora.split(":").map(Number);
+        setHora(datos.hora);
+        setOtraFecha(toDateTimeLocalValue(at(1, h, m)));
+        setHorarios([toDateTimeLocalValue(at(1, h, m)), toDateTimeLocalValue(at(2, h, m))]);
+      }
+      if (escrito?.fechaHora) {
+        setCuando("otro");
+        setOtraFecha(escrito.fechaHora);
+      }
+      setDesplegado(!conocido || !datos.lugar);
+      setListo(true);
+    }).catch(() => setError("No pudimos cargar los deportes."));
+    // Solo al entrar: después manda lo que se escriba.
   }, [user?.id, hasPermission]);
 
   const fecha: Date | null = useMemo(() => {
-    if (cuando === "hoy") return at(0, 20);
-    if (cuando === "manana") return at(1, 20);
+    if (cuando === "hoy") return aLaHora(0);
+    if (cuando === "manana") return aLaHora(1);
     if (cuando === "en2h") return inHours(2);
     const d = new Date(otraFecha.length === 16 ? `${otraFecha}:00` : otraFecha);
     return Number.isNaN(d.getTime()) ? null : d;
-  }, [cuando, otraFecha]);
+  }, [cuando, otraFecha, hora]);
 
   const deporte = deportes.find((d) => d.id === deporteId);
   const tituloSugerido = votar
@@ -249,8 +281,8 @@ export default function PartidoRapidoPage() {
   ].filter((s) => s.date.getTime() > Date.now() + 60 * 60 * 1000 && !horarios.includes(toDateTimeLocalValue(s.date)));
 
   const cuandoOptions: { id: CuandoId; label: string; hidden?: boolean }[] = [
-    { id: "hoy", label: "Hoy 20:00", hidden: !hoyDisponible },
-    { id: "manana", label: "Mañana 20:00" },
+    { id: "hoy", label: `Hoy ${hora}`, hidden: !hoyDisponible },
+    { id: "manana", label: `Mañana ${hora}` },
     { id: "en2h", label: "En 2 horas", hidden: hoyDisponible },
     { id: "otro", label: "Otra fecha" },
   ];
@@ -272,10 +304,11 @@ export default function PartidoRapidoPage() {
     <div className="page-shell page-shell--narrow space-y-6">
       <SeoHead title="Crear partido" noindex canonicalPath="/convocatorias/rapido" />
       <PageHeader title="Crear partido" />
-      <ModosCrear />
+      <ModosCrear datos={{ deporteId: deporteId ?? undefined, lugar, cupoMaximo: cupo, grupoId, titulo, fechaHora: cuandoElegido && fecha && !votar ? toDateTimeLocalValue(fecha) : undefined, hora }} />
 
-      <form onSubmit={publicar} noValidate className="space-y-8">
-        <CampoDeporte deportes={deportes} valor={deporteId} onChange={setDeporteId} />
+      {!listo && !error && <Skeleton className="h-72 w-full rounded-lg" />}
+      <form onSubmit={publicar} noValidate className={listo || error ? "space-y-8" : "hidden"}>
+        {desplegado && <CampoDeporte deportes={deportes} valor={deporteId} onChange={setDeporteId} />}
 
         <Pregunta titulo="¿Cuándo?">
           <PresetChips
@@ -412,10 +445,28 @@ export default function PartidoRapidoPage() {
           </Pregunta>
         )}
 
-        <CampoLugar valor={lugar} onChange={setLugar} sugerencias={lugares} />
-        <CampoPlazas valor={cupo} onChange={setCupo} />
+        {desplegado ? (
+          <>
+            <CampoLugar valor={lugar} onChange={setLugar} sugerencias={lugares} />
+            <CampoPlazas valor={cupo} onChange={setCupo} />
+          </>
+        ) : (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-semibold">{escrito ? "El partido" : "Como tu último partido"}</h2>
+              <p className="mt-0.5 break-words text-muted-foreground">
+                {[deporte?.nombre, lugar, cupo > 0 ? `${cupo} jugadores` : "Sin límite", grupos.find((g) => g.id === grupoId)?.nombre ?? (votar ? null : "Va cualquiera")]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setDesplegado(true)}>
+              Cambiar
+            </Button>
+          </div>
+        )}
 
-        {grupos.length > 0 && (
+        {grupos.length > 0 && (desplegado || (votar && !grupoId)) && (
           <Pregunta titulo={votar ? "¿Qué grupo vota?" : "¿Quién puede ir?"}>
             <select
               aria-label={votar ? "Grupo que vota" : "Quién puede ir"}
