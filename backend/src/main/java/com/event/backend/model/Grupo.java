@@ -23,6 +23,11 @@ public class Grupo {
     @Column(length = 500)
     private String descripcion;
 
+    /** Quien organiza decide si el grupo lleva cuentas y caja chica. */
+    @Column(name = "cuentas_activas", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    @Builder.Default
+    private Boolean cuentasActivas = false;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "creado_por_id", nullable = false)
     private Usuario creadoPor;

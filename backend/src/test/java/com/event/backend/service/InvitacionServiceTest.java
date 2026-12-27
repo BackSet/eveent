@@ -42,6 +42,7 @@ class InvitacionServiceTest {
     @Mock SecurityService securityService;
     @Mock ReglaService reglaService;
     @Mock AvisoService avisoService;
+    @Mock CajaService cajaService;
 
     @InjectMocks InvitacionService service;
 

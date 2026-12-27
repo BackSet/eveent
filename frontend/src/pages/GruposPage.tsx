@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Ban, Pencil, Plus, Trash2, Unlock, UserMinus, UserPlus } from "lucide-react";
 import api from "@/services/api";
 import type { Grupo, GrupoMiembro } from "@/types";
@@ -6,6 +7,7 @@ import { getApiErrorMessage } from "@/lib/constants";
 import { formatDia } from "@/lib/formatDate";
 import { validateRequiredTrim } from "@/lib/formValidation";
 import { useAuth } from "@/hooks/useAuth";
+import { CuentasGrupo } from "@/components/cuentas/CuentasGrupo";
 import { ReglasGrupo } from "@/components/reglas/ReglasGrupo";
 import { SelectorJugadores } from "@/components/grupos/SelectorJugadores";
 import { SolicitudesGrupoPanel } from "@/components/grupos/SolicitudesGrupoPanel";
@@ -47,7 +49,8 @@ export default function GruposPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [grupos, setGrupos] = useState<Grupo[]>([]);
-  const [grupoId, setGrupoId] = useState<number>();
+  const [params] = useSearchParams();
+  const [grupoId, setGrupoId] = useState<number | undefined>(Number(params.get("grupo")) || undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -251,6 +254,7 @@ export default function GruposPage() {
               </div>
             </div>
 
+            <CuentasGrupo grupo={grupo} />
             <ReglasGrupo grupo={grupo} />
 
             {(grupo.miembros?.length ?? 0) >= MIN_PARA_BUSCAR && (

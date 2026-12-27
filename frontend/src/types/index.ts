@@ -189,6 +189,8 @@ export interface Grupo {
   puedeEditar?: boolean;
   /** Puede eliminar el grupo (creador o gestor global). */
   puedeEliminar?: boolean;
+  /** Lleva cuentas y caja chica. */
+  cuentasActivas?: boolean;
   fechaCreacion: string;
 }
 
@@ -277,6 +279,8 @@ export interface InvitacionPublica {
   fechaLimiteInscripcion?: string | null;
   invitadoPorNombre: string;
   minutosAntes?: number | null;
+  /** Lo que paga cada persona, si hay que pagar */
+  cuota?: number | null;
   reglas: Regla[];
   avisos: Aviso[];
   grupoId?: number | null;
@@ -380,6 +384,93 @@ export interface PartidoPendiente {
   fechaHora?: string | null;
   avisos: Aviso[];
   reglasNuevas: boolean;
+}
+
+// ── Cuentas y caja chica ────────────────────────────────────────────
+
+/** PARTIDO: la cancha. EVENTO: una cena o un paseo. FONDO: recaudación para la caja. */
+export type TipoCobro = "PARTIDO" | "EVENTO" | "FONDO";
+export type TipoMovimientoCaja = "INGRESO" | "GASTO";
+
+export interface PersonaCobro {
+  /** Ausente si todavía no hay nada anotado de esta persona. */
+  aporteId?: number | null;
+  usuarioId?: number | null;
+  asistenciaId?: number | null;
+  nombre: string;
+  username?: string | null;
+  /** False si pagó y después se bajó del partido. */
+  participa: boolean;
+  exento: boolean;
+  pagado: number;
+  debe: number;
+}
+
+export interface PagoPersona {
+  aporteId?: number | null;
+  usuarioId?: number | null;
+  asistenciaId?: number | null;
+  /** Total que ha puesto. */
+  pagado?: number;
+  exento?: boolean;
+}
+
+export interface Cobro {
+  id: number;
+  tipo: TipoCobro;
+  grupoId: number;
+  grupoNombre: string;
+  convocatoriaId?: number | null;
+  nombre: string;
+  /** Día sin hora. */
+  fecha?: string | null;
+  cancelado: boolean;
+  costo: number;
+  cuota: number;
+  aporteCaja: number;
+  cerradoEn?: string | null;
+  recaudado: number;
+  porCobrar: number;
+  /** Cuánta gente tiene que pagar y cuánta lo ha hecho del todo. */
+  pagan: number;
+  alDia: number;
+  puedeGestionar: boolean;
+  yo?: PersonaCobro | null;
+  /** Solo para quien organiza y al abrir un cobro concreto. */
+  personas?: PersonaCobro[] | null;
+}
+
+export interface MovimientoCaja {
+  /** Ausente si viene de un cobro. */
+  id?: number | null;
+  cobroId?: number | null;
+  cobroTipo?: TipoCobro | null;
+  concepto: string;
+  fecha: string;
+  /** Negativo si salió dinero. */
+  monto: number;
+  recaudado?: number | null;
+  costo?: number | null;
+  autorNombre?: string | null;
+}
+
+export interface Cuentas {
+  grupoId: number;
+  grupoNombre: string;
+  activas: boolean;
+  puedeGestionar: boolean;
+  /** Lo que sigue falta si el grupo no lleva cuentas. */
+  saldo?: number;
+  reservado?: number;
+  porCobrar?: number;
+  cobros?: Cobro[];
+  movimientos?: MovimientoCaja[];
+}
+
+export interface CuentaPartido {
+  cobro?: Cobro | null;
+  /** Grupos en los que se puede anotar, si aún no tiene cobro. */
+  grupos: { id: number; nombre: string; ultimoCosto?: number | null; ultimaCuota?: number | null }[];
 }
 
 // ── Votación de horarios ────────────────────────────────────────────

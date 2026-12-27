@@ -23,4 +23,6 @@ public class GrupoResponse {
     private Boolean puedeEditar;
     /** Puede eliminar el grupo (creador o permiso global). */
     private Boolean puedeEliminar;
+    /** El grupo lleva cuentas y caja chica. */
+    private Boolean cuentasActivas;
 }

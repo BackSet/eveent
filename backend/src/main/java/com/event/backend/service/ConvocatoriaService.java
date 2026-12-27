@@ -51,6 +51,7 @@ public class ConvocatoriaService {
     private final com.event.backend.repository.InvitacionRepository invitacionRepository;
     private final ReglaService reglaService;
     private final AvisoService avisoService;
+    private final CajaService cajaService;
 
     private static final DateTimeFormatter FECHA_AVISO =
             DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'a las' HH:mm", Locale.of("es"));
@@ -301,6 +302,7 @@ public class ConvocatoriaService {
 
         ConvocatoriaScheduleHelper.assertConvocatoriaDeletable(convocatoria);
 
+        cajaService.alEliminarPartido(id);
         invitacionRepository.desvincularAsistencias(id);
         invitacionRepository.deleteByConvocatoriaId(id);
         convocatoriaRepository.deleteById(id);

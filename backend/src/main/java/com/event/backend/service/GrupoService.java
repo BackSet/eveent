@@ -44,6 +44,7 @@ public class GrupoService {
     private final UsuarioPosicionRepository usuarioPosicionRepository;
     private final GrupoJugadorRepository grupoJugadorRepository;
     private final SolicitudGrupoRepository solicitudGrupoRepository;
+    private final CajaService cajaService;
 
     @Transactional(readOnly = true)
     public List<GrupoResponse> findAll() {
@@ -189,6 +190,7 @@ public class GrupoService {
             throw new ForbiddenException("No tienes permiso para eliminar este grupo");
         }
 
+        cajaService.assertSinDinero(id);
         convocatoriaRepository.nullifyGrupo(id);
         grupoRepository.delete(grupo);
     }
@@ -202,9 +204,10 @@ public class GrupoService {
                 && (isGroupOrganizerOrCreator(grupo) || securityService.isSuperAdmin() || securityService.hasAuthority("editar_grupos"));
     }
 
+    /** El grupo, solo si el usuario actual está en él. */
     @Transactional(readOnly = true)
-    public void assertPuedeVer(Long grupoId) {
-        loadAndAssertCanView(grupoId);
+    public Grupo cargarVisible(Long grupoId) {
+        return loadAndAssertCanView(grupoId);
     }
 
     /** El grupo, solo si el usuario actual lo organiza. */
@@ -213,7 +216,7 @@ public class GrupoService {
         Grupo grupo = grupoRepository.findById(grupoId)
                 .orElseThrow(() -> new NotFoundException("Grupo no encontrado con id: " + grupoId));
         if (!puedeGestionarMiembros(grupo)) {
-            throw new ForbiddenException("Solo quien organiza el grupo puede cambiar sus reglas.");
+            throw new ForbiddenException("Solo quien organiza el grupo puede hacer esto.");
         }
         return grupo;
     }
@@ -404,6 +407,7 @@ public class GrupoService {
                 .puedeAsignarOrganizadores(isGroupCreator(grupo) || securityService.isSuperAdmin())
                 .puedeEditar(canEditGroup(grupo))
                 .puedeEliminar(canDeleteGroup(grupo))
+                .cuentasActivas(grupo.getCuentasActivas())
                 .build();
     }
 
