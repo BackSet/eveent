@@ -422,6 +422,9 @@ public class GrupoService {
     }
 
     private List<GrupoMiembroResponse> toMiembrosDetalle(Grupo grupo) {
+        // Quien puede editar cualquier grupo también llega aquí; los cumpleaños son solo para la gente del grupo.
+        Long yo = securityService.getCurrentUserId();
+        boolean esDelGrupo = grupo.getCreadoPor().getId().equals(yo) || esMiembro(grupo, yo);
         List<Long> miembroIds = grupo.getMiembros().stream().map(Usuario::getId).toList();
         List<UsuarioPosicion> posiciones = miembroIds.isEmpty() ? List.of() :
                 usuarioPosicionRepository.findByUsuarioIdIn(miembroIds);
@@ -449,7 +452,7 @@ public class GrupoService {
                             .username(u.getUsername())
                             .email(u.getEmail())
                             .numeroCamiseta(u.getNumeroCamiseta())
-                            .cumpleanos(u.getCumpleanos())
+                            .cumpleanos(esDelGrupo ? u.getCumpleanos() : null)
                             .rolGrupo(rolesByUser.getOrDefault(u.getId(), RolGrupo.JUGADOR).name())
                             .posiciones(userPosDtos)
                             .fechaFinSuspension(u.getFechaFinSuspension())

@@ -10,6 +10,7 @@ import com.event.backend.dto.usuario.UsuarioProfileRequest;
 import com.event.backend.exception.BusinessException;
 import com.event.backend.exception.ForbiddenException;
 import com.event.backend.exception.NotFoundException;
+import com.event.backend.dto.grupo.GrupoMiembroResponse;
 import com.event.backend.model.*;
 import com.event.backend.security.UserDetailsImpl;
 import jakarta.persistence.EntityManager;
@@ -297,6 +298,14 @@ class FechasEspecialesServiceTest {
         assertThatThrownBy(() -> cuentas.crear(grupo.getId(), pastel(lucia).fecha(dia).build())).isInstanceOf(ForbiddenException.class);
         entrarComo(marco);
         assertThat(cuentas.crear(grupo.getId(), pastel(lucia).fecha(dia).usuarioIds(List.of(marco.getId())).build()).getPuedeGestionar()).isTrue();
+    }
+
+    @Test
+    void losCumpleanosDeLosJugadoresSoloLosVeLaGenteDelGrupo() {
+        assertThat(grupos.findJugadores(grupo.getId())).extracting(GrupoMiembroResponse::getCumpleanos).contains(ana.getCumpleanos());
+
+        entrarComo(usuario("Otra persona"), "editar_grupos");
+        assertThat(grupos.findJugadores(grupo.getId())).extracting(GrupoMiembroResponse::getCumpleanos).containsOnlyNulls();
     }
 
     @Test
