@@ -11,6 +11,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { humanizeRRule } from "@/lib/rruleHumanizer";
 import { formatTimeOnly } from "@/lib/formatDate";
+import { textoApertura } from "@/lib/horarioFijo";
+
+const DIAS_CORTOS: Record<string, string> = { MO: "Lun", TU: "Mar", WE: "Mié", TH: "Jue", FR: "Vie", SA: "Sáb", SU: "Dom" };
+const ORDEN = Object.keys(DIAS_CORTOS);
 
 interface PartidoFijoCardProps {
   regla: ConfiguracionRecurrente;
@@ -22,7 +26,10 @@ interface PartidoFijoCardProps {
 
 /** Un partido que se repite solo: cuándo, dónde y si está activo. */
 export function PartidoFijoCard({ regla, puedeGestionar, puedeEliminar, onAlternar, onEliminar }: PartidoFijoCardProps) {
-  const horario = Object.values(regla.horariosPorDia || {})[0];
+  const horarios = Object.entries(regla.horariosPorDia || {}).sort(([a], [b]) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
+  const horario = horarios[0]?.[1];
+  const variosHorarios = new Set(horarios.map(([, h]) => h.horaEvento)).size > 1;
+  const aperturas = new Set(horarios.map(([, h]) => textoApertura(h)));
   const grupo =
     regla.modoFormacion === "EQUIPOS_POR_GRUPO"
       ? `${regla.grupoEquipoIds?.length ?? 0} grupos, un equipo por grupo`
@@ -34,6 +41,16 @@ export function PartidoFijoCard({ regla, puedeGestionar, puedeEliminar, onAltern
       <div className="min-w-0 flex-1">
         <h3 className="break-words font-semibold leading-[1.375rem]">{regla.titulo}</h3>
         <p className="text-sm text-muted-foreground">{humanizeRRule(regla.rruleExpression)}</p>
+        {variosHorarios && (
+          <p className="text-sm text-muted-foreground">
+            {horarios.map(([dia, h]) => `${DIAS_CORTOS[dia] ?? dia} ${formatTimeOnly(h.horaEvento)}`).join(", ")}
+          </p>
+        )}
+        {aperturas.size === 1 && (
+          <p className="text-sm text-muted-foreground">
+            {regla.publicarAutomaticamente === false ? "Se confirma cuando lo publicas" : `Se confirma desde ${[...aperturas][0]}`}
+          </p>
+        )}
         <p className="truncate text-sm text-muted-foreground">{[regla.lugar, grupo].filter(Boolean).join(" · ")}</p>
         {!regla.activo && <RecurrenteEstadoBadge activo={false} className="mt-2" />}
       </div>

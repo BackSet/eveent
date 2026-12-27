@@ -70,7 +70,7 @@ public class FechasEspecialesService {
     public FechasEspecialesResponse proximas(Long grupoId) {
         Long yo = securityService.getCurrentUserId();
         List<Grupo> grupos = grupoId != null ? List.of(grupoService.cargarVisible(grupoId)) : grupoRepository.findByCreadoPorIdOrMiembroId(yo);
-        // El servidor va en UTC: en América todavía puede ser el día anterior. La app descarta las que ya pasaron.
+        // Quien mira puede estar en otra zona horaria, donde todavía es el día anterior. La app descarta las que ya pasaron.
         LocalDate desde = LocalDate.now().minusDays(1);
 
         List<Cobro> celebraciones = celebraciones(grupos);

@@ -36,5 +36,7 @@ public class ConfiguracionRecurrenteRequest {
         private String horaApertura;
         private String horaEvento;
         private Integer duracionMinutos;
+        /** Días antes del partido en que se abren las confirmaciones; null o 0 = el mismo día. */
+        private Integer diasAntes;
     }
 }

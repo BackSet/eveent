@@ -32,8 +32,8 @@ export function PartidoDetalles({
   conCalendario: boolean;
 }) {
   const datos: [string, string | null | undefined | false][] = [
-    ["Hora", conv.fechaHora && `${formatTime(conv.fechaHora)}${conv.fechaHoraFin ? ` a ${formatTime(conv.fechaHoraFin)}` : ""}`],
-    ["Confirmar hasta", conv.fechaLimiteInscripcion && formatDateTime(conv.fechaLimiteInscripcion)],
+    ["Hora del partido", conv.fechaHora && `${formatTime(conv.fechaHora)}${conv.fechaHoraFin ? ` a ${formatTime(conv.fechaHoraFin)}` : ""}`],
+    ["Se confirma hasta", conv.fechaLimiteInscripcion && formatDateTime(conv.fechaLimiteInscripcion)],
     ["Plazas", conv.modoFormacion === "EQUIPOS_POR_GRUPO" && conv.cupoMaximo ? `${conv.cupoMaximo} por equipo` : !conv.cupoMaximo && "Sin límite"],
     ["Tipo", conv.categoria && (CATEGORIAS[conv.categoria.toUpperCase()] ?? conv.categoria)],
     ["Quién puede ir", quienPuedeEntrar(conv)],

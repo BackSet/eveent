@@ -4,10 +4,8 @@ import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { PresetChips, chipClass } from "@/components/ui/preset-chips";
 import { RRULE_DAYS, parseRrule, buildRrule, SETPOS_LABELS } from "@/lib/constants";
-import { validateHorarioDia } from "@/lib/convocatoriaSchedule";
-import { formatDia, formatTime } from "@/lib/formatDate";
-import { humanizeRRule } from "@/lib/rruleHumanizer";
-import { nextOccurrences } from "@/lib/rruleOccurrences";
+import { HorarioFijoCard } from "@/components/convocatoria/HorarioFijoCard";
+import { horarioInicial } from "@/lib/horarioFijo";
 import type { HorarioDia } from "@/types";
 
 interface RRuleBuilderProps {
@@ -23,7 +21,7 @@ const FREQ_OPTIONS = [
   { value: "MONTHLY", label: "Cada mes" },
 ];
 
-const DEFAULT_HORARIO: HorarioDia = { horaApertura: "08:00", horaEvento: "20:00", duracionMinutos: 90 };
+const DEFAULT_HORARIO: HorarioDia = horarioInicial();
 
 const DAY_NAMES: Record<string, string> = {
   MO: "lunes", TU: "martes", WE: "miércoles", TH: "jueves", FR: "viernes", SA: "sábado", SU: "domingo",
@@ -105,11 +103,9 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     emitRrule(freq, newByday, null, null);
   };
 
-  const updateHorario = (key: string, field: keyof HorarioDia, value: string | number) => {
+  const updateHorario = (key: string, horario: HorarioDia) => {
     const newHorarios = { ...horariosPorDia };
-    for (const dia of mismoHorario ? dayKeys : [key]) {
-      newHorarios[dia] = { ...(newHorarios[dia] || DEFAULT_HORARIO), [field]: value };
-    }
+    for (const dia of mismoHorario ? dayKeys : [key]) newHorarios[dia] = { ...horario };
     onHorariosChange(newHorarios);
   };
 
@@ -130,9 +126,10 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
 
   const dayKeys = getDaysForHorarios();
   // Si todos los días van igual, el horario se pide una sola vez.
-  const iguales = new Set(dayKeys.map((d) => JSON.stringify(Object.entries(horariosPorDia[d] ?? DEFAULT_HORARIO).sort()))).size <= 1;
+  const firma = ({ horaEvento, duracionMinutos, horaApertura, diasAntes }: HorarioDia) =>
+    [horaEvento, duracionMinutos, horaApertura, diasAntes ?? 0].join();
+  const iguales = new Set(dayKeys.map((d) => firma(horariosPorDia[d] ?? DEFAULT_HORARIO))).size <= 1;
   const mismoHorario = iguales && !porDia;
-  const proximas = nextOccurrences(value, horariosPorDia, 3);
 
   /** Atajos habituales: fija los días y conserva el horario del primer día configurado. */
   const applyWeeklyPreset = (days: string[]) => {
@@ -144,14 +141,12 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     onHorariosChange(newHorarios);
     emitRrule("WEEKLY", days, null, null);
   };
-  const todayCode = RRULE_DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1].value;
   const sameDays = (days: string[]) =>
     freq === "WEEKLY" && byday.length === days.length && days.every((d) => byday.includes(d));
   const presets = [
-    { id: "hoy", days: [todayCode], label: `Cada ${DAY_NAMES[todayCode] ?? "semana"}` },
-    { id: "mj", days: ["TU", "TH"], label: "Martes y jueves" },
-    { id: "lmv", days: ["MO", "WE", "FR"], label: "Lunes, miércoles y viernes" },
-    { id: "finde", days: ["SA", "SU"], label: "Fines de semana" },
+    { id: "mj", days: ["TU", "TH"], label: "Mar y jue" },
+    { id: "lmv", days: ["MO", "WE", "FR"], label: "Lun, mié y vie" },
+    { id: "finde", days: ["SA", "SU"], label: "Fin de semana" },
   ];
 
   const copyFirstScheduleToAll = () => {
@@ -165,15 +160,8 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     onHorariosChange(newHorarios);
   };
 
-  const opcionesDia = dayKeys.length;
-
   return (
     <div className="space-y-4">
-      <PresetChips
-        label="Días habituales"
-        options={presets.map((p) => ({ id: p.id, label: p.label, onClick: () => applyWeeklyPreset(p.days) }))}
-        activeId={presets.find((p) => sameDays(p.days))?.id}
-      />
       <PresetChips
         label="Frecuencia"
         activeId={freq}
@@ -195,6 +183,13 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
             </button>
           ))}
         </div>
+      )}
+      {freq === "WEEKLY" && (
+        <PresetChips
+          label="Días habituales"
+          options={presets.map((p) => ({ id: p.id, label: p.label, onClick: () => applyWeeklyPreset(p.days) }))}
+          activeId={presets.find((p) => sameDays(p.days))?.id}
+        />
       )}
 
       {freq === "MONTHLY" && (
@@ -244,56 +239,19 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
         </div>
       )}
 
-      {opcionesDia > 0 && (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-          {(mismoHorario ? dayKeys.slice(0, 1) : dayKeys).map((dayKey) => {
-            const h = horariosPorDia[dayKey] || DEFAULT_HORARIO;
-            const nombre = mismoHorario && dayKeys.length > 1 ? "Todos esos días" : DAY_NAMES[dayKey];
-            return (
-              <fieldset key={dayKey} className="py-4">
-                <legend className="contents">
-                  <span className="mb-2 block text-sm font-semibold first-letter:uppercase">{nombre ?? "Cada partido"}</span>
-                </legend>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 [&>label]:min-w-0">
-                  <label className="grid gap-1 text-sm text-muted-foreground">
-                    Empieza
-                    <Input type="time" value={h.horaEvento} onChange={(e) => updateHorario(dayKey, "horaEvento", e.target.value)} />
-                  </label>
-                  <label className="grid gap-1 text-sm text-muted-foreground">
-                    Dura (min)
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      step={15}
-                      value={h.duracionMinutos}
-                      onChange={(e) => updateHorario(dayKey, "duracionMinutos", parseInt(e.target.value, 10) || 60)}
-                    />
-                  </label>
-                  <label className="grid gap-1 text-sm text-muted-foreground">
-                    Se abre
-                    <Input type="time" value={h.horaApertura} onChange={(e) => updateHorario(dayKey, "horaApertura", e.target.value)} />
-                  </label>
-                </div>
-                <FieldError message={validateHorarioDia(h)} />
-              </fieldset>
-            );
-          })}
-        </div>
-      )}
-      {opcionesDia > 1 && (
+      {(mismoHorario ? dayKeys.slice(0, 1) : dayKeys).map((dayKey) => (
+        <HorarioFijoCard
+          key={dayKey}
+          titulo={dayKeys.length > 1 ? (mismoHorario ? "Todos esos días" : DAY_NAMES[dayKey]) : undefined}
+          horario={horariosPorDia[dayKey] || DEFAULT_HORARIO}
+          onChange={(horario) => updateHorario(dayKey, horario)}
+        />
+      ))}
+      {dayKeys.length === 0 && <FieldError message="Elige al menos un día." />}
+      {dayKeys.length > 1 && (
         <Button type="button" variant="outline" size="sm" onClick={mismoHorario ? () => setPorDia(true) : copyFirstScheduleToAll}>
           {mismoHorario ? "Un horario distinto cada día" : "Usar el mismo horario todos los días"}
         </Button>
-      )}
-
-      {proximas.length > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">{humanizeRRule(value)}.</span> Próximos:{" "}
-          {proximas.map((d) => `${formatDia(d)}, ${formatTime(d)}`).join("; ")}.
-        </p>
-      ) : (
-        <FieldError message="Elige al menos un día." />
       )}
     </div>
   );

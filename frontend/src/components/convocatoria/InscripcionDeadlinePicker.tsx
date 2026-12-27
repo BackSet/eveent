@@ -56,7 +56,7 @@ export function InscripcionDeadlinePicker({ value, onChange, fechaEvento }: Insc
       <FieldError message={error} />
       {!error && value && (
         <p className="text-sm text-muted-foreground">
-          Cierra: {formatDateTime(value)}. Después solo se puede avisar que no se va.
+          Se puede confirmar hasta: {formatDateTime(value)}. Después solo se puede avisar que no se va.
         </p>
       )}
     </div>

@@ -91,6 +91,32 @@ class ConvocatoriaServiceTest {
     }
 
     @Test
+    void laHoraDeFinSeMueveConElPartido() {
+        LocalDateTime antes = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0);
+        Convocatoria c = convocatoria(10L);
+        c.setFechaHora(antes);
+        c.setDuracionEstimadaMinutos(90);
+        c.setFechaHoraFin(antes.plusMinutes(90));
+        c.setFechaLimiteInscripcion(antes.minusHours(3));
+        when(convocatoriaRepository.findById(10L)).thenReturn(Optional.of(c));
+        when(convocatoriaRepository.save(c)).thenReturn(c);
+        when(securityService.getCurrentUserId()).thenReturn(1L);
+        when(convocatoriaAccessService.canEdit(c, 1L)).thenReturn(true);
+
+        convocatoriaService.update(10L, ConvocatoriaRequest.builder().fechaHora(antes.plusHours(1)).build());
+        assertThat(c.getFechaHoraFin()).isEqualTo(antes.plusHours(1).plusMinutes(90));
+        assertThat(c.getFechaLimiteInscripcion()).isEqualTo(antes.minusHours(3));
+
+        convocatoriaService.update(10L, ConvocatoriaRequest.builder().duracionEstimadaMinutos(120).sinFechaLimite(true).build());
+        assertThat(c.getFechaHoraFin()).isEqualTo(antes.plusHours(3));
+        assertThat(c.getFechaLimiteInscripcion()).isNull();
+
+        LocalDateTime fin = antes.plusHours(5);
+        convocatoriaService.update(10L, ConvocatoriaRequest.builder().fechaHora(antes).fechaHoraFin(fin).build());
+        assertThat(c.getFechaHoraFin()).isEqualTo(fin);
+    }
+
+    @Test
     void sinConvocatoriasNoConsultaAsistencias() {
         when(convocatoriaRepository.findByCreadoPorId(1L)).thenReturn(List.of());
 

@@ -1,5 +1,6 @@
 import type { HorarioDia } from "@/types";
 import { parseRrule } from "@/lib/constants";
+import { MIN_EVENT_LEAD_MINUTES } from "@/lib/convocatoriaSchedule";
 
 const DAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
@@ -21,6 +22,10 @@ function matches(date: Date, freq: string, byday: string[], bymonthday: number |
   return false;
 }
 
+/** Horario que toca un día: el suyo o el general. */
+export const horarioDelDia = (horarios: Record<string, HorarioDia>, dia: Date): HorarioDia | undefined =>
+  horarios[DAY_CODES[dia.getDay()]] ?? horarios.DEFAULT;
+
 /** Próximas fechas de partido que generará una regla (cálculo local, aproximado al del servidor). */
 export function nextOccurrences(
   rrule: string,
@@ -33,11 +38,11 @@ export function nextOccurrences(
   const day = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   for (let i = 0; i < 400 && result.length < count; i++) {
     if (matches(day, freq, byday, bymonthday, bysetpos)) {
-      const code = DAY_CODES[day.getDay()];
-      const horario = horarios[code] ?? horarios.DEFAULT;
-      const [h, m] = (horario?.horaEvento ?? "20:00").split(":").map(Number);
+      const [h, m] = (horarioDelDia(horarios, day)?.horaEvento ?? "20:00").split(":").map(Number);
       const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h || 0, m || 0);
-      if (at > from) result.push(at);
+      // Con menos de una hora de margen, el de hoy ya no se crea.
+      const minimo = i === 0 ? from.getTime() + MIN_EVENT_LEAD_MINUTES * 60_000 : from.getTime();
+      if (at.getTime() >= minimo) result.push(at);
     }
     day.setDate(day.getDate() + 1);
   }

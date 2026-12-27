@@ -3,6 +3,7 @@ package com.event.backend.config;
 import com.event.backend.model.*;
 import com.event.backend.repository.*;
 import com.event.backend.service.AutoAceptacionService;
+import com.event.backend.service.ConfiguracionRecurrenteService;
 import com.event.backend.service.ConvocatoriaGrupoEquipoService;
 import com.event.backend.util.ConvocatoriaScheduleHelper;
 import lombok.RequiredArgsConstructor;
@@ -89,99 +90,116 @@ public class RecurrenciaScheduler {
         LocalDateTime now = LocalDateTime.now();
 
         for (ConfiguracionRecurrente rule : activas) {
-            try {
-                if (!shouldGenerateToday(rule, today)) continue;
-
-                String dayKey = getDayKey(today);
-                Map<String, HorarioDia> horarios = rule.getHorariosPorDia();
-                HorarioDia horario = horarios != null ? horarios.get(dayKey) : null;
-
-                if (horario == null && horarios != null) {
-                    horario = horarios.get("DEFAULT");
+            for (int faltanDias = 0; faltanDias <= ConfiguracionRecurrenteService.MAX_DIAS_ANTES; faltanDias++) {
+                try {
+                    generarInstancia(rule, today.plusDays(faltanDias), faltanDias, now);
+                } catch (Exception e) {
+                    log.error("Error procesando configuracion ID {}: {}", rule.getId(), e.getMessage(), e);
                 }
-
-                LocalTime horaEvento = horario != null && horario.getHoraEvento() != null
-                        ? LocalTime.parse(horario.getHoraEvento())
-                        : LocalTime.of(20, 0);
-                int duracion = horario != null && horario.getDuracionMinutos() != null
-                        ? horario.getDuracionMinutos() : 60;
-
-                LocalDateTime eventTime = LocalDateTime.of(today, horaEvento);
-
-                if (ConvocatoriaScheduleHelper.isEventScheduleInPast(eventTime, now)) {
-                    log.debug(
-                            "Omitiendo instancia recurrente '{}' — hora del evento {} ya pasó",
-                            rule.getTitulo(),
-                            eventTime);
-                    continue;
-                }
-
-                if (convocatoriaRepository.existsByConfiguracionRecurrenteIdAndFechaHora(rule.getId(), eventTime)) continue;
-
-                log.info("Generando convocatoria: '{}' para fecha: {}", rule.getTitulo(), eventTime);
-
-                boolean esEquiposPorGrupo = rule.getModoFormacion() == ModoFormacion.EQUIPOS_POR_GRUPO;
-                // En equipos por grupo el acceso lo definen los grupos participantes (no grupoDestino).
-                boolean hasGrupoDestino = !esEquiposPorGrupo && rule.getGrupoDestino() != null;
-                Convocatoria newConv = Convocatoria.builder()
-                        .titulo(rule.getTitulo())
-                        .descripcion(rule.getDescripcion())
-                        .deporte(rule.getDeporte())
-                        .fechaHora(eventTime)
-                        .fechaHoraFin(eventTime.plusMinutes(duracion))
-                        .duracionEstimadaMinutos(duracion)
-                        .lugar(rule.getLugar())
-                        .creadoPor(rule.getCreadoPor())
-                        .estado(EstadoConvocatoria.BORRADOR)
-                        .cupoMaximo(rule.getCupoMaximo())
-                        .categoria(rule.getCategoria())
-                        .configuracionRecurrente(rule)
-                        .manejoExcedente("LISTA_ESPERA")
-                        .modoFormacion(esEquiposPorGrupo ? ModoFormacion.EQUIPOS_POR_GRUPO : ModoFormacion.BALANCEADO)
-                        .tipoInvitacion(hasGrupoDestino ? com.event.backend.model.TipoInvitacion.GRUPO : com.event.backend.model.TipoInvitacion.ABIERTA)
-                        .grupo(hasGrupoDestino ? rule.getGrupoDestino() : null)
-                        .build();
-
-                if (horario != null && horario.getHoraApertura() != null) {
-                    LocalTime horaApertura = LocalTime.parse(horario.getHoraApertura());
-                    newConv.setFechaAperturaInscripcion(LocalDateTime.of(today, horaApertura));
-                }
-
-                if (rule.getHorasLimiteAntes() != null && rule.getHorasLimiteAntes() > 0) {
-                    newConv.setFechaLimiteInscripcion(eventTime.minusHours(rule.getHorasLimiteAntes()));
-                }
-
-                if (newConv.getFechaAperturaInscripcion() == null && newConv.getEstado() == EstadoConvocatoria.ABIERTA) {
-                    newConv.setFechaAperturaInscripcion(LocalDateTime.now());
-                }
-
-                newConv = convocatoriaRepository.save(newConv);
-
-                if (esEquiposPorGrupo) {
-                    // Crea los equipos (uno por grupo) y propaga los cupos por grupo.
-                    convocatoriaGrupoEquipoService.syncForConvocatoria(
-                            newConv,
-                            rule.getGrupoEquipoIds());
-                    // Pre-invita (pendiente) a los miembros de todos los grupos participantes.
-                    java.util.Set<Usuario> miembros = new java.util.LinkedHashSet<>();
-                    if (rule.getGrupoEquipoIds() != null) {
-                        for (Long grupoId : rule.getGrupoEquipoIds()) {
-                            grupoRepository.findById(grupoId).ifPresent(g -> {
-                                if (g.getMiembros() != null) miembros.addAll(g.getMiembros());
-                            });
-                        }
-                    }
-                    bulkInvitar(newConv, miembros);
-                } else if (rule.getGrupoDestino() != null) {
-                    Grupo grupo = rule.getGrupoDestino();
-                    if (grupo.getMiembros() != null) {
-                        bulkInvitar(newConv, grupo.getMiembros());
-                    }
-                }
-            } catch (Exception e) {
-                log.error("Error procesando configuracion ID {}: {}", rule.getId(), e.getMessage(), e);
             }
         }
+    }
+
+    /** Crea el partido de ese día si la regla lo pide y ya toca, según con cuántos días de antelación se abre. */
+    private void generarInstancia(ConfiguracionRecurrente rule, LocalDate dia, int faltanDias, LocalDateTime now) {
+        if (!shouldGenerateOn(rule, dia)) return;
+
+        HorarioDia horario = horarioDe(rule, dia);
+        int diasAntes = horario != null ? horario.getDiasDeAntelacion() : 0;
+        if (faltanDias > diasAntes) return;
+
+        LocalTime horaEvento = horario != null && horario.getHoraEvento() != null
+                ? LocalTime.parse(horario.getHoraEvento())
+                : LocalTime.of(20, 0);
+        int duracion = horario != null && horario.getDuracionMinutos() != null
+                ? horario.getDuracionMinutos() : 60;
+
+        LocalDateTime eventTime = LocalDateTime.of(dia, horaEvento);
+
+        if (ConvocatoriaScheduleHelper.isEventScheduleInPast(eventTime, now)) {
+            log.debug(
+                    "Omitiendo instancia recurrente '{}' — hora del evento {} ya pasó",
+                    rule.getTitulo(),
+                    eventTime);
+            return;
+        }
+
+        LocalDateTime apertura = aperturaDe(horario, dia);
+        if (yaCreada(rule, dia, apertura)) return;
+
+        log.info("Generando convocatoria: '{}' para fecha: {}", rule.getTitulo(), eventTime);
+
+        boolean esEquiposPorGrupo = rule.getModoFormacion() == ModoFormacion.EQUIPOS_POR_GRUPO;
+        // En equipos por grupo el acceso lo definen los grupos participantes (no grupoDestino).
+        boolean hasGrupoDestino = !esEquiposPorGrupo && rule.getGrupoDestino() != null;
+        Convocatoria newConv = Convocatoria.builder()
+                .titulo(rule.getTitulo())
+                .descripcion(rule.getDescripcion())
+                .deporte(rule.getDeporte())
+                .fechaHora(eventTime)
+                .fechaHoraFin(eventTime.plusMinutes(duracion))
+                .duracionEstimadaMinutos(duracion)
+                .lugar(rule.getLugar())
+                .creadoPor(rule.getCreadoPor())
+                .estado(EstadoConvocatoria.BORRADOR)
+                .fechaAperturaInscripcion(apertura)
+                .cupoMaximo(rule.getCupoMaximo())
+                .categoria(rule.getCategoria())
+                .configuracionRecurrente(rule)
+                .manejoExcedente("LISTA_ESPERA")
+                .modoFormacion(esEquiposPorGrupo ? ModoFormacion.EQUIPOS_POR_GRUPO : ModoFormacion.BALANCEADO)
+                .tipoInvitacion(hasGrupoDestino ? com.event.backend.model.TipoInvitacion.GRUPO : com.event.backend.model.TipoInvitacion.ABIERTA)
+                .grupo(hasGrupoDestino ? rule.getGrupoDestino() : null)
+                .build();
+
+        if (rule.getHorasLimiteAntes() != null && rule.getHorasLimiteAntes() > 0) {
+            newConv.setFechaLimiteInscripcion(eventTime.minusHours(rule.getHorasLimiteAntes()));
+        }
+
+        newConv = convocatoriaRepository.save(newConv);
+
+        if (esEquiposPorGrupo) {
+            // Crea los equipos (uno por grupo) y propaga los cupos por grupo.
+            convocatoriaGrupoEquipoService.syncForConvocatoria(
+                    newConv,
+                    rule.getGrupoEquipoIds());
+            // Pre-invita (pendiente) a los miembros de todos los grupos participantes.
+            java.util.Set<Usuario> miembros = new java.util.LinkedHashSet<>();
+            if (rule.getGrupoEquipoIds() != null) {
+                for (Long grupoId : rule.getGrupoEquipoIds()) {
+                    grupoRepository.findById(grupoId).ifPresent(g -> {
+                        if (g.getMiembros() != null) miembros.addAll(g.getMiembros());
+                    });
+                }
+            }
+            bulkInvitar(newConv, miembros);
+        } else if (rule.getGrupoDestino() != null) {
+            Grupo grupo = rule.getGrupoDestino();
+            if (grupo.getMiembros() != null) {
+                bulkInvitar(newConv, grupo.getMiembros());
+            }
+        }
+    }
+
+    /** Si quien organiza movió el partido de hora o de día, sigue siendo el de ese día y no hay que crear otro. */
+    private boolean yaCreada(ConfiguracionRecurrente rule, LocalDate dia, LocalDateTime apertura) {
+        return convocatoriaRepository
+                .findFechasCreadas(rule.getId(), dia.atStartOfDay(), dia.atTime(LocalTime.MAX), apertura).stream()
+                .map(LocalDateTime::toLocalDate)
+                // El de otro día puede abrirse a la misma hora: ese no cuenta si está en su sitio.
+                .anyMatch(d -> d.equals(dia) || !shouldGenerateOn(rule, d) || !apertura.equals(aperturaDe(horarioDe(rule, d), d)));
+    }
+
+    private HorarioDia horarioDe(ConfiguracionRecurrente rule, LocalDate dia) {
+        Map<String, HorarioDia> horarios = rule.getHorariosPorDia();
+        if (horarios == null) return null;
+        HorarioDia propio = horarios.get(getDayKey(dia));
+        return propio != null ? propio : horarios.get("DEFAULT");
+    }
+
+    private LocalDateTime aperturaDe(HorarioDia horario, LocalDate dia) {
+        if (horario == null || horario.getHoraApertura() == null) return null;
+        return dia.minusDays(horario.getDiasDeAntelacion()).atTime(LocalTime.parse(horario.getHoraApertura()));
     }
 
     /**
@@ -194,7 +212,8 @@ public class RecurrenciaScheduler {
             ConfiguracionRecurrente rule = c.getConfiguracionRecurrente();
             if (rule == null || !Boolean.TRUE.equals(rule.getPublicarAutomaticamente())) continue;
             if (c.getFechaAperturaInscripcion() != null && c.getFechaAperturaInscripcion().isAfter(now)) continue;
-            if (!ConvocatoriaScheduleHelper.canPublishDraft(c, now)) continue;
+            // Una regla puede abrir justo una hora antes, así que aquí no se exige ese margen: basta con que no haya empezado.
+            if (c.getFechaHora() == null || !c.getFechaHora().isAfter(now)) continue;
             c.setEstado(EstadoConvocatoria.ABIERTA);
             if (c.getFechaAperturaInscripcion() == null) {
                 c.setFechaAperturaInscripcion(now);
@@ -222,7 +241,7 @@ public class RecurrenciaScheduler {
         asistenciaRepository.saveAll(bulkAsistencias);
     }
 
-    boolean shouldGenerateToday(ConfiguracionRecurrente rule, LocalDate today) {
+    boolean shouldGenerateOn(ConfiguracionRecurrente rule, LocalDate dia) {
         String rrule = rule.getRruleExpression();
         if (rrule == null || rrule.isBlank()) return false;
 
@@ -236,7 +255,7 @@ public class RecurrenciaScheduler {
         List<String> byDay = parts.containsKey("BYDAY")
                 ? java.util.Arrays.stream(parts.get("BYDAY").split(",")).map(String::trim).toList()
                 : List.of();
-        String dayKey = getDayKey(today);
+        String dayKey = getDayKey(dia);
 
         switch (freq) {
             case "DAILY":
@@ -247,12 +266,12 @@ public class RecurrenciaScheduler {
                 Integer setPos = parseIntOrNull(parts.get("BYSETPOS"));
                 if (setPos != null && !byDay.isEmpty()) {
                     if (!byDay.contains(dayKey)) return false;
-                    int nth = (today.getDayOfMonth() - 1) / 7 + 1;
-                    boolean isLast = today.plusDays(7).getMonthValue() != today.getMonthValue();
+                    int nth = (dia.getDayOfMonth() - 1) / 7 + 1;
+                    boolean isLast = dia.plusDays(7).getMonthValue() != dia.getMonthValue();
                     return setPos > 0 ? nth == setPos : (setPos == -1 && isLast);
                 }
                 Integer monthDay = parseIntOrNull(parts.get("BYMONTHDAY"));
-                return today.getDayOfMonth() == (monthDay != null ? monthDay : 1);
+                return dia.getDayOfMonth() == (monthDay != null ? monthDay : 1);
             }
             default:
                 return false;

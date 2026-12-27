@@ -148,6 +148,7 @@ export function AutoAceptacionCard() {
         <Spinner size="sm" />
       ) : (
         <>
+          <p className="text-sm">¿Respondemos «Voy» por ti cuando te inviten a un partido?</p>
           <PresetChips
             label="Cuándo responder por mí"
             activeId={modoUi}
