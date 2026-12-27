@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, HandCoins } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import api from "@/services/api";
 import type { Cobro } from "@/types";
 import { fechaLocal, formatDinero } from "@/lib/dinero";
@@ -33,7 +33,6 @@ export function PagosPendientes({ version }: { version?: string }) {
               to={c.convocatoriaId ? `/convocatorias/${c.convocatoriaId}` : `/mis-grupos/${c.grupoId}/cuentas/${c.id}`}
               className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:outline-offset-[-2px]"
             >
-              <HandCoins size={20} aria-hidden className="shrink-0 text-warning" />
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-semibold">{c.nombre}</span>
                 <span className="block text-sm text-muted-foreground">

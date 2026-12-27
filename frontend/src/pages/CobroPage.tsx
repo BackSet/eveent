@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CalendarDays, Lock, LockOpen, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, LockOpen, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import api from "@/services/api";
 import type { Cobro, Cuentas, PagoPersona } from "@/types";
 import { CobroDialog } from "@/components/cuentas/CobroDialog";
@@ -153,7 +153,7 @@ export default function CobroPage() {
     <div className="page-shell page-shell--narrow space-y-6">
       <PageHeader title={cobro.nombre} description={detalleCobro(cobro)} />
 
-      <div className="space-y-4 rounded-lg border border-border bg-card p-4">
+      <div className="space-y-4">
         <div className="flex items-start gap-2">
           <div className={cobro.puedeGestionar ? "min-w-0 flex-1 pt-3" : "min-w-0 flex-1"}>
             <Recaudacion cobro={cobro} />
@@ -162,6 +162,7 @@ export default function CobroPage() {
             <MenuAcciones
               label="Más opciones"
               acciones={[
+                !!cobro.convocatoriaId && { label: "Ver partido", icon: CalendarDays, onSelect: () => navigate(`/convocatorias/${cobro.convocatoriaId}`) },
                 !cerrado && { label: "Editar", icon: Pencil, onSelect: () => void abrirEdicion() },
                 cerrado && { label: "Volver a abrir", icon: LockOpen, onSelect: () => void reabrir() },
                 !cerrado && cobro.recaudado === 0 && { label: "Eliminar", icon: Trash2, onSelect: () => void eliminar(), peligro: true },
@@ -171,7 +172,7 @@ export default function CobroPage() {
         </div>
         {cobro.aporteCaja > 0 && !cerrado && (
           <p className="text-sm text-muted-foreground">
-            Otros {formatDinero(cobro.aporteCaja)} salen de la caja del grupo.
+            Otros {formatDinero(cobro.aporteCaja)} salen de la caja.
           </p>
         )}
         {cerrado && !esFondo && (
@@ -185,20 +186,20 @@ export default function CobroPage() {
         <div className="flex flex-wrap items-center gap-2">
           {cobro.puedeGestionar && !cerrado && (
             <Button onClick={() => (esFondo ? void terminarFondo() : setCerrando(true))}>
-              <Lock aria-hidden /> {esFondo ? "Terminar" : "Cerrar cuentas"}
+              {esFondo ? "Terminar" : "Cerrar cuentas"}
             </Button>
           )}
           {cobro.puedeGestionar && deben > 0 && (
             <Button asChild variant="outline">
               <a href={whatsappShareUrl(textoRecordatorio(cobro, window.location.href))} target="_blank" rel="noopener noreferrer">
-                <MessageCircle aria-hidden /> Recordar por WhatsApp
+                <MessageCircle aria-hidden /> Recordar
               </a>
             </Button>
           )}
-          {cobro.convocatoriaId && (
+          {cobro.convocatoriaId && !cobro.puedeGestionar && (
             <Button asChild variant="outline">
               <Link to={`/convocatorias/${cobro.convocatoriaId}`}>
-                <CalendarDays aria-hidden /> Ver partido
+                Ver partido
               </Link>
             </Button>
           )}

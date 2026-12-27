@@ -5,12 +5,14 @@ const LOCALE = "es-EC";
 /** "$5", "$4,50" o "-$12". Los centavos solo salen si los hay. */
 export function formatDinero(monto: number): string {
   const decimales = Number.isInteger(monto) ? 0 : 2;
-  return new Intl.NumberFormat(LOCALE, {
+  // El español de Ecuador escribe "$-12": el signo se pone aparte.
+  const texto = new Intl.NumberFormat(LOCALE, {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: decimales,
     maximumFractionDigits: decimales,
-  }).format(monto);
+  }).format(Math.abs(monto));
+  return monto < 0 ? `-${texto}` : texto;
 }
 
 /** Lo que se escribe en un campo de dinero, con coma o con punto. Null si no es un monto. */

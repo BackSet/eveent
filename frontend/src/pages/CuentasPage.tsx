@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CircleOff, HandCoins, Minus, PartyPopper, Plus, Trash2 } from "lucide-react";
+import { CircleOff, Minus, Plus, Trash2 } from "lucide-react";
 import api from "@/services/api";
 import type { Cuentas, MovimientoCaja, TipoCobro, TipoMovimientoCaja } from "@/types";
 import { CobroDialog } from "@/components/cuentas/CobroDialog";
@@ -22,7 +22,7 @@ const POR_PAGINA = 15;
 
 function detalleMovimiento(m: MovimientoCaja): string {
   const dia = formatDia(fechaLocal(m.fecha));
-  if (!m.cobroId) return m.autorNombre ? `${dia} · Lo anotó ${m.autorNombre}` : dia;
+  if (!m.cobroId) return m.autorNombre ? `${dia} · ${m.autorNombre}` : dia;
   if (m.cobroTipo === "FONDO") return `${dia} · Recaudación`;
   return `${dia} · Juntaron ${formatDinero(m.recaudado ?? 0)} y costó ${formatDinero(m.costo ?? 0)}`;
 }
@@ -137,18 +137,16 @@ export default function CuentasPage() {
         actions={
           puedeGestionar && (
             <>
-              <Button onClick={() => setNuevo("EVENTO")}>
-                <PartyPopper aria-hidden /> Crear evento
-              </Button>
+              <Button onClick={() => setNuevo("EVENTO")}>Crear evento</Button>
               <Button variant="outline" onClick={() => setNuevo("FONDO")}>
-                <HandCoins aria-hidden /> Recaudar
+                Recaudar
               </Button>
             </>
           )
         }
       />
 
-      <section aria-labelledby="caja" className="rounded-lg border border-border bg-card p-4 sm:p-6">
+      <section aria-labelledby="caja">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="caja" className="font-semibold">
@@ -158,8 +156,12 @@ export default function CuentasPage() {
           </div>
           {puedeGestionar && (
             <MenuAcciones
-              label="Opciones de las cuentas"
-              acciones={[{ label: "Dejar de llevar cuentas", icon: CircleOff, onSelect: () => activar(false), peligro: true }]}
+              label="Opciones de la caja"
+              acciones={[
+                { label: "Entró dinero", icon: Plus, onSelect: () => setMovimiento("INGRESO") },
+                { label: "Hubo un gasto", icon: Minus, onSelect: () => setMovimiento("GASTO") },
+                { label: "Dejar de llevar cuentas", icon: CircleOff, onSelect: () => activar(false), peligro: true },
+              ]}
             />
           )}
         </div>
@@ -167,21 +169,11 @@ export default function CuentasPage() {
           {saldo < 0 && <li className="text-destructive">Alguien puso dinero de más: el grupo se lo debe.</li>}
           {reservado > 0 && (
             <li>
-              {formatDinero(reservado)} apartados para eventos. Quedan libres {formatDinero(disponible)}.
+              {formatDinero(reservado)} apartados para eventos
             </li>
           )}
-          {puedeGestionar && porCobrar > 0 && <li>Faltan por pagar {formatDinero(porCobrar)}.</li>}
+          {puedeGestionar && porCobrar > 0 && <li>{formatDinero(porCobrar)} por cobrar</li>}
         </ul>
-        {puedeGestionar && (
-          <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:flex-1 max-sm:[&>*]:px-3">
-            <Button variant="outline" onClick={() => setMovimiento("INGRESO")}>
-              <Plus aria-hidden /> Entró dinero
-            </Button>
-            <Button variant="outline" onClick={() => setMovimiento("GASTO")}>
-              <Minus aria-hidden /> Hubo un gasto
-            </Button>
-          </div>
-        )}
       </section>
 
       <section aria-labelledby="en-curso" className="space-y-3">
@@ -203,7 +195,7 @@ export default function CuentasPage() {
 
       <section aria-labelledby="movimientos" className="space-y-3">
         <h2 id="movimientos" className="titulo-seccion">
-          Movimientos de la caja
+          Movimientos
         </h2>
         {movimientos.length > 0 ? (
           <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
@@ -236,7 +228,7 @@ export default function CuentasPage() {
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">Aquí saldrá lo que sobre de cada partido, lo que recauden y los gastos.</p>
+          <p className="text-muted-foreground">Nada por ahora.</p>
         )}
         {movimientos.length > visibles && (
           <Button variant="outline" onClick={() => setVisibles(visibles + POR_PAGINA)}>

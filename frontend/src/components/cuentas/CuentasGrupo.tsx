@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, PiggyBank } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import api from "@/services/api";
 import type { Cuentas, Grupo } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -45,8 +45,8 @@ export function CuentasGrupo({ grupo }: { grupo: Grupo }) {
           <h3 className="font-semibold">Cuentas del grupo</h3>
           <p className="text-sm text-muted-foreground">Reparte el costo de la cancha y guarda lo que sobre en una caja.</p>
         </div>
-        <Button variant="outline" size="sm" className="shrink-0" disabled={activando} onClick={activar}>
-          <PiggyBank aria-hidden /> Llevar cuentas
+        <Button variant="ghost" size="sm" className="shrink-0" disabled={activando} onClick={activar}>
+          Llevar cuentas
         </Button>
       </div>
     );
@@ -57,19 +57,16 @@ export function CuentasGrupo({ grupo }: { grupo: Grupo }) {
       to={`/mis-grupos/${grupo.id}/cuentas`}
       className="flex min-h-16 items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent"
     >
-      <PiggyBank size={20} aria-hidden className="shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Cuentas del grupo</span>
         {cuentas?.saldo != null && (
           <span className="block text-sm text-muted-foreground">
             {formatDinero(cuentas.saldo)} en la caja
-            {cuentas.puedeGestionar && !!cuentas.porCobrar && `. Faltan por pagar ${formatDinero(cuentas.porCobrar)}`}
+            {cuentas.puedeGestionar && !!cuentas.porCobrar && ` · ${formatDinero(cuentas.porCobrar)} por cobrar`}
           </span>
         )}
       </span>
-      <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-text">
-        Ver <ChevronRight size={18} aria-hidden />
-      </span>
+      <ChevronRight size={18} aria-hidden className="shrink-0 text-muted-foreground" />
     </Link>
   );
 }
