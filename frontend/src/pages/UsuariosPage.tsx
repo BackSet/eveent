@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import api from "@/services/api";
 import { getApiErrorMessage } from "@/lib/constants";
-import { Ban, Plus, Shield, Unlock, UserCheck, UserX } from "lucide-react";
+import { Ban, KeyRound, Plus, Shield, Unlock, UserCheck, UserX } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { formatDia } from "@/lib/formatDate";
 import { validateEmail, validateRequiredTrim } from "@/lib/formValidation";
 import { canManageUsuarios } from "@/lib/permissions";
 import { CampoTexto } from "@/components/crear/campos";
+import { ContrasenaTemporalDialog, type ContrasenaTemporal } from "@/components/usuarios/ContrasenaTemporalDialog";
 import { SuspensionDialog } from "@/components/usuarios/SuspensionDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +67,7 @@ export default function UsuariosPage() {
 
   const [selectedUsuarioForSuspension, setSelectedUsuarioForSuspension] = useState<Usuario | null>(null);
   const [formError, setFormError] = useState("");
+  const [contrasenaTemporal, setContrasenaTemporal] = useState<ContrasenaTemporal | null>(null);
 
   const isSuspended = (usuario: Usuario) => {
     if (!usuario.fechaFinSuspension) return false;
@@ -159,19 +161,35 @@ export default function UsuariosPage() {
     setFormError("");
     setSaving(true);
     try {
-      await api.post("/api/usuarios", {
+      const { data } = await api.post<{ contrasenaTemporal: string }>("/api/usuarios", {
         nombre: formData.nombre,
         email: formData.email,
         roles: formData.roles,
       });
-      toast.success("Usuario creado", formData.nombre);
       setCreateDialogOpen(false);
+      setContrasenaTemporal({ nombre: formData.nombre, contrasena: data.contrasenaTemporal });
       fetchData();
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al crear usuario";
       setFormError(msg);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleNuevaContrasena = async (usuario: Usuario) => {
+    const ok = await confirm({
+      title: `Nueva contraseña para ${usuario.nombre}`,
+      description: "La que usa ahora dejará de servir.",
+      confirmLabel: "Generar contraseña",
+      variant: "info",
+    });
+    if (!ok) return;
+    try {
+      const { data } = await api.post<{ contrasenaTemporal: string }>(`/api/usuarios/${usuario.id}/contrasena-temporal`);
+      setContrasenaTemporal({ nombre: usuario.nombre, contrasena: data.contrasenaTemporal });
+    } catch (err: unknown) {
+      toast.error("No se pudo completar", getApiErrorMessage(err) || "Error al generar la contraseña");
     }
   };
 
@@ -272,6 +290,8 @@ export default function UsuariosPage() {
                     label={`Opciones de ${u.nombre}`}
                     acciones={[
                       hasPermission("gestionar_roles") && { label: "Cambiar roles", icon: Shield, onSelect: () => openEditDialog(u) },
+                      hasPermission("gestionar_roles") &&
+                        u.id !== user?.id && { label: "Nueva contraseña", icon: KeyRound, onSelect: () => handleNuevaContrasena(u) },
                       hasPermission("suspender_jugadores") &&
                         u.id !== user?.id &&
                         (isSuspended(u)
@@ -309,7 +329,7 @@ export default function UsuariosPage() {
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
         title="Crear usuario"
-        description="Entra con una contraseña temporal y la cambia en su perfil."
+        description="Al crearlo verás su contraseña temporal."
         onSubmit={handleCreateUser}
         submitLabel="Crear usuario"
         loading={saving}
@@ -331,6 +351,8 @@ export default function UsuariosPage() {
         </CampoTexto>
         <ListaRoles roles={roles} elegidos={formData.roles} onChange={(nuevos) => setFormData((p) => ({ ...p, roles: nuevos }))} />
       </FormModal>
+
+      <ContrasenaTemporalDialog datos={contrasenaTemporal} onClose={() => setContrasenaTemporal(null)} />
 
       <SuspensionDialog
         open={!!selectedUsuarioForSuspension}
