@@ -85,7 +85,7 @@ export function PosicionesCard() {
   return (
     <ProfileSectionCard
       title="De qué juegas"
-      description="Toca tus posiciones, empezando por la favorita. Así los equipos salen parejos."
+      description="Empieza por la que más te gusta."
     >
       {loading ? (
         <InlineListSkeleton rows={3} />
@@ -99,7 +99,7 @@ export function PosicionesCard() {
               return { id: String(d.id), label: n > 0 ? `${d.nombre} (${n})` : d.nombre, onClick: () => setDeporteId(d.id) };
             })}
           />
-          <div className="border-t border-border pt-4">
+          <div>
             {posiciones === null ? (
               <Spinner size="sm" />
             ) : posiciones.length === 0 ? (

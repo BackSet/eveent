@@ -27,8 +27,10 @@ export function AceptarReglasDialog({ open, onOpenChange, info, fechaHora, onAce
         onAceptar();
       }}
     >
-      {info.avisos.length > 0 && <AvisosLista avisos={info.avisos} />}
-      {info.reglas.length > 0 && <ReglasLista reglas={info.reglas} fechaHora={fechaHora} />}
+      <div className="divide-y divide-border">
+        {info.avisos.length > 0 && <AvisosLista avisos={info.avisos} />}
+        {info.reglas.length > 0 && <ReglasLista reglas={info.reglas} fechaHora={fechaHora} />}
+      </div>
     </FormModal>
   );
 }

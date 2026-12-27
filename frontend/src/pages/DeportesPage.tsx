@@ -232,7 +232,6 @@ export default function DeportesPage() {
     <div className="page-shell space-y-6">
       <PageHeader
         title="Deportes y posiciones"
-        description="A qué se juega y de qué puede jugar cada quien."
         actions={
           canManage ? (
             <Button onClick={() => openDeporteDialog()}>

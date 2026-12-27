@@ -219,7 +219,6 @@ export default function UsuariosPage() {
     <div className="page-shell space-y-6">
       <PageHeader
         title="Usuarios"
-        description="Quién puede entrar y qué puede hacer."
         actions={
           puedeCrear ? (
             <Button onClick={openCreateDialog}>
@@ -255,7 +254,6 @@ export default function UsuariosPage() {
                   <div className="grid min-w-0 flex-1 gap-x-4 gap-y-1.5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-center">
                     <PlayerIdentity
                       nombre={u.nombre}
-                      username={u.username}
                       detalle={u.email}
                       variant="list"
                       className={u.activo ? "min-w-0" : "min-w-0 opacity-60"}

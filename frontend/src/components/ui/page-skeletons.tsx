@@ -33,20 +33,16 @@ export function MasterDetailSkeleton() {
   );
 }
 
-export function PartidosSkeleton({ count = 6 }: { count?: number }) {
+export function PartidosSkeleton({ count = 5 }: { count?: number }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-hidden>
+    <div className="divide-y divide-border rounded-lg border border-border bg-card" aria-hidden>
       {veces(count).map((i) => (
-        <div key={i} className="space-y-4 rounded-lg border border-border bg-card p-4">
-          <div className="flex gap-4">
-            <Skeleton className="h-12 w-16" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-5 w-3/4" />
-              <Skeleton className="h-4 w-1/2" />
-            </div>
+        <div key={i} className="flex gap-4 px-4 py-4 sm:px-5">
+          <Skeleton className="h-10 w-16" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-full max-w-56" />
+            <Skeleton className="h-4 w-full max-w-40" />
           </div>
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-11 w-full" />
         </div>
       ))}
     </div>

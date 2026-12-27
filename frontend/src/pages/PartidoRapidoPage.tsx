@@ -18,7 +18,7 @@ import { SeoHead } from "@/components/SeoHead";
 import { InviteDialog } from "@/components/convocatoria/InviteDialog";
 import { VotacionShareDialog } from "@/components/votacion/VotacionShareDialog";
 import { PresetChips, chipClass } from "@/components/ui/preset-chips";
-import { BarraEnviar, CampoDeporte, CampoLugar, CampoPlazas, CampoTexto, OpcionTarjeta, OpcionesTarjeta, Pregunta } from "@/components/crear/campos";
+import { BarraEnviar, CampoDeporte, CampoLugar, CampoPlazas, CampoTexto, Pregunta } from "@/components/crear/campos";
 import { ModosCrear } from "@/components/crear/ModosCrear";
 import { ReglasEditor } from "@/components/reglas/ReglasEditor";
 import { reglasParaGuardar } from "@/lib/reglas";
@@ -251,7 +251,7 @@ export default function PartidoRapidoPage() {
   const cuandoOptions: { id: CuandoId; label: string; hidden?: boolean }[] = [
     { id: "hoy", label: "Hoy 20:00", hidden: !hoyDisponible },
     { id: "manana", label: "Mañana 20:00" },
-    { id: "en2h", label: "En 2 horas" },
+    { id: "en2h", label: "En 2 horas", hidden: hoyDisponible },
     { id: "otro", label: "Otra fecha" },
   ];
 
@@ -278,10 +278,24 @@ export default function PartidoRapidoPage() {
         <CampoDeporte deportes={deportes} valor={deporteId} onChange={setDeporteId} />
 
         <Pregunta titulo="¿Cuándo?">
-          <OpcionesTarjeta label="Cómo se decide la hora">
-            <OpcionTarjeta activa={!votar} titulo="Ya lo sé" texto="Pones tú el día y la hora." onClick={() => elegirModoHora("fija")} />
-            <OpcionTarjeta activa={votar} titulo="Que vote el grupo" texto="Propones horarios y gana el más votado." onClick={() => elegirModoHora("votar")} />
-          </OpcionesTarjeta>
+          <PresetChips
+            label="Cuándo se juega"
+            activeId={votar ? "votar" : cuando}
+            className="flex-wrap"
+            options={[
+              ...cuandoOptions
+                .filter((o) => !o.hidden)
+                .map((o) => ({
+                  id: o.id as string,
+                  label: o.label,
+                  onClick: () => {
+                    elegirModoHora("fija");
+                    setCuando(o.id);
+                  },
+                })),
+              { id: "votar", label: "Que vote el grupo", onClick: () => elegirModoHora("votar") },
+            ]}
+          />
 
           {votar ? (
             <>
@@ -336,11 +350,6 @@ export default function PartidoRapidoPage() {
             </>
           ) : (
             <>
-              <PresetChips
-                label="Fechas habituales"
-                activeId={cuando}
-                options={cuandoOptions.filter((o) => !o.hidden).map((o) => ({ id: o.id, label: o.label, onClick: () => setCuando(o.id) }))}
-              />
               {cuando === "otro" && (
                 <Input
                   type="datetime-local"
@@ -385,23 +394,21 @@ export default function PartidoRapidoPage() {
               </p>
             )}
             <FieldError message={cierreError} />
-            <OpcionesTarjeta label="Qué pasa al terminar">
-              <OpcionTarjeta
-                activa={modoCierre === "AUTOMATICO"}
-                titulo="Se crea el partido solo"
-                texto="Con el horario más votado. Si empatan, eliges tú."
-                onClick={() => {
-                  setModoCierre("AUTOMATICO");
-                  if (cierre === "yo") setCierre("6h");
-                }}
-              />
-              <OpcionTarjeta
-                activa={modoCierre === "MANUAL"}
-                titulo="Decido yo"
-                texto="Ves los votos y eliges el horario."
-                onClick={() => setModoCierre("MANUAL")}
-              />
-            </OpcionesTarjeta>
+            <PresetChips
+              label="Qué pasa al terminar"
+              activeId={modoCierre}
+              options={[
+                {
+                  id: "AUTOMATICO",
+                  label: "Gana el más votado",
+                  onClick: () => {
+                    setModoCierre("AUTOMATICO");
+                    if (cierre === "yo") setCierre("6h");
+                  },
+                },
+                { id: "MANUAL", label: "Elijo yo", onClick: () => setModoCierre("MANUAL") },
+              ]}
+            />
           </Pregunta>
         )}
 
@@ -424,13 +431,6 @@ export default function PartidoRapidoPage() {
               ))}
             </select>
             {votar && <FieldError message={grupoError} />}
-            <p className="text-sm text-muted-foreground">
-              {votar
-                ? "Votan desde la app. También puedes compartir un enlace para votar sin cuenta."
-                : grupoId
-                  ? "Lo ve el grupo. Quien se registre desde tu enlace también entra al grupo."
-                  : "Lo ve quien juegue este deporte o reciba tu enlace."}
-            </p>
           </Pregunta>
         )}
 

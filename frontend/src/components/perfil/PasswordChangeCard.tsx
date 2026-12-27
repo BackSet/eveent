@@ -27,6 +27,7 @@ export function PasswordChangeCard({ className }: { className?: string }) {
     confirmPassword: "",
   });
   const [passwordError, setPasswordError] = useState("");
+  const [abierto, setAbierto] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
   const handleSubmitPassword = async (e: React.FormEvent) => {
@@ -49,6 +50,7 @@ export function PasswordChangeCard({ className }: { className?: string }) {
         newPassword: passwordForm.newPassword,
       });
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setAbierto(false);
       if (!hasPassword) updateUser({ tienePassword: true });
       toast.success(hasPassword ? "Contraseña cambiada" : "Contraseña creada");
     } catch (err: unknown) {
@@ -58,6 +60,16 @@ export function PasswordChangeCard({ className }: { className?: string }) {
       setSavingPassword(false);
     }
   };
+
+  if (!abierto) {
+    return (
+      <ProfileSectionCard title="Contraseña" className={className} description={hasPassword ? undefined : "Entras con Google."}>
+        <Button variant="outline" onClick={() => setAbierto(true)}>
+          {hasPassword ? "Cambiar contraseña" : "Crear contraseña"}
+        </Button>
+      </ProfileSectionCard>
+    );
+  }
 
   return (
     <ProfileSectionCard
@@ -78,6 +90,7 @@ export function PasswordChangeCard({ className }: { className?: string }) {
           </Label>
           <PasswordInput
             id="currentPassword"
+            autoFocus
             value={passwordForm.currentPassword}
             onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
             autoComplete="current-password"

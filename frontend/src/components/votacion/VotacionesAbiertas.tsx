@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Vote } from "lucide-react";
 import api from "@/services/api";
 import type { Votacion } from "@/types";
-import { VotacionEstado } from "@/components/votacion/VotacionEstado";
 import { cn } from "@/lib/utils";
 
 interface VotacionesAbiertasProps {
@@ -36,11 +35,8 @@ export function VotacionesAbiertas({ grupoId, className }: VotacionesAbiertasPro
   if (activas.length === 0) return null;
 
   return (
-    <section aria-labelledby="votaciones-abiertas" className={cn("space-y-3", className)}>
-      <h2 id="votaciones-abiertas" className="titulo-seccion">
-        Votaciones de horario
-      </h2>
-      <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+    <section aria-label="Votaciones de horario" className={className}>
+      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         {activas.map((v) => {
           const falta = v.estado === "ABIERTA" && v.puedeVotar && !v.yaVote;
           const decidir = v.estado === "PENDIENTE_DECISION";
@@ -48,21 +44,22 @@ export function VotacionesAbiertas({ grupoId, className }: VotacionesAbiertasPro
             <li key={v.id}>
               <Link
                 to={`/votaciones/${v.id}`}
-                className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-accent focus-visible:outline-offset-[-2px]"
+                className="flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-muted/50 focus-visible:outline-offset-[-2px] sm:px-5"
               >
                 <Vote size={20} aria-hidden className="shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1 basis-48">
-                  <p className="font-semibold">{v.titulo}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {v.grupoNombre}. {v.opciones.length} horarios, {v.totalVotantes}{" "}
-                    {v.totalVotantes === 1 ? "persona votó" : "personas votaron"}.
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-semibold">{v.titulo}</p>
+                  <p className={cn("text-sm", falta || decidir ? "text-primary-text" : "text-muted-foreground")}>
+                    {falta
+                      ? "Falta tu voto"
+                      : decidir
+                        ? "Elige el horario"
+                        : v.totalVotantes === 1
+                          ? "1 persona votó"
+                          : `${v.totalVotantes} personas votaron`}
                   </p>
                 </div>
-                <VotacionEstado votacion={v} />
-                <span className="flex items-center gap-1 text-sm font-semibold text-primary-text">
-                  {falta ? "Votar" : decidir ? "Elegir horario" : "Ver"}
-                  <ChevronRight size={18} aria-hidden />
-                </span>
+                <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden />
               </Link>
             </li>
           );

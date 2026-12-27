@@ -20,7 +20,7 @@ export function CupoMeter({ confirmados, cupoMaximo, enEspera = 0, sobreCancha, 
   const faltaUno = cupo > 0 && libres === 1;
 
   let texto: string;
-  if (cupo === 0) texto = confirmados === 1 ? "va, sin límite de plazas" : "van, sin límite de plazas";
+  if (cupo === 0) texto = confirmados === 1 ? "va" : "van";
   else if (faltaUno) texto = "Falta uno";
   else if (libres === 0) texto = enEspera > 0 ? `Completo, ${enEspera} en espera` : "Completo";
   else texto = `Faltan ${libres}`;

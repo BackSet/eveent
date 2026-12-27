@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils";
 /** Avisos de quien organiza, del más reciente al más antiguo. */
 export function AvisosLista({ avisos, onEliminar }: { avisos: Aviso[]; onEliminar?: (aviso: Aviso) => void }) {
   return (
-    <ul className="space-y-2" aria-label="Avisos">
+    <ul className="divide-y divide-border" aria-label="Avisos">
       {avisos.map((a) => (
-        <li key={a.id} className={cn("callout", a.importante ? "tone-warning" : "tone-info")}>
-          <Megaphone size={20} className="callout-icon" aria-hidden />
+        <li key={a.id} className="flex items-start gap-3 py-3">
+          <Megaphone size={20} className={cn("mt-px shrink-0", a.importante ? "text-warning" : "text-muted-foreground")} aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="whitespace-pre-line break-words text-base font-semibold">{a.texto}</p>
-            <p className="mt-0.5 text-muted-foreground">
+            <p className="whitespace-pre-line break-words font-semibold">{a.texto}</p>
+            <p className="text-sm text-muted-foreground">
               {[a.automatico ? "Aviso automático" : a.autorNombre, formatDateTime(a.fecha)].filter(Boolean).join(". ")}
             </p>
           </div>

@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { Clock, Hourglass, MapPin, Pencil, Send, ShieldAlert, Timer, UserPlus, UserRoundPlus, Zap } from "lucide-react";
+import { Pencil, Send, ShieldAlert, Timer, UserPlus, Zap } from "lucide-react";
 import api from "@/services/api";
 import type { Asistencia, BandoConvocatoria, Convocatoria, InformacionPartido, PosicionesDeporte, UsuarioPosicionDto } from "@/types";
 import { Button } from "@/components/ui/button";
 import { ConvocatoriaDetailSkeleton } from "@/components/ui/page-skeletons";
 import { ConvocatoriaEstadoCell } from "@/components/ui/entity-badges";
-import { DeporteIcon } from "@/components/ui/page-icon";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
@@ -28,6 +27,7 @@ import { useConvocatoriaCapabilities } from "@/hooks/useConvocatoriaCapabilities
 import { usePartidoAcciones } from "@/hooks/usePartidoAcciones";
 import { getApiErrorMessage } from "@/lib/constants";
 import { MENSAJE_BORRADOR_FECHA_PASADA, puedePublicarBorrador } from "@/lib/convocatoriaDraft";
+import { lugarPartido } from "@/lib/convocatoriaList";
 import { isEventScheduleInPast } from "@/lib/convocatoriaSchedule";
 import { formatDateTime, formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
 import { deadlineCountdown } from "@/lib/invite";
@@ -220,32 +220,26 @@ export default function ConvocatoriaDetailPage() {
         <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_20rem] md:items-end lg:p-8">
           <div className="min-w-0">
             {/* La fecha de cierre ya va junto a la respuesta. */}
-            <ConvocatoriaEstadoCell conv={{ ...conv, fechaLimiteInscripcion: null }} recurrente={!!conv.configuracionRecurrenteId} ocultarAbierto className="mb-4 pr-12" />
+            <ConvocatoriaEstadoCell conv={{ ...conv, fechaLimiteInscripcion: null }} ocultarAbierto className="mb-4 pr-12" />
             <p className="marcador text-[3.25rem] leading-none sm:text-6xl">{conv.fechaHora ? formatTime(conv.fechaHora) : "--:--"}</p>
             <p className="mt-2 text-base font-semibold">
               {dia === "Hoy" || dia === "Mañana" ? `${dia}, ${formatDiaLargo(conv.fechaHora).toLowerCase()}` : formatDiaLargo(conv.fechaHora)}
             </p>
-            {llegada && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
-                <Clock size={16} aria-hidden /> Llega a las {llegada}
-              </p>
-            )}
+            {llegada && <p className="mt-1 text-sm font-semibold">Llega a las {llegada}</p>}
             <h1 id="partido-titulo" className="mt-4 break-words font-display text-2xl font-extrabold leading-tight">
               {conv.titulo}
             </h1>
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <li className="flex items-center gap-1.5">
-                <DeporteIcon nombre={conv.deporteNombre} className="text-current" /> {conv.deporteNombre}
-              </li>
-              {conv.lugar && (
+              <li>{conv.deporteNombre}</li>
+              {lugarPartido(conv) && (
                 <li>
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(conv.lugar)}`}
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(conv.lugar!)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 rounded-sm underline underline-offset-4"
+                    className="rounded-sm underline underline-offset-4"
                   >
-                    <MapPin size={16} aria-hidden /> {conv.lugar}
+                    {conv.lugar}
                   </a>
                 </li>
               )}
@@ -263,9 +257,7 @@ export default function ConvocatoriaDetailPage() {
               </p>
             )}
             {puedeContestar && !conv.inscripcionCerrada && cierre && (
-              <p className="flex items-center gap-1.5 text-sm">
-                <Hourglass size={16} aria-hidden /> {cierre}, {formatDateTime(conv.fechaLimiteInscripcion ?? null).toLowerCase()}
-              </p>
+              <p className="text-sm">{cierre}</p>
             )}
             {abierto && !suspendido && conv.puedeInscribirse === false && <p className="text-sm">{motivoSinAcceso(conv)}</p>}
             {conv.estado === "BORRADOR" && caps.canPublish && publicable && (
@@ -330,25 +322,25 @@ export default function ConvocatoriaDetailPage() {
       )}
 
       {(puedeInvitar || puedeLlevarInvitado) && (
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        <div className="flex gap-2">
           {puedeInvitar && (
-            <Button variant="outline" onClick={() => setInvitarAbierto(true)} className={puedeLlevarInvitado ? "px-3" : "col-span-2"}>
+            <Button variant="outline" onClick={() => setInvitarAbierto(true)} className="max-sm:flex-1">
               <UserPlus aria-hidden /> Invitar
             </Button>
           )}
           {puedeLlevarInvitado && (
             <Button
-              variant="outline"
+              variant={puedeInvitar ? "ghost" : "outline"}
               onClick={() => setInvitadoDialog({ abierto: true, invitado: null })}
-              className={puedeInvitar ? "px-3" : "col-span-2"}
+              className="px-3 max-sm:flex-1"
             >
-              <UserRoundPlus aria-hidden /> Llevar invitado
+              Llevar invitado
             </Button>
           )}
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-12">
         <Tabs defaultValue="jugadores" className="min-w-0">
           <TabsList>
             <TabsTrigger value="jugadores">Quiénes van</TabsTrigger>
