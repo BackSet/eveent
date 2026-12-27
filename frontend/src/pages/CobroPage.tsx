@@ -8,7 +8,7 @@ import { CobroDialog } from "@/components/cuentas/CobroDialog";
 import { detalleCobro } from "@/components/cuentas/CobroFila";
 import { MontoDialog } from "@/components/cuentas/MontoDialog";
 import { PersonasCobro } from "@/components/cuentas/PersonasCobro";
-import { MiParte, Recaudacion } from "@/components/cuentas/Recaudacion";
+import { MiParte, OrigenCuota, Recaudacion } from "@/components/cuentas/Recaudacion";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -28,7 +28,7 @@ function efectoEnCaja(recaudado: number, costo: number, cerrado: boolean): strin
   return `${formatDinero(-queda)} ${cerrado ? "salieron" : "salen"} de la caja.`;
 }
 
-/** Una celebración se paga aparte: lo que sobre o falte no pasa por la caja. */
+/** Las celebraciones y los grupos sin caja: lo que sobre o falte no va a ningún sitio. */
 function efectoAparte(recaudado: number, costo: number): string {
   const queda = restar(recaudado, costo);
   if (queda === 0) return "Alcanza justo.";
@@ -85,10 +85,11 @@ export default function CobroPage() {
 
   const esFondo = cobro.tipo === "FONDO";
   const esCelebracion = cobro.tipo === "CELEBRACION";
+  const aparte = esCelebracion || !cobro.cajaChica;
   /** Una celebración puede ser solo un aviso. */
   const conDinero = !esCelebracion || cobro.costo > 0 || cobro.recaudado > 0;
   const efecto = (recaudado: number, costo: number, yaCerrado: boolean) =>
-    esCelebracion ? efectoAparte(recaudado, costo) : efectoEnCaja(recaudado, costo, yaCerrado);
+    aparte ? efectoAparte(recaudado, costo) : efectoEnCaja(recaudado, costo, yaCerrado);
   const cerrado = !!cobro.cerradoEn;
   const deben = (cobro.personas ?? []).filter((p) => p.debe > 0).length;
 
@@ -201,7 +202,8 @@ export default function CobroPage() {
               label="Más opciones"
               acciones={[
                 !!cobro.convocatoriaId && { label: "Ver partido", icon: CalendarDays, onSelect: () => navigate(`/convocatorias/${cobro.convocatoriaId}`) },
-                !cerrado && { label: "Editar", icon: Pencil, onSelect: () => void abrirEdicion() },
+                // Sin caja y con el costo que puso el otro grupo no queda nada que cambiar.
+                !cerrado && (cobro.puedeCambiarCosto !== false || cobro.cajaChica) && { label: "Editar", icon: Pencil, onSelect: () => void abrirEdicion() },
                 cerrado && { label: "Volver a abrir", icon: LockOpen, onSelect: () => void reabrir() },
                 !cerrado && cobro.recaudado === 0 && { label: "Eliminar", icon: Trash2, onSelect: () => void eliminar(), peligro: true },
               ]}
@@ -216,10 +218,11 @@ export default function CobroPage() {
         {cerrado && !esFondo && (
           <p className="text-sm">
             <span className="font-semibold">Cuentas cerradas.</span> {efecto(cobro.recaudado, cobro.costo, true)}
-            {deben > 0 && cobro.puedeGestionar && !esCelebracion && " Lo que paguen ahora va directo a la caja."}
+            {deben > 0 && cobro.puedeGestionar && !aparte && " Lo que paguen ahora va directo a la caja."}
           </p>
         )}
         {cerrado && esFondo && <p className="text-sm font-semibold">Esta recaudación ya terminó.</p>}
+        {!cerrado && <OrigenCuota cobro={cobro} sinParte />}
         <MiParte cobro={cobro} />
         <div className="flex flex-wrap items-center gap-2">
           {cobro.puedeGestionar && !cerrado && conDinero && (
@@ -247,7 +250,7 @@ export default function CobroPage() {
       {cobro.cancelado && cobro.puedeGestionar && cobro.recaudado > 0 && !cerrado && (
         <p className="callout tone-warning">
           El partido se canceló. Si devuelves el dinero, anula los pagos.
-          {esCelebracion ? " Si ya gastaron algo, cierra las cuentas." : " Si lo dejan en la caja, cierra las cuentas con costo 0."}
+          {aparte ? " Si ya gastaron algo, cierra las cuentas." : " Si lo dejan en la caja, cierra las cuentas con costo 0."}
         </p>
       )}
 
@@ -277,7 +280,7 @@ export default function CobroPage() {
         open={cerrando}
         onOpenChange={setCerrando}
         title="Cerrar cuentas"
-        label={esCelebracion ? "¿Cuánto costó al final?" : "¿Cuánto cobró la cancha?"}
+        label={esCelebracion ? "¿Cuánto costó al final?" : cobro.costoTotal ? `¿Cuánto pagó ${cobro.grupoNombre} por la cancha?` : "¿Cuánto cobró la cancha?"}
         submitLabel="Cerrar cuentas"
         inicial={0}
         permiteCero

@@ -18,7 +18,7 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
     List<Cobro> findByGrupoIdOrderByIdDesc(Long grupoId);
 
     @EntityGraph(attributePaths = {"grupo", "convocatoria"})
-    Optional<Cobro> findByConvocatoriaIdAndTipo(Long convocatoriaId, TipoCobro tipo);
+    List<Cobro> findByConvocatoriaIdAndTipoOrderById(Long convocatoriaId, TipoCobro tipo);
 
     @EntityGraph(attributePaths = {"grupo", "convocatoria"})
     List<Cobro> findByConvocatoriaIdOrderById(Long convocatoriaId);
@@ -27,9 +27,9 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
 
     Optional<Cobro> findFirstByGrupoIdAndTipoOrderByIdDesc(Long grupoId, TipoCobro tipo);
 
-    /** Lo que han costado los partidos y eventos ya cerrados. */
+    /** Lo que han costado los partidos y eventos ya cerrados que se pagan con la caja. */
     @Query("SELECT COALESCE(SUM(c.costo), 0) FROM Cobro c WHERE c.grupo.id = :grupoId AND c.cerradoEn IS NOT NULL "
-            + "AND c.tipo <> com.event.backend.model.TipoCobro.CELEBRACION")
+            + "AND c.cajaChica = true AND c.tipo <> com.event.backend.model.TipoCobro.CELEBRACION")
     BigDecimal sumCostosCerrados(@Param("grupoId") Long grupoId);
 
     /** Dinero de la caja comprometido en eventos sin cerrar. */

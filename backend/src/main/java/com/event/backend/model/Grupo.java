@@ -28,6 +28,15 @@ public class Grupo {
     @Builder.Default
     private Boolean cuentasActivas = false;
 
+    /** Con caja, cada persona pone un aporte y lo que sobra se guarda. Sin ella, el costo se reparte entre quienes juegan. */
+    @Column(name = "caja_chica", nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    @Builder.Default
+    private Boolean cajaChica = true;
+
+    /** Lo que suele poner cada persona por partido si hay caja; null si no se ha fijado. */
+    @Column(name = "cuota_partido", precision = 10, scale = 2)
+    private java.math.BigDecimal cuotaPartido;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "creado_por_id", nullable = false)
     private Usuario creadoPor;

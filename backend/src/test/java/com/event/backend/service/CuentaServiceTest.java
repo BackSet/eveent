@@ -1,5 +1,6 @@
 package com.event.backend.service;
 
+import com.event.backend.dto.cuenta.ActivarCuentasRequest;
 import com.event.backend.dto.cuenta.CobroRequest;
 import com.event.backend.dto.cuenta.CobroResponse;
 import com.event.backend.dto.cuenta.CuentasResponse;
@@ -240,7 +241,7 @@ class CuentaServiceTest {
 
         assertThatThrownBy(() -> service.anotarPagos(id, List.of(paga(marco, "5")))).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.cerrar(id, null)).isInstanceOf(ForbiddenException.class);
-        assertThatThrownBy(() -> service.activar(grupo.getId(), false)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.configurar(grupo.getId(), new ActivarCuentasRequest(false, null, null))).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> ingresar("5")).isInstanceOf(ForbiddenException.class);
 
         entrarComo(usuario("Ajeno"));
@@ -254,14 +255,14 @@ class CuentaServiceTest {
         Long id = cobrarPartido("10", "5").getId();
         ingresar("20");
 
-        assertThat(service.activar(grupo.getId(), false).getSaldo()).isNull();
+        assertThat(service.configurar(grupo.getId(), new ActivarCuentasRequest(false, null, null)).getSaldo()).isNull();
         assertThatThrownBy(() -> service.verCobro(id)).isInstanceOf(NotFoundException.class);
         assertThat(service.dePartido(partido.getId()).getCobro()).isNull();
         entrarComo(marco);
         assertThat(service.pendientes()).isEmpty();
         entrarComo(lucia);
 
-        assertThat(service.activar(grupo.getId(), true).getSaldo()).isEqualByComparingTo("20");
+        assertThat(service.configurar(grupo.getId(), new ActivarCuentasRequest(true, null, null)).getSaldo()).isEqualByComparingTo("20");
     }
 
     @Test
@@ -300,7 +301,55 @@ class CuentaServiceTest {
             em.persist(ConvocatoriaGrupoEquipo.builder().convocatoria(partido).grupo(g).equipo(equipo).nombreEquipo(g.getNombre()).build());
         }
         em.flush();
-        assertThat(service.dePartido(partido.getId()).getCobro().getPrevistas()).isEqualTo(20);
+        assertThat(service.dePartido(partido.getId()).getCobro().getPrevistas()).isEqualTo(10);
+    }
+
+    @Test
+    void sinCajaElCostoSeReparteEntreQuienesJuegan() {
+        service.configurar(grupo.getId(), new ActivarCuentasRequest(true, false, null));
+        partido.setCupoMaximo(7);
+        va(lucia, null);
+        va(marco, null);
+        CobroResponse cobro = cobrarPartido("20", "9");
+        // 20 entre 7 plazas, redondeado para que alcance. La cuota que se envíe no cuenta.
+        assertThat(cobro.getCuota()).isEqualByComparingTo("2.90");
+        assertThat(cobro.getSeReparte()).isTrue();
+        assertThat(service.anotarPagos(cobro.getId(), List.of(paga(marco, "2.90"))).getPorCobrar()).isEqualByComparingTo("2.90");
+
+        // Ya se jugó y solo fueron dos.
+        partido.setFechaHora(LocalDateTime.now().minusHours(2));
+        em.flush();
+        assertThat(service.verCobro(cobro.getId()).getCuota()).isEqualByComparingTo("10");
+        cobro = service.anotarPagos(cobro.getId(), List.of(Pago.builder().usuarioId(lucia.getId()).exento(true).build()));
+        assertThat(persona(cobro, "Marco").getDebe()).isEqualByComparingTo("17.10");
+
+        cobro = service.cerrar(cobro.getId(), $("30"));
+        assertThat(cobro.getCuota()).isEqualByComparingTo("30");
+        va(ivan, null);
+        em.flush();
+        assertThat(service.verCobro(cobro.getId()).getCuota()).isEqualByComparingTo("30");
+        // Lo que falta o sobra no toca ninguna caja.
+        assertThat(service.ver(grupo.getId()).getSaldo()).isEqualByComparingTo("0");
+        assertThat(service.ver(grupo.getId()).getMovimientos()).isEmpty();
+        assertThatThrownBy(() -> service.crear(grupo.getId(), CobroRequest.builder().tipo(TipoCobro.FONDO).nombre("Balones").build()))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.crear(grupo.getId(), cena("30", "5", "10").build())).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void cambiarComoRecaudaSoloTocaLosPartidosPorJugar() {
+        partido.setCupoMaximo(10);
+        Long id = cobrarPartido("40", "5").getId();
+        service.configurar(grupo.getId(), new ActivarCuentasRequest(true, false, null));
+        assertThat(service.verCobro(id).getCuota()).isEqualByComparingTo("4");
+        service.configurar(grupo.getId(), new ActivarCuentasRequest(true, true, $("6")));
+        assertThat(service.verCobro(id).getCuota()).isEqualByComparingTo("6");
+
+        partido.setFechaHora(LocalDateTime.now().minusHours(2));
+        em.flush();
+        service.configurar(grupo.getId(), new ActivarCuentasRequest(true, false, null));
+        assertThat(service.verCobro(id).getCuota()).isEqualByComparingTo("6");
+        assertThat(service.verCobro(id).getCajaChica()).isTrue();
     }
 
     @Test

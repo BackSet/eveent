@@ -492,7 +492,15 @@ export interface Cobro {
   fecha?: string | null;
   cancelado: boolean;
   costo: number;
+  /** Lo que cuesta la cancha entera si este grupo solo paga una parte. */
+  costoTotal?: number | null;
   cuota: number;
+  /** False si lo que sobra o falta no va a ninguna caja. */
+  cajaChica: boolean;
+  /** La cuota sale de repartir el costo: cambia según cuánta gente juegue. */
+  seReparte: boolean;
+  /** False si el costo de la cancha lo puso el otro grupo. Solo al abrir un cobro concreto. */
+  puedeCambiarCosto?: boolean | null;
   aporteCaja: number;
   cerradoEn?: string | null;
   recaudado: number;
@@ -527,6 +535,10 @@ export interface Cuentas {
   grupoNombre: string;
   activas: boolean;
   puedeGestionar: boolean;
+  /** False si el grupo solo reparte lo que cuesta cada partido. */
+  cajaChica: boolean;
+  /** Lo que suele poner cada persona por partido. */
+  cuotaPartido?: number | null;
   /** Lo que sigue falta si el grupo no lleva cuentas. */
   saldo?: number;
   reservado?: number;
@@ -540,8 +552,14 @@ export interface CuentaPartido {
   /** Lo que se celebra en este partido. */
   celebraciones?: Cobro[];
   /** Grupos en los que se puede anotar, si aún no tiene cobro. */
-  grupos: { id: number; nombre: string; ultimoCosto?: number | null; ultimaCuota?: number | null }[];
+  grupos: { id: number; nombre: string; ultimoCosto?: number | null; ultimaCuota?: number | null; cajaChica?: boolean | null }[];
+  /** Grupos que llevo y tienen que pagar su parte de la cancha, pero no han dicho cómo recaudan. */
+  porConfigurar?: { id: number; nombre: string }[];
   previstas?: number | null;
+  /** Lo que cuesta la cancha entera, si ya lo puso el otro grupo. */
+  costoTotal?: number | null;
+  /** Entre cuántos grupos se divide el costo. */
+  partes?: number | null;
   /** Lo que paga cada persona. A quien no es del grupo solo le llega esto. */
   cuota?: number | null;
 }

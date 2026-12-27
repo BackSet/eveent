@@ -11,6 +11,14 @@ public interface ConvocatoriaGrupoEquipoRepository extends JpaRepository<Convoca
     @EntityGraph(attributePaths = {"convocatoria", "grupo", "equipo"})
     List<ConvocatoriaGrupoEquipo> findByConvocatoriaIdOrderByOrdenAsc(Long convocatoriaId);
 
+    @EntityGraph(attributePaths = {"convocatoria", "grupo", "equipo"})
+    List<ConvocatoriaGrupoEquipo> findByConvocatoriaIdInOrderByOrdenAsc(java.util.Collection<Long> convocatoriaIds);
+
+    /** Partidos entre grupos que este grupo tiene por jugar. */
+    @Query("SELECT cge.convocatoria FROM ConvocatoriaGrupoEquipo cge WHERE cge.grupo.id = :grupoId AND cge.convocatoria.fechaHora > :ahora "
+            + "AND cge.convocatoria.estado <> com.event.backend.model.EstadoConvocatoria.CANCELADA")
+    List<com.event.backend.model.Convocatoria> findPartidosPorJugar(@Param("grupoId") Long grupoId, @Param("ahora") java.time.LocalDateTime ahora);
+
     long countByConvocatoriaId(Long convocatoriaId);
 
     boolean existsByEquipoId(Long equipoId);

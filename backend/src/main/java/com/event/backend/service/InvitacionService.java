@@ -50,7 +50,7 @@ public class InvitacionService {
     private final SecurityService securityService;
     private final ReglaService reglaService;
     private final AvisoService avisoService;
-    private final CajaService cajaService;
+    private final CobroPartidoService cobroPartidoService;
     private final RetoService retoService;
     private final CupoService cupoService;
 
@@ -133,6 +133,7 @@ public class InvitacionService {
         long confirmados = asistenciaRepository.countByConvocatoriaIdAndEstado(c.getId(), EstadoAsistencia.ASISTIRE);
         Grupo grupo = invitacion.getGrupo();
         List<Regla> reglas = reglaService.aplicables(c);
+        boolean buscaRival = retoService.enlaceBuscaRival(invitacion);
 
         InvitacionPublicaResponse.InvitacionPublicaResponseBuilder builder = InvitacionPublicaResponse.builder()
                 .token(invitacion.getToken())
@@ -149,7 +150,7 @@ public class InvitacionService {
                 .listaEspera("LISTA_ESPERA".equals(c.getManejoExcedente()))
                 .fechaLimiteInscripcion(c.getFechaLimiteInscripcion())
                 .invitadoPorNombre(invitacion.getCreadoPor().getNombre())
-                .cuota(cajaService.cuotaDePartido(c.getId()))
+                .cuota(cobroPartidoService.cuotaDePartido(c, grupoDeQuienMira(c, invitacion, buscaRival)))
                 .minutosAntes(AvisoService.minutosAntes(reglas))
                 .reglas(ReglaService.toResponses(reglas))
                 .avisos(avisoService.avisosDe(c.getId()))
@@ -159,7 +160,6 @@ public class InvitacionService {
                 .permiteSinRegistro(c.getModoFormacion() != ModoFormacion.EQUIPOS_POR_GRUPO);
 
         Long userId = usuarioActualOpcional();
-        boolean buscaRival = retoService.enlaceBuscaRival(invitacion);
         builder.buscaRival(buscaRival);
         if (CupoService.porGrupos(c)) builder.gruposEquipo(retoService.nombresDeGrupos(c.getId()));
         if (userId != null) {
@@ -170,6 +170,12 @@ public class InvitacionService {
             builder.yaMiembroGrupo(grupo != null && grupoService.esMiembro(grupo, userId));
         }
         return builder.build();
+    }
+
+    /** Con quién jugaría quien abre el enlace: su equipo o el de quien le invitó. Un posible rival aún no tiene cuota. */
+    private Long grupoDeQuienMira(Convocatoria c, Invitacion invitacion, boolean buscaRival) {
+        Long suyo = cobroPartidoService.grupoDe(c, usuarioActualOpcional());
+        return suyo != null || buscaRival ? suyo : cobroPartidoService.grupoDe(c, invitacion.getCreadoPor().getId());
     }
 
     // ── Invitado sin cuenta ─────────────────────────────────────────────

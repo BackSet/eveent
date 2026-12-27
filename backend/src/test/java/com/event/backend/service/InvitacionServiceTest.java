@@ -43,7 +43,7 @@ class InvitacionServiceTest {
     @Mock SecurityService securityService;
     @Mock ReglaService reglaService;
     @Mock AvisoService avisoService;
-    @Mock CajaService cajaService;
+    @Mock CobroPartidoService cobroPartidoService;
     @Mock RetoService retoService;
     @Spy CupoService cupoService = new CupoService(null, null);
 

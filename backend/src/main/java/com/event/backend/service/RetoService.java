@@ -43,6 +43,7 @@ public class RetoService {
     private final AsistenciaRepository asistenciaRepository;
     private final AsistenciaService asistenciaService;
     private final CupoService cupoService;
+    private final CobroPartidoService cobroPartidoService;
     private final AvisoService avisoService;
     private final ConvocatoriaAccessService accessService;
     private final SecurityService securityService;
@@ -138,6 +139,7 @@ public class RetoService {
             a.setTipoConfirmacion(TipoConfirmacion.TITULAR);
         }
         asistenciaRepository.saveAllAndFlush(gente);
+        cobroPartidoService.alDejarDeSerEntreGrupos(c);
         grupoEquipoService.quitarTodos(c.getId());
         retoRepository.deleteAll(retoRepository.findByConvocatoriaIdOrderById(c.getId()));
     }
@@ -287,6 +289,7 @@ public class RetoService {
                     .ifPresent(a -> cambiarASuEquipo(c, a));
         }
         asistenciaService.invitar(c, grupo.getMiembros());
+        cobroPartidoService.alEntrarGrupo(c, grupo);
     }
 
     private void cambiarASuEquipo(Convocatoria c, Asistencia a) {
@@ -303,6 +306,7 @@ public class RetoService {
     private void sacarGrupo(Convocatoria c, Long grupoId) {
         Set<Long> miembros = new LinkedHashSet<>();
         cargarGrupo(grupoId).getMiembros().forEach(u -> miembros.add(u.getId()));
+        cobroPartidoService.alSalirGrupo(c, grupoId);
         Long bandoId = grupoEquipoService.quitar(c.getId(), grupoId);
         for (Asistencia a : asistenciaRepository.findByConvocatoriaId(c.getId())) {
             Usuario u = a.getUsuario();

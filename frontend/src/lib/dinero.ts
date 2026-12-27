@@ -1,4 +1,4 @@
-import type { Cobro } from "@/types";
+import type { Cobro, Cuentas } from "@/types";
 
 const LOCALE = "es-EC";
 
@@ -37,10 +37,20 @@ export function sugerirCuotas(monto: number, personas: number): number[] {
   return [...new Set([25, 100].map((paso) => (Math.ceil(exacta / paso) * paso) / 100))];
 }
 
+/** Lo que pone cada persona si solo se reparte el costo, como lo calcula el servidor: hacia arriba, a 5 centavos. */
+export const repartir = (monto: number, personas: number) =>
+  personas > 0 ? (Math.ceil(centavos(monto) / personas / 5) * 5) / 100 : 0;
+
+/** La parte de un grupo cuando varios pagan la misma cancha. */
+export const parteDe = (monto: number, grupos: number) => Math.ceil(centavos(monto) / grupos) / 100;
+
 /** Lo que sobra (positivo) o falta (negativo) si paga todo el mundo. */
 export function diferencia({ costo, aporteCaja, cuota, personas }: { costo: number; aporteCaja: number; cuota: number; personas: number }): number {
   return (centavos(cuota) * personas + centavos(aporteCaja) - centavos(costo)) / 100;
 }
+
+/** Un grupo que dejó la caja la sigue viendo mientras quede dinero en ella. */
+export const tieneCaja = (c: Cuentas) => c.cajaChica || (c.saldo ?? 0) !== 0;
 
 /** Las fechas sin hora se leen como día local, no como medianoche UTC. */
 export const fechaLocal = (fecha: string) => new Date(`${fecha}T00:00`);
