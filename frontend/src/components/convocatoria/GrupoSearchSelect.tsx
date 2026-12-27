@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
-import { Check, Search, X, Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Check, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Grupo } from "@/types";
+import type { Grupo } from "@/types";
+import { cn } from "@/lib/utils";
 
 interface GrupoSearchSelectProps {
   grupos: Grupo[];
@@ -9,124 +12,79 @@ interface GrupoSearchSelectProps {
   onToggle: (grupoId: number) => void;
   multiple?: boolean;
   onClear?: () => void;
-  placeholder?: string;
-  emptyLabel?: string;
 }
 
-/**
- * Selector-buscador de grupos. En modo `multiple` permite elegir varios (equipos por grupo);
- * en modo simple elige uno (grupo de invitación en balanceado). Muestra los seleccionados
- * como chips y filtra la lista por nombre.
- */
-export function GrupoSearchSelect({
-  grupos,
-  selectedIds,
-  onToggle,
-  multiple = false,
-  onClear,
-  placeholder = "Buscar grupo…",
-  emptyLabel = "No hay grupos disponibles.",
-}: GrupoSearchSelectProps) {
-  const [query, setQuery] = useState("");
+/** Con pocos grupos se ven todos; el buscador solo aparece cuando hace falta. */
+const MIN_PARA_BUSCAR = 6;
 
-  const filtered = useMemo(() => {
+/** Lista de grupos para elegir uno, o varios con `multiple`. */
+export function GrupoSearchSelect({ grupos, selectedIds, onToggle, multiple = false, onClear }: GrupoSearchSelectProps) {
+  const [query, setQuery] = useState("");
+  const filtrados = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return grupos;
-    return grupos.filter((g) => g.nombre.toLowerCase().includes(q));
+    return q ? grupos.filter((g) => g.nombre.toLowerCase().includes(q)) : grupos;
   }, [grupos, query]);
 
-  const selectedGrupos = useMemo(
-    () => grupos.filter((g) => selectedIds.includes(g.id)),
-    [grupos, selectedIds]
-  );
+  if (grupos.length === 0) {
+    return (
+      <p className="callout">
+        <span>
+          Todavía no tienes grupos.{" "}
+          <Link to="/mis-grupos" className="font-semibold text-primary-text underline underline-offset-4">
+            Crear uno
+          </Link>
+        </span>
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-2">
-      {/* Chips de seleccionados */}
-      {selectedGrupos.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {selectedGrupos.map((g) => (
-            <span
-              key={g.id}
-              className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/[0.06] pl-2 pr-1 py-0.5 text-xs font-semibold text-foreground"
-            >
-              {g.nombre}
-              <button
-                type="button"
-                onClick={() => onToggle(g.id)}
-                aria-label={`Quitar ${g.nombre}`}
-                className="h-4 w-4 rounded-full hover:bg-destructive/10 hover:text-destructive flex items-center justify-center"
-              >
-                <X size={11} />
-              </button>
-            </span>
-          ))}
-          {multiple && selectedGrupos.length > 1 && onClear && (
-            <button
-              type="button"
-              onClick={onClear}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground ml-0.5"
-            >
-              Limpiar
-            </button>
-          )}
+      {grupos.length >= MIN_PARA_BUSCAR && (
+        <div className="relative">
+          <Search size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar grupo" aria-label="Buscar grupo" className="pl-10" />
         </div>
       )}
-
-      {/* Buscador */}
-      <div className="relative">
-        <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-muted-foreground/50">
-          <Search size={13} />
-        </span>
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={placeholder}
-          className="pl-9 h-9 text-xs"
-          aria-label="Buscar grupo"
-        />
-      </div>
-
-      {/* Lista filtrable */}
-      {grupos.length === 0 ? (
-        <p className="text-xs text-muted-foreground py-2">{emptyLabel}</p>
-      ) : (
-        <div className="border border-border rounded-lg max-h-[200px] overflow-y-auto divide-y divide-border/60">
-          {filtered.map((grupo) => {
-            const selected = selectedIds.includes(grupo.id);
-            return (
+      <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-input bg-card">
+        {filtrados.map((grupo) => {
+          const elegido = selectedIds.includes(grupo.id);
+          const personas = grupo.miembroIds?.length ?? 0;
+          return (
+            <li key={grupo.id}>
               <button
-                key={grupo.id}
                 type="button"
                 onClick={() => onToggle(grupo.id)}
-                aria-pressed={selected}
-                className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
-                  selected ? "bg-primary/[0.05]" : "hover:bg-muted/50"
-                }`}
+                aria-pressed={elegido}
+                className={cn(
+                  "flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-offset-[-2px]",
+                  elegido ? "bg-primary-soft" : "hover:bg-accent"
+                )}
               >
-                <span className="flex items-center gap-2 min-w-0">
-                  <Users size={13} className="shrink-0 text-muted-foreground" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold text-foreground">{grupo.nombre}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {grupo.miembroIds?.length || 0} jugadores
-                    </span>
-                  </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{grupo.nombre}</span>
+                  <span className="block text-sm text-muted-foreground">{personas === 1 ? "1 persona" : `${personas} personas`}</span>
                 </span>
                 <span
-                  className={`h-4 w-4 flex items-center justify-center shrink-0 border ${
-                    multiple ? "rounded" : "rounded-full"
-                  } ${selected ? "bg-primary border-primary text-primary-foreground" : "border-border"}`}
+                  aria-hidden
+                  className={cn(
+                    "grid size-[22px] shrink-0 place-items-center border",
+                    multiple ? "rounded-sm" : "rounded-full",
+                    elegido ? "border-primary bg-primary text-primary-foreground" : "border-input"
+                  )}
                 >
-                  {selected && <Check size={10} />}
+                  {elegido && <Check size={16} />}
                 </span>
               </button>
-            );
-          })}
-          {filtered.length === 0 && (
-            <p className="text-xs text-muted-foreground text-center py-3">Sin resultados</p>
-          )}
-        </div>
+            </li>
+          );
+        })}
+        {filtrados.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">Ningún grupo se llama así.</li>}
+      </ul>
+      {multiple && selectedIds.length > 1 && onClear && (
+        <Button type="button" variant="ghost" size="sm" onClick={onClear}>
+          Quitar todos
+        </Button>
       )}
     </div>
   );

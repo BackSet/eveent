@@ -1,41 +1,31 @@
 import { useState, useEffect } from "react";
 import api from "@/services/api";
 import { getApiErrorMessage } from "@/lib/constants";
+import { CampoTexto } from "@/components/crear/campos";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormModal } from "@/components/ui/form-modal";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
-import { MasterDetailSkeleton, PageHeaderSkeleton } from "@/components/ui/page-skeletons";
+import { MenuAcciones } from "@/components/ui/menu-acciones";
+import { MasterDetailSkeleton } from "@/components/ui/page-skeletons";
 import { DeporteIcon } from "@/components/ui/page-icon";
 import { PageHeader } from "@/components/ui/page-header";
-import { PageIconKind } from "@/lib/iconography";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Plus, Trash2, Edit, Trophy } from "lucide-react";
+import { SelectorLateral } from "@/components/ui/selector-lateral";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import type { Deporte } from "@/types";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { InfoHint } from "@/components/ui/info-hint";
-import { Tooltip } from "@/components/ui/tooltip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PresetChips } from "@/components/ui/preset-chips";
 import { validateMinMax, validateRequiredTrim } from "@/lib/formValidation";
 
 const DEPORTE_PRESETS = [
-  { id: "f11", label: "Fútbol 11", nombre: "Fútbol 11", min: 1, max: 11 },
-  { id: "f5", label: "Futsal 5", nombre: "Futsal", min: 1, max: 5 },
-  { id: "bb", label: "Básquet 5", nombre: "Básquetbol", min: 1, max: 5 },
-  { id: "vb", label: "Vóley 6", nombre: "Vóleibol", min: 1, max: 6 },
+  { id: "f11", nombre: "Fútbol 11", min: 1, max: 11 },
+  { id: "f5", nombre: "Futsal", min: 1, max: 5 },
+  { id: "bb", nombre: "Básquetbol", min: 1, max: 5 },
+  { id: "vb", nombre: "Vóleibol", min: 1, max: 6 },
 ];
 
 interface Posicion {
@@ -43,6 +33,12 @@ interface Posicion {
   nombre: string;
   abreviatura: string | null;
   deporteId: number;
+}
+
+function detalleDeporte(d: Deporte): string {
+  if (!d.esPorEquipos) return "Individual o parejas";
+  const [min, max] = [d.minJugadoresPorBando ?? 1, d.maxJugadoresPorBando ?? 11];
+  return min === max ? `${max} por equipo` : `De ${min} a ${max} por equipo`;
 }
 
 interface PosicionFormData {
@@ -76,11 +72,9 @@ export default function DeportesPage() {
 
   const fetchDeportes = async () => {
     try {
-      const { data } = await api.get("/api/deportes");
+      const { data } = await api.get<Deporte[]>("/api/deportes");
       setDeportes(data);
-      if (data.length > 0 && !selectedDeporte) {
-        setSelectedDeporte(data[0]);
-      }
+      setSelectedDeporte((prev) => data.find((d) => d.id === prev?.id) ?? data[0] ?? null);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || "Error al cargar deportes");
     } finally {
@@ -120,10 +114,10 @@ export default function DeportesPage() {
     try {
       if (editingDeporte) {
         await api.put(`/api/deportes/${editingDeporte.id}`, deporteForm);
-        toast.success("Deporte actualizado", `"${deporteForm.nombre}" se guardó correctamente.`);
+        toast.success("Deporte guardado", deporteForm.nombre);
       } else {
         await api.post("/api/deportes", deporteForm);
-        toast.success("Deporte creado", `Ya puedes crear convocatorias de "${deporteForm.nombre}".`);
+        toast.success("Deporte añadido", deporteForm.nombre);
       }
       setDeporteDialogOpen(false);
       setEditingDeporte(null);
@@ -132,7 +126,6 @@ export default function DeportesPage() {
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al guardar deporte";
       setDeporteError(msg);
-      toast.error(msg);
     } finally {
       setDeporteSaving(false);
     }
@@ -140,28 +133,19 @@ export default function DeportesPage() {
 
   const handleDeleteDeporte = async (deporte: Deporte) => {
     const ok = await confirm({
-      title: "Eliminar deporte",
-      description: (
-        <span>
-          ¿Eliminar el deporte <strong>"{deporte.nombre}"</strong>?
-          Esto también borrará todas sus posiciones asociadas y no podrás crear convocatorias para él.
-        </span>
-      ),
-      confirmLabel: "Sí, eliminar",
+      title: `Eliminar ${deporte.nombre}`,
+      description: "Se borran también sus posiciones. No podrás crear partidos de este deporte.",
+      confirmLabel: "Eliminar deporte",
       variant: "danger",
     });
     if (!ok) return;
     try {
       await api.delete(`/api/deportes/${deporte.id}`);
-      if (selectedDeporte?.id === deporte.id) {
-        setSelectedDeporte(null);
-      }
-      toast.success("Deporte eliminado", `"${deporte.nombre}" se eliminó del sistema.`);
+      toast.success("Deporte eliminado", deporte.nombre);
       fetchDeportes();
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al eliminar deporte";
-      setError(msg);
-      toast.error(msg);
+      toast.error("No se pudo eliminar", msg);
     }
   };
 
@@ -181,13 +165,13 @@ export default function DeportesPage() {
           nombre: posicionForm.nombre,
           abreviatura: posicionForm.abreviatura,
         });
-        toast.success("Posición actualizada", `"${posicionForm.nombre}" se guardó.`);
+        toast.success("Posición guardada", posicionForm.nombre);
       } else {
         await api.post(`/api/deportes/${selectedDeporte.id}/posiciones`, {
           nombre: posicionForm.nombre,
           abreviatura: posicionForm.abreviatura,
         });
-        toast.success("Posición creada", `"${posicionForm.nombre}" añadida a ${selectedDeporte.nombre}.`);
+        toast.success("Posición añadida", posicionForm.nombre);
       }
       setPosicionDialogOpen(false);
       setEditingPosicion(null);
@@ -196,7 +180,6 @@ export default function DeportesPage() {
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al guardar posición";
       setPosicionError(msg);
-      toast.error(msg);
     } finally {
       setPosicionSaving(false);
     }
@@ -205,25 +188,19 @@ export default function DeportesPage() {
   const handleDeletePosicion = async (pos: Posicion) => {
     if (!selectedDeporte) return;
     const ok = await confirm({
-      title: "Eliminar posición",
-      description: (
-        <span>
-          ¿Eliminar la posición <strong>"{pos.nombre}"</strong>?
-          Los jugadores que la tenían como preferida la perderán de su perfil.
-        </span>
-      ),
-      confirmLabel: "Sí, eliminar",
+      title: `Eliminar ${pos.nombre}`,
+      description: "Quienes la tenían elegida la pierden de su perfil.",
+      confirmLabel: "Eliminar posición",
       variant: "danger",
     });
     if (!ok) return;
     try {
       await api.delete(`/api/posiciones/${pos.id}`);
-      toast.success("Posición eliminada", `"${pos.nombre}" eliminada de ${selectedDeporte.nombre}.`);
+      toast.success("Posición eliminada", pos.nombre);
       fetchPosiciones(selectedDeporte.id);
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al eliminar posición";
-      setError(msg);
-      toast.error(msg);
+      toast.error("No se pudo eliminar", msg);
     }
   };
 
@@ -252,401 +229,197 @@ export default function DeportesPage() {
   };
 
   return (
-    <div className="page-shell space-y-6 animate-fadeIn">
-      {loading ? (
-        <PageHeaderSkeleton showActions={canManage} />
-      ) : canManage ? (
-              <Dialog open={deporteDialogOpen} onOpenChange={setDeporteDialogOpen}>
-                <PageHeader
-                  iconKind={PageIconKind.DEPORTES}
-                  title="Deportes y Posiciones"
-                  description="Configura las disciplinas disponibles y las posiciones que pueden elegir los jugadores."
-                  hintProps={{ maxWidth: 320 }}
-                  hint={
-                    <>
-                      Define cada <strong>deporte</strong> con sus reglas (juego por equipos, jugadores
-                      mín/máx por bando) y sus <strong>posiciones oficiales</strong> (ej. Portero,
-                      Central). Estas configuraciones se usan al crear convocatorias y formar equipos.
-                    </>
-                  }
-                  actions={
-                    <DialogTrigger asChild>
-                      <Button
-                        onClick={() => openDeporteDialog()}
-                        className="gap-1.5 font-medium text-xs h-9 rounded-md shadow-none bg-primary text-primary-foreground hover:bg-primary/90"
-                      >
-                        <Plus size={14} />
-                        <span>Nuevo Deporte</span>
-                      </Button>
-                    </DialogTrigger>
-                  }
-                />
-                <DialogContent className="rounded-lg border border-border bg-popover shadow-none max-w-sm">
-                  <form onSubmit={handleSaveDeporte}>
-                  <DialogHeader>
-                    <DialogTitle className="font-semibold text-base">
-                      {editingDeporte ? "Editar Deporte" : "Nuevo Deporte"}
-                    </DialogTitle>
-                    <DialogDescription className="text-xs text-muted-foreground">
-                      Define los parámetros básicos de la disciplina.
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  {deporteError && (
-                    <Alert variant="destructive" className="py-2 px-3 text-xs"><AlertDescription>{deporteError}</AlertDescription></Alert>
-                  )}
-                  
-                  <div className="space-y-3.5 py-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="nombre" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Nombre del Deporte</Label>
-                      <PresetChips
-                        showIcon={false}
-                        options={DEPORTE_PRESETS.map((p) => ({
-                          id: p.id,
-                          label: p.label,
-                          onClick: () =>
-                            setDeporteForm({
-                              nombre: p.nombre,
-                              esPorEquipos: true,
-                              minJugadoresPorBando: p.min,
-                              maxJugadoresPorBando: p.max,
-                            }),
-                        }))}
-                      />
-                      <Input
-                        id="nombre"
-                        value={deporteForm.nombre}
-                        onChange={(e) => setDeporteForm({ ...deporteForm, nombre: e.target.value })}
-                        placeholder="Ej: Básquetbol, Vóleibol"
-                        className="h-9 text-xs border-border"
-                        required
-                      />
-                    </div>
-                    
-                    <div className="flex items-center justify-between p-3 bg-muted/40 rounded border border-border">
-                      <div className="space-y-0.5">
-                        <Label className="text-xs font-semibold flex items-center gap-1.5">
-                          Juego por equipos
-                          <InfoHint side="right" maxWidth={260}>
-                            Activa esto si el deporte se juega dividiendo a los jugadores en
-                            <strong> bandos</strong> (ej. fútbol). Desactívalo para deportes
-                            individuales o 1v1 (ej. tenis singles).
-                          </InfoHint>
-                        </Label>
-                        <p className="text-xs text-muted-foreground">¿Se forma matchmaking de equipos?</p>
-                      </div>
-                      <input 
-                        type="checkbox" 
-                        checked={deporteForm.esPorEquipos} 
-                        onChange={(e) => setDeporteForm({ ...deporteForm, esPorEquipos: e.target.checked })} 
-                        className="h-4 w-4 accent-primary cursor-pointer border-border rounded" 
-                      />
-                    </div>
+    <div className="page-shell space-y-6">
+      <PageHeader
+        title="Deportes y posiciones"
+        actions={
+          canManage ? (
+            <Button onClick={() => openDeporteDialog()}>
+              <Plus aria-hidden /> Añadir deporte
+            </Button>
+          ) : undefined
+        }
+      />
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="minJugadores" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                          Mín. por bando
-                          <InfoHint side="top" maxWidth={240}>
-                            Cantidad mínima de jugadores para que un equipo pueda salir a jugar.
-                          </InfoHint>
-                        </Label>
-                        <Input 
-                          id="minJugadores" 
-                          type="number" 
-                          min="1" 
-                          value={deporteForm.minJugadoresPorBando} 
-                          onChange={(e) => setDeporteForm({ ...deporteForm, minJugadoresPorBando: parseInt(e.target.value) || 1 })} 
-                          className="h-9 text-xs border-border"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="maxJugadores" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                          Máx. por bando
-                          <InfoHint side="top" maxWidth={240}>
-                            Tope de jugadores en cancha por equipo. Ej: fútbol 11 = 11, fútsal = 5.
-                          </InfoHint>
-                        </Label>
-                        <Input 
-                          id="maxJugadores" 
-                          type="number" 
-                          min="1" 
-                          value={deporteForm.maxJugadoresPorBando} 
-                          onChange={(e) => setDeporteForm({ ...deporteForm, maxJugadoresPorBando: parseInt(e.target.value) || 11 })} 
-                          className="h-9 text-xs border-border"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border mt-2">
-                    <Button type="button" variant="outline" onClick={() => setDeporteDialogOpen(false)} className="h-8 text-xs font-medium border-border">Cancelar</Button>
-                    <Button type="submit" disabled={deporteSaving || !deporteForm.nombre} className="h-8 text-xs font-medium shadow-none">
-                      {deporteSaving ? <Spinner size="sm" /> : editingDeporte ? "Guardar" : "Crear"}
-                    </Button>
-                  </DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
-      ) : (
-        <PageHeader
-          iconKind={PageIconKind.DEPORTES}
-          title="Deportes y Posiciones"
-          description="Configura las disciplinas disponibles y las posiciones que pueden elegir los jugadores."
-          hintProps={{ maxWidth: 320 }}
-          hint={
-            <>
-              Define cada <strong>deporte</strong> con sus reglas (juego por equipos, jugadores
-              mín/máx por bando) y sus <strong>posiciones oficiales</strong> (ej. Portero,
-              Central). Estas configuraciones se usan al crear convocatorias y formar equipos.
-            </>
-          }
-        />
-      )}
-
-      {!loading && error && (
-        <Alert variant="destructive" className="py-2 px-3 text-xs"><AlertDescription>{error}</AlertDescription></Alert>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (
         <MasterDetailSkeleton />
+      ) : !selectedDeporte ? (
+        !error && <EmptyState title="Todavía no hay deportes" description="Añade el primero para poder crear partidos." />
       ) : (
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-12 items-start">
-        {/* Left Column: Disciplines */}
-        <div className="lg:col-span-5 border border-border rounded-lg bg-card overflow-hidden">
-          <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between select-none">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Disciplinas</span>
-            <span className="text-xs font-semibold text-muted-foreground bg-muted border border-border/80 px-2 py-0.5 rounded-full">
-              {deportes.length} registradas
-            </span>
-          </div>
+        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-6">
+          <SelectorLateral
+            label="Deportes"
+            activoId={selectedDeporte.id}
+            onSelect={(id) => setSelectedDeporte(deportes.find((d) => d.id === id) ?? null)}
+            items={deportes.map((d) => ({
+              id: d.id,
+              titulo: d.nombre,
+              detalle: detalleDeporte(d),
+              icono: <DeporteIcon nombre={d.nombre} size={20} />,
+            }))}
+          />
 
-          <div className="p-3 space-y-1.5">
-            {deportes.length === 0 ? (
-              <EmptyState
-                icon={<Trophy size={28} />}
-                title="Sin deportes configurados"
-                description="Crea tu primer deporte para empezar a programar convocatorias."
-                action={
-                  canManage ? (
-                    <Button onClick={() => openDeporteDialog()} className="h-8 text-xs">
-                      <Plus size={12} className="mr-1" />Nuevo deporte
-                    </Button>
-                  ) : undefined
-                }
-                className="border-0 bg-transparent py-6"
-              />
-            ) : (
-              deportes.map((deporte) => {
-                const isSelected = selectedDeporte?.id === deporte.id;
-                return (
-                  <div
-                    key={deporte.id}
-                    onClick={() => setSelectedDeporte(deporte)}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded border transition-colors cursor-pointer ${
-                      isSelected
-                        ? "bg-accent/70 border-border/100"
-                        : "hover:bg-muted/40 border-transparent"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <DeporteIcon nombre={deporte.nombre} size={20} className="text-foreground/75" />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`text-sm font-semibold ${isSelected ? "text-foreground font-bold" : "text-muted-foreground"}`}>
-                            {deporte.nombre}
-                          </span>
-                          <Badge variant={deporte.esPorEquipos ? "default" : "outline"} className="text-xs px-1.5 py-0 uppercase select-none font-bold tracking-wide">
-                            {deporte.esPorEquipos ? "Equipos" : "1 v 1"}
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {deporte.esPorEquipos
-                            ? `${deporte.minJugadoresPorBando ?? 1}–${deporte.maxJugadoresPorBando ?? 11} jugadores por bando`
-                            : "Deporte individual o parejas"}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    {canManage && (
-                      <div className="flex gap-0.5 items-center shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <Tooltip content="Editar deporte">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-6 w-6 rounded hover:bg-muted"
-                            onClick={() => openDeporteDialog(deporte)}
-                            aria-label={`Editar deporte ${deporte.nombre}`}
-                          >
-                            <Edit size={11} className="text-muted-foreground hover:text-foreground" />
-                          </Button>
-                        </Tooltip>
-                        <Tooltip content="Eliminar deporte y sus posiciones">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-6 w-6 rounded hover:bg-destructive/10"
-                            onClick={() => handleDeleteDeporte(deporte)}
-                            aria-label={`Eliminar deporte ${deporte.nombre}`}
-                          >
-                            <Trash2 size={11} className="text-destructive" />
-                          </Button>
-                        </Tooltip>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Positions */}
-        <div className="lg:col-span-7 border border-border rounded-lg bg-card overflow-hidden">
-          <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between select-none">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              {selectedDeporte ? `Demarcaciones · ${selectedDeporte.nombre}` : "Posiciones oficiales"}
-            </span>
-            {selectedDeporte && canManage && (
-              <Button size="sm" variant="outline" onClick={() => openPosicionDialog()} className="gap-1 font-medium h-7 text-xs border-border px-2.5 hover:bg-accent">
-                <Plus size={11} />
-                <span>Nueva</span>
-              </Button>
-            )}
-          </div>
-
-          <div className="p-3 space-y-1.5">
-            {!selectedDeporte ? (
-              <EmptyState
-                icon={<Trophy size={28} />}
-                title="Selecciona una disciplina"
-                description="Elige un deporte del panel de la izquierda para ver y configurar sus posiciones."
-                className="border-0 bg-transparent py-8"
-              />
-            ) : posiciones.length === 0 ? (
-              <EmptyState
-                icon={<Trophy size={28} />}
-                title={`Sin posiciones en ${selectedDeporte.nombre}`}
-                description="Agrega posiciones (ej. Delantero, Defensa) para que los jugadores puedan elegirlas como preferidas."
-                action={
-                  canManage ? (
-                    <Button size="sm" onClick={() => openPosicionDialog()} className="h-8 text-xs">
-                      <Plus size={12} className="mr-1" />Nueva posición
-                    </Button>
-                  ) : undefined
-                }
-                className="border-0 bg-transparent py-8"
-              />
-            ) : (
-              <div className="flex flex-col gap-2">
-                {posiciones.map((pos) => (
-                  <div
-                    key={pos.id}
-                    className="flex items-center justify-between px-4 py-3 border border-border/60 rounded-xl hover:border-border hover:bg-muted/20 transition-all shadow-sm bg-card hover:-translate-y-[1px]"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="h-7 w-12 flex items-center justify-center text-xs font-extrabold uppercase rounded-lg border border-primary/20 bg-primary/[0.04] text-primary shrink-0 select-none tracking-wide">
-                        {pos.abreviatura || "POS"}
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-xs font-bold text-foreground truncate block">{pos.nombre}</span>
-                        <span className="text-xs text-muted-foreground block">Demarcación Oficial</span>
-                      </div>
-                    </div>
-                    {canManage && (
-                      <div className="flex gap-0.5 items-center shrink-0">
-                        <Tooltip content="Editar nombre o abreviatura">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-7 w-7 rounded-lg hover:bg-muted"
-                            onClick={() => openPosicionDialog(pos)}
-                            aria-label={`Editar posición ${pos.nombre}`}
-                          >
-                            <Edit size={12} className="text-muted-foreground hover:text-foreground" />
-                          </Button>
-                        </Tooltip>
-                        <Tooltip content="Eliminar posición">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-7 w-7 rounded-lg hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => handleDeletePosicion(pos)}
-                            aria-label={`Eliminar posición ${pos.nombre}`}
-                          >
-                            <Trash2 size={12} className="text-destructive" />
-                          </Button>
-                        </Tooltip>
-                      </div>
-                    )}
-                  </div>
-                ))}
+          <section aria-labelledby="deporte-titulo" className="min-w-0 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="deporte-titulo" className="titulo-seccion">
+                  {selectedDeporte.nombre}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">{detalleDeporte(selectedDeporte)}</p>
               </div>
+              {canManage && (
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button variant="outline" size="sm" onClick={() => openPosicionDialog()}>
+                    <Plus aria-hidden /> Posición
+                  </Button>
+                  <MenuAcciones
+                    label={`Opciones de ${selectedDeporte.nombre}`}
+                    acciones={[
+                      { label: "Editar deporte", icon: Pencil, onSelect: () => openDeporteDialog(selectedDeporte) },
+                      { label: "Eliminar deporte", icon: Trash2, onSelect: () => handleDeleteDeporte(selectedDeporte), peligro: true },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+
+            {posiciones.length === 0 ? (
+              <EmptyState title="Sin posiciones" description="Añádelas para que cada jugador diga de qué juega." />
+            ) : (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {posiciones.map((pos) => (
+                  <li key={pos.id} className="flex min-h-14 items-center gap-3 rounded-lg border border-border bg-card py-1 pl-4 pr-1">
+                    <span className="marcador w-10 shrink-0 text-sm text-muted-foreground">{pos.abreviatura || "–"}</span>
+                    <span className="min-w-0 flex-1 break-words font-semibold">{pos.nombre}</span>
+                    {canManage && (
+                      <MenuAcciones
+                        label={`Opciones de ${pos.nombre}`}
+                        acciones={[
+                          { label: "Editar", icon: Pencil, onSelect: () => openPosicionDialog(pos) },
+                          { label: "Eliminar", icon: Trash2, onSelect: () => handleDeletePosicion(pos), peligro: true },
+                        ]}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </section>
         </div>
-      </div>
       )}
 
-      {/* Position Dialog */}
-      <Dialog open={posicionDialogOpen} onOpenChange={setPosicionDialogOpen}>
-        <DialogContent className="rounded-lg border border-border bg-popover shadow-none max-w-sm">
-          <form onSubmit={handleSavePosicion}>
-          <DialogHeader>
-            <DialogTitle className="font-semibold text-base">
-              {editingPosicion ? "Editar Posición" : "Nueva Posición"}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Agrega una demarcación oficial para {selectedDeporte?.nombre}.
-            </DialogDescription>
-          </DialogHeader>
-          
-          {posicionError && (
-            <Alert variant="destructive" className="py-2 px-3 text-xs"><AlertDescription>{posicionError}</AlertDescription></Alert>
-          )}
-          
-          <div className="space-y-3.5 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="pos-nombre" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Nombre de la Posición</Label>
-              <Input
-                id="pos-nombre"
-                value={posicionForm.nombre}
-                onChange={(e) => {
-                  const nombre = e.target.value;
-                  const autoAbbr = nombre.trim().slice(0, 3).toUpperCase();
-                  setPosicionForm({
-                    nombre,
-                    abreviatura:
-                      !editingPosicion && !posicionForm.abreviatura
-                        ? autoAbbr
-                        : posicionForm.abreviatura || autoAbbr,
-                  });
-                }}
-                placeholder="Ej: Portero, Centrocampista"
-                className="h-9 text-xs border-border"
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pos-abreviatura" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Abreviatura / Siglas</Label>
-              <Input
-                id="pos-abreviatura"
-                value={posicionForm.abreviatura}
-                onChange={(e) => setPosicionForm({ ...posicionForm, abreviatura: e.target.value })}
-                placeholder="Ej: POR, MED"
-                maxLength={10}
-                className="h-9 text-xs border-border"
-              />
+      <FormModal
+        open={deporteDialogOpen}
+        onOpenChange={setDeporteDialogOpen}
+        title={editingDeporte ? "Editar deporte" : "Añadir deporte"}
+        onSubmit={handleSaveDeporte}
+        submitLabel={editingDeporte ? "Guardar" : "Añadir deporte"}
+        loading={deporteSaving}
+        disabled={!deporteForm.nombre.trim()}
+        error={deporteError}
+      >
+        {!editingDeporte && (
+          <PresetChips
+            label="Deportes frecuentes"
+            activeId={DEPORTE_PRESETS.find((p) => p.nombre === deporteForm.nombre)?.id}
+            options={DEPORTE_PRESETS.map((p) => ({
+              id: p.id,
+              label: p.nombre,
+              onClick: () =>
+                setDeporteForm({ nombre: p.nombre, esPorEquipos: true, minJugadoresPorBando: p.min, maxJugadoresPorBando: p.max }),
+            }))}
+          />
+        )}
+        <CampoTexto id="deporte-nombre" label="Nombre">
+          <Input
+            id="deporte-nombre"
+            value={deporteForm.nombre}
+            onChange={(e) => setDeporteForm({ ...deporteForm, nombre: e.target.value })}
+            required
+          />
+        </CampoTexto>
+        <label className="flex cursor-pointer items-start gap-3 text-sm">
+          <Checkbox
+            checked={deporteForm.esPorEquipos}
+            onCheckedChange={(v) => setDeporteForm({ ...deporteForm, esPorEquipos: v === true })}
+          />
+          <span>
+            <span className="block font-semibold">Se juega por equipos</span>
+            <span className="block text-muted-foreground">Podrás armar equipos parejos en cada partido.</span>
+          </span>
+        </label>
+        {deporteForm.esPorEquipos && (
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold">Jugadores por equipo</p>
+            <div className="grid grid-cols-2 gap-3">
+              <CampoTexto id="minJugadores" label="Mínimo">
+                <Input
+                  id="minJugadores"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  value={deporteForm.minJugadoresPorBando}
+                  onChange={(e) => setDeporteForm({ ...deporteForm, minJugadoresPorBando: parseInt(e.target.value) || 1 })}
+                />
+              </CampoTexto>
+              <CampoTexto id="maxJugadores" label="Máximo">
+                <Input
+                  id="maxJugadores"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  value={deporteForm.maxJugadoresPorBando}
+                  onChange={(e) => setDeporteForm({ ...deporteForm, maxJugadoresPorBando: parseInt(e.target.value) || 1 })}
+                />
+              </CampoTexto>
             </div>
           </div>
-          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border mt-2">
-            <Button type="button" variant="outline" onClick={() => setPosicionDialogOpen(false)} className="h-8 text-xs font-medium border-border">Cancelar</Button>
-            <Button type="submit" disabled={posicionSaving || !posicionForm.nombre} className="h-8 text-xs font-medium shadow-none">
-              {posicionSaving ? <Spinner size="sm" /> : editingPosicion ? "Guardar" : "Crear"}
-            </Button>
-          </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        )}
+      </FormModal>
+
+      <FormModal
+        open={posicionDialogOpen}
+        onOpenChange={setPosicionDialogOpen}
+        title={editingPosicion ? "Editar posición" : `Añadir posición a ${selectedDeporte?.nombre ?? ""}`}
+        onSubmit={handleSavePosicion}
+        submitLabel={editingPosicion ? "Guardar" : "Añadir posición"}
+        loading={posicionSaving}
+        disabled={!posicionForm.nombre.trim()}
+        error={posicionError}
+      >
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+          <CampoTexto id="pos-nombre" label="Nombre">
+            <Input
+              id="pos-nombre"
+              placeholder="Portero"
+              value={posicionForm.nombre}
+              onChange={(e) => {
+                const nombre = e.target.value;
+                const sigla = (n: string) => n.trim().slice(0, 3).toUpperCase();
+                // La sigla sigue al nombre mientras no se escriba una propia.
+                const automatica = !posicionForm.abreviatura || posicionForm.abreviatura === sigla(posicionForm.nombre);
+                setPosicionForm({ nombre, abreviatura: automatica ? sigla(nombre) : posicionForm.abreviatura });
+              }}
+              required
+            />
+          </CampoTexto>
+          <CampoTexto id="pos-abreviatura" label="Sigla">
+            <Input
+              id="pos-abreviatura"
+              placeholder="POR"
+              maxLength={10}
+              value={posicionForm.abreviatura}
+              onChange={(e) => setPosicionForm({ ...posicionForm, abreviatura: e.target.value })}
+            />
+          </CampoTexto>
+        </div>
+      </FormModal>
     </div>
   );
 }

@@ -1,27 +1,21 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  LayoutDashboard,
-  UserCircle,
+  House,
   ClipboardCheck,
   UsersRound,
-  Megaphone,
   Medal,
-  FolderKanban,
   UserCog,
   ShieldCheck,
   KeyRound,
   Trophy,
   Goal,
   Volleyball,
+  Bike,
   ShoppingBasket,
   Footprints,
   SportShoe,
   CalendarDays,
-  UserCheck,
-  Settings2,
   Package,
-  LogOut,
-  type LucideProps,
 } from "lucide-react";
 
 /** Módulos de permisos (clave estable, sin emojis). */
@@ -46,8 +40,8 @@ export interface PermissionModuleMeta {
 export const PERMISSION_MODULES: Record<PermissionModuleId, PermissionModuleMeta> = {
   [PermissionModuleId.CONVOCATORIAS]: {
     id: PermissionModuleId.CONVOCATORIAS,
-    label: "Convocatorias",
-    icon: Megaphone,
+    label: "Partidos",
+    icon: CalendarDays,
   },
   [PermissionModuleId.GRUPOS]: {
     id: PermissionModuleId.GRUPOS,
@@ -61,12 +55,12 @@ export const PERMISSION_MODULES: Record<PermissionModuleId, PermissionModuleMeta
   },
   [PermissionModuleId.USUARIOS]: {
     id: PermissionModuleId.USUARIOS,
-    label: "Usuarios del sistema",
+    label: "Usuarios",
     icon: UserCog,
   },
   [PermissionModuleId.ROLES]: {
     id: PermissionModuleId.ROLES,
-    label: "Roles y privilegios",
+    label: "Roles",
     icon: ShieldCheck,
   },
   [PermissionModuleId.OTROS]: {
@@ -100,36 +94,19 @@ export function getPermissionModule(clave: string): PermissionModuleMeta {
 
 /** Icono según nombre de deporte (listas, filas, tabs). */
 export function getDeporteIcon(deporteNombre?: string | null): LucideIcon {
-  const name = (deporteNombre ?? "").toLowerCase();
-  if (
-    name.includes("futbol") ||
-    name.includes("fútbol") ||
-    name.includes("soccer") ||
-    name.includes("futsal")
-  ) {
-    return Goal;
-  }
-  if (
-    name.includes("basquet") ||
-    name.includes("básquet") ||
-    name.includes("basketball") ||
-    name.includes("baloncesto")
-  ) {
-    return ShoppingBasket;
-  }
-  if (name.includes("tenis") || name.includes("tennis") || name.includes("pádel") || name.includes("padel")) {
-    return SportShoe;
-  }
-  if (name.includes("voley") || name.includes("voleibol") || name.includes("volleyball")) {
-    return Volleyball;
-  }
-  if (name.includes("running") || name.includes("correr") || name.includes("atletismo")) {
-    return Footprints;
-  }
+  // Sin tildes: «Vóleibol» y «voleibol» son lo mismo.
+  const name = (deporteNombre ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const incluye = (...palabras: string[]) => palabras.some((p) => name.includes(p));
+  if (incluye("futbol", "soccer", "futsal")) return Goal;
+  if (incluye("basquet", "basket", "baloncesto")) return ShoppingBasket;
+  if (incluye("tenis", "tennis", "padel")) return SportShoe;
+  if (incluye("voley", "volei", "volley")) return Volleyball;
+  if (incluye("ciclismo", "bici")) return Bike;
+  if (incluye("running", "correr", "trotar", "atletismo")) return Footprints;
   return Trophy;
 }
 
-/** Navegación lateral y breadcrumbs. */
+/** Navegación: barra lateral, riel de tableta, barra inferior y menú. */
 export interface NavItemConfig {
   path: string;
   label: string;
@@ -138,107 +115,67 @@ export interface NavItemConfig {
   anyPermissions?: string[];
 }
 
+/** Lo que usa cualquier persona. */
 export const NAV_GENERAL: NavItemConfig[] = [
-  { path: "/dashboard", label: "Inicio", icon: LayoutDashboard },
-  { path: "/perfil", label: "Mi perfil", icon: UserCircle },
+  { path: "/dashboard", label: "Inicio", icon: House },
+  { path: "/convocatorias", label: "Partidos", icon: CalendarDays },
   { path: "/mis-asistencias", label: "Mis asistencias", icon: ClipboardCheck },
-  {
-    path: "/mis-grupos",
-    label: "Mis grupos",
-    icon: UsersRound,
-    permission: "ver_grupos",
-  },
+  { path: "/mis-grupos", label: "Grupos", icon: UsersRound, permission: "ver_grupos" },
 ];
 
-export const NAV_CONVOCATORIAS: NavItemConfig[] = [
-  { path: "/convocatorias", label: "Explorar convocatorias", icon: Megaphone },
-];
-
+/** Para quien organiza. */
 export const NAV_CONFIG: NavItemConfig[] = [
-  {
-    path: "/deportes",
-    label: "Disciplinas y posiciones",
-    icon: Medal,
-    permission: "gestionar_deportes",
-  },
-  {
-    path: "/grupos",
-    label: "Grupos de jugadores",
-    icon: FolderKanban,
-    permission: "crear_grupos",
-  },
+  { path: "/deportes", label: "Deportes y posiciones", icon: Medal, permission: "gestionar_deportes" },
 ];
 
 export const NAV_ADMIN: NavItemConfig[] = [
-  {
-    path: "/usuarios",
-    label: "Usuarios del sistema",
-    icon: UserCog,
-    permission: "ver_usuarios",
-  },
-  {
-    path: "/roles",
-    label: "Roles y privilegios",
-    icon: ShieldCheck,
-    permission: "ver_roles",
-  },
-  {
-    path: "/permisos",
-    label: "Permisos del sistema",
-    icon: KeyRound,
-    anyPermissions: ["ver_permisos", "gestionar_roles"],
-  },
+  { path: "/usuarios", label: "Usuarios", icon: UserCog, permission: "ver_usuarios" },
+  { path: "/roles", label: "Roles", icon: ShieldCheck, permission: "ver_roles" },
+  { path: "/permisos", label: "Permisos", icon: KeyRound, anyPermissions: ["ver_permisos", "gestionar_roles"] },
 ];
 
-/** Iconos de cabecera de página (cover). */
-export const PageIconKind = {
-  DASHBOARD: "dashboard",
-  PERFIL: "perfil",
-  CONVOCATORIAS: "convocatorias",
-  CONVOCATORIA_DETALLE: "convocatoria-detalle",
-  MIS_ASISTENCIAS: "mis-asistencias",
-  DEPORTES: "deportes",
-  GRUPOS: "grupos",
-  USUARIOS: "usuarios",
-  ROLES: "roles",
-  PERMISOS: "permisos",
-  LOGIN: "login",
-} as const;
-
-export type PageIconKind = (typeof PageIconKind)[keyof typeof PageIconKind];
-
-const PAGE_ICON_MAP: Record<PageIconKind, LucideIcon> = {
-  [PageIconKind.DASHBOARD]: LayoutDashboard,
-  [PageIconKind.PERFIL]: UserCircle,
-  [PageIconKind.CONVOCATORIAS]: Megaphone,
-  [PageIconKind.CONVOCATORIA_DETALLE]: CalendarDays,
-  [PageIconKind.MIS_ASISTENCIAS]: ClipboardCheck,
-  [PageIconKind.DEPORTES]: Medal,
-  [PageIconKind.GRUPOS]: FolderKanban,
-  [PageIconKind.USUARIOS]: UserCog,
-  [PageIconKind.ROLES]: ShieldCheck,
-  [PageIconKind.PERMISOS]: KeyRound,
-  [PageIconKind.LOGIN]: Trophy,
-};
-
-export function getPageIcon(kind: PageIconKind): LucideIcon {
-  return PAGE_ICON_MAP[kind];
+export function isNavItemActive(item: Pick<NavItemConfig, "path">, pathname: string): boolean {
+  if (item.path === "/convocatorias") return pathname.startsWith("/convocatorias") || pathname.startsWith("/votaciones");
+  return pathname === item.path || pathname.startsWith(`${item.path}/`);
 }
 
-export function getBreadcrumbIcon(pathname: string): LucideIcon | null {
-  if (pathname.startsWith("/dashboard")) return LayoutDashboard;
-  if (pathname.startsWith("/perfil")) return UserCircle;
-  if (pathname.startsWith("/mis-asistencias")) return ClipboardCheck;
-  if (pathname.startsWith("/mis-grupos")) return UsersRound;
-  if (pathname.startsWith("/convocatorias")) return Megaphone;
-  if (pathname.startsWith("/deportes")) return Medal;
-  if (pathname.startsWith("/grupos")) return FolderKanban;
-  if (pathname.startsWith("/usuarios")) return UserCog;
-  if (pathname.startsWith("/roles")) return ShieldCheck;
-  if (pathname.startsWith("/permisos")) return KeyRound;
-  return null;
+export function filterNavItems(items: NavItemConfig[], hasPermission: (p: string) => boolean): NavItemConfig[] {
+  return items.filter((item) => {
+    if (item.permission && !hasPermission(item.permission)) return false;
+    if (item.anyPermissions?.length && !item.anyPermissions.some(hasPermission)) return false;
+    return true;
+  });
 }
 
-export { LogOut, Settings2, UserCheck };
+export interface RouteMeta {
+  /** Título de la pestaña del navegador. */
+  title: string;
+  /** Pantalla de la que cuelga: muestra «volver» en la cabecera. */
+  parent?: { label: string; path: string };
+}
 
-export type IconComponentProps = LucideProps & { icon: LucideIcon };
+const PARTIDOS = { label: "Partidos", path: "/convocatorias" };
+
+/** Título y pantalla superior de cada ruta. El orden importa: gana la primera que coincide. */
+const ROUTES: [RegExp, RouteMeta][] = [
+  [/^\/dashboard/, { title: "Inicio" }],
+  [/^\/convocatorias\/recurrentes\/\d+\/edit/, { title: "Editar partido fijo", parent: { label: "Partidos", path: "/convocatorias?vista=fijos" } }],
+  [/^\/convocatorias\/(rapido|new|recurrentes\/new)/, { title: "Crear partido", parent: PARTIDOS }],
+  [/^\/convocatorias\/\d+\/edit/, { title: "Editar partido" }],
+  [/^\/convocatorias\/\d+/, { title: "Partido", parent: PARTIDOS }],
+  [/^\/convocatorias/, { title: "Partidos" }],
+  [/^\/votaciones/, { title: "Votación de horario", parent: { label: "Inicio", path: "/dashboard" } }],
+  [/^\/mis-asistencias/, { title: "Mis asistencias" }],
+  [/^\/mis-grupos/, { title: "Grupos" }],
+  [/^\/perfil/, { title: "Mi perfil" }],
+  [/^\/deportes/, { title: "Deportes y posiciones" }],
+  [/^\/usuarios/, { title: "Usuarios" }],
+  [/^\/roles/, { title: "Roles" }],
+  [/^\/permisos/, { title: "Permisos" }],
+];
+
+export function getRouteMeta(pathname: string): RouteMeta | undefined {
+  const meta = ROUTES.find(([re]) => re.test(pathname))?.[1];
+  const edit = pathname.match(/^(\/convocatorias\/\d+)\/edit/);
+  return meta && edit ? { ...meta, parent: { label: "Volver al partido", path: edit[1] } } : meta;
+}

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarClock, Hourglass, MapPin, Minus, Plus, Users, Vote, X, Zap } from "lucide-react";
+import { Plus, Send, Vote, X } from "lucide-react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import type { Convocatoria, Deporte, Grupo, ModoCierreVotacion, Votacion } from "@/types";
 import { getApiErrorMessage } from "@/lib/constants";
 import { toDateTimeLocalValue } from "@/lib/dateUtils";
-import { getDeporteIcon } from "@/lib/iconography";
+import { formatDia, formatDiaLargo, formatTime } from "@/lib/formatDate";
+import { sugerirTitulo } from "@/lib/tituloPartido";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,9 @@ import { useToast } from "@/components/ui/toast";
 import { SeoHead } from "@/components/SeoHead";
 import { InviteDialog } from "@/components/convocatoria/InviteDialog";
 import { VotacionShareDialog } from "@/components/votacion/VotacionShareDialog";
-import { cn } from "@/lib/utils";
+import { PresetChips, chipClass } from "@/components/ui/preset-chips";
+import { BarraEnviar, CampoDeporte, CampoLugar, CampoPlazas, CampoTexto, Pregunta } from "@/components/crear/campos";
+import { ModosCrear } from "@/components/crear/ModosCrear";
 
 const LAST_SPORT_KEY = "event:quickMatch:deporteId";
 
@@ -45,24 +48,6 @@ function at(dayOffset: number, hour: number, minute = 0): Date {
   d.setHours(hour, minute, 0, 0);
   return d;
 }
-
-/** Dentro de 2 h, redondeado al siguiente cuarto de hora. */
-function inTwoHours(): Date {
-  const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
-  d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0);
-  return d;
-}
-
-function shortWhen(d: Date): string {
-  const day = d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" });
-  const time = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false });
-  return `${day} ${time}`;
-}
-
-const chip =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9";
-const chipOn = "border-primary bg-primary text-primary-foreground shadow-sm";
-const chipOff = "border-border bg-card text-foreground hover:bg-muted";
 
 /**
  * Partido rápido: deporte, cuándo, dónde y cupo. Se publica al instante y abre el diálogo
@@ -114,7 +99,7 @@ export default function PartidoRapidoPage() {
     // Lugares usados antes por esta persona, para sugerirlos.
     api.get<Convocatoria[]>("/api/convocatorias").then(({ data }) => {
       const mine = data
-        .filter((c) => c.creadoPorId === user?.id && c.lugar)
+        .filter((c) => c.creadoPorId === user?.id && c.lugar && c.lugar !== "Por definir")
         .sort((a, b) => (b.fechaHora ?? "").localeCompare(a.fechaHora ?? ""))
         .map((c) => c.lugar!.trim());
       setLugares([...new Set(mine)].slice(0, 8));
@@ -130,15 +115,15 @@ export default function PartidoRapidoPage() {
   const fecha: Date | null = useMemo(() => {
     if (cuando === "hoy") return at(0, 20);
     if (cuando === "manana") return at(1, 20);
-    if (cuando === "en2h") return inTwoHours();
+    if (cuando === "en2h") return inHours(2);
     const d = new Date(otraFecha.length === 16 ? `${otraFecha}:00` : otraFecha);
     return Number.isNaN(d.getTime()) ? null : d;
   }, [cuando, otraFecha]);
 
   const deporte = deportes.find((d) => d.id === deporteId);
   const tituloSugerido = votar
-    ? deporte ? `${deporte.nombre} · ¿qué horario?` : "Partido"
-    : deporte && fecha ? `${deporte.nombre} · ${shortWhen(fecha)}` : "Partido";
+    ? `${deporte?.nombre ?? "Partido"}: ¿cuándo jugamos?`
+    : sugerirTitulo(deporte?.nombre, fecha);
 
   const horariosFechas = horarios.map(parseLocal);
   const horariosValidos = horariosFechas.filter((d): d is Date => !!d && d.getTime() > Date.now());
@@ -195,7 +180,7 @@ export default function PartidoRapidoPage() {
     setError("");
     if (!deporteId) return setError("Elige un deporte.");
     if (votar) return crearVotacion();
-    if (fechaError || limiteError || !fecha) return;
+    if (fechaError || limiteError || !fecha) return setError(fechaError ?? limiteError ?? "Elige fecha y hora.");
 
     setSaving(true);
     try {
@@ -215,7 +200,6 @@ export default function PartidoRapidoPage() {
       });
       localStorage.setItem(LAST_SPORT_KEY, String(deporteId));
       setCreated(data);
-      toast.success("¡Partido publicado!", "Ahora invita a tu gente.");
     } catch (err) {
       setError(getApiErrorMessage(err) || "No pudimos publicar el partido.");
     } finally {
@@ -224,7 +208,8 @@ export default function PartidoRapidoPage() {
   }
 
   async function crearVotacion() {
-    if (horariosError || cierreError || grupoError) return;
+    const aviso = horariosError ?? cierreError ?? grupoError;
+    if (aviso) return setError(aviso);
     setSaving(true);
     try {
       const { data } = await api.post<Votacion>("/api/votaciones", {
@@ -243,7 +228,7 @@ export default function PartidoRapidoPage() {
       });
       localStorage.setItem(LAST_SPORT_KEY, String(deporteId));
       setCreatedVotacion(data);
-      toast.success("¡Votación creada!", "Comparte el enlace con el grupo.");
+      toast.success("Votación creada", "Comparte el enlace con el grupo.");
     } catch (err) {
       setError(getApiErrorMessage(err) || "No pudimos crear la votación.");
     } finally {
@@ -256,350 +241,222 @@ export default function PartidoRapidoPage() {
     { label: "Mañana 19:00", date: at(1, 19) },
     { label: "Mañana 20:00", date: at(1, 20) },
     { label: "Mañana 21:00", date: at(1, 21) },
-    { label: "Pasado 20:00", date: at(2, 20) },
+    { label: `${formatDiaLargo(at(2, 20)).split(" ")[0]} 20:00`, date: at(2, 20) },
   ].filter((s) => s.date.getTime() > Date.now() + 60 * 60 * 1000 && !horarios.includes(toDateTimeLocalValue(s.date)));
 
   const cuandoOptions: { id: CuandoId; label: string; hidden?: boolean }[] = [
     { id: "hoy", label: "Hoy 20:00", hidden: !hoyDisponible },
     { id: "manana", label: "Mañana 20:00" },
-    { id: "en2h", label: "En 2 horas" },
-    { id: "otro", label: "Elegir…" },
+    { id: "en2h", label: "En 2 horas", hidden: hoyDisponible },
+    { id: "otro", label: "Otra fecha" },
+  ];
+
+  const elegirModoHora = (modo: ModoHora) => {
+    setModoHora(modo);
+    if (modo === "votar" && !grupoId && grupos.length === 1) setGrupoId(grupos[0].id);
+  };
+
+  const cierreOptions: { id: CierreId; label: string }[] = [
+    { id: "2h", label: "En 2 horas" },
+    { id: "6h", label: "En 6 horas" },
+    { id: "manana12", label: "Mañana 12:00" },
+    { id: "otro", label: "Otra fecha" },
+    ...(modoCierre === "MANUAL" ? [{ id: "yo" as const, label: "Cuando yo diga" }] : []),
   ];
 
   return (
-    <div className="page-shell mx-auto max-w-2xl px-4 sm:px-0">
-      <SeoHead title="Partido rápido" noindex canonicalPath="/convocatorias/rapido" />
-      <PageHeader
-        icon={Zap}
-        title="Partido rápido"
-        description="Cuatro datos y listo: se publica al momento, o deja que el grupo vote el horario."
-      />
+    <div className="page-shell page-shell--narrow space-y-6">
+      <SeoHead title="Crear partido" noindex canonicalPath="/convocatorias/rapido" />
+      <PageHeader title="Crear partido" />
+      <ModosCrear />
 
-      <form onSubmit={publicar} noValidate className="mt-5 space-y-6">
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold text-foreground">Deporte</legend>
-          <div className="flex flex-wrap gap-2">
-            {deportes.map((d) => {
-              const Icon = getDeporteIcon(d.nombre);
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  aria-pressed={deporteId === d.id}
-                  onClick={() => setDeporteId(d.id)}
-                  className={cn(chip, deporteId === d.id ? chipOn : chipOff)}
-                >
-                  <Icon size={15} aria-hidden /> {d.nombre}
-                </button>
-              );
-            })}
-            {deportes.length === 0 && <Spinner size="sm" />}
-          </div>
-        </fieldset>
+      <form onSubmit={publicar} noValidate className="space-y-8">
+        <CampoDeporte deportes={deportes} valor={deporteId} onChange={setDeporteId} />
 
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold text-foreground">¿Cuándo?</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="Cómo se decide la hora">
-            {([
-              ["fija", "Fijo la hora", CalendarClock],
-              ["votar", "Que vote el grupo", Vote],
-            ] as [ModoHora, string, typeof Vote][]).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={modoHora === id}
-                onClick={() => {
-                  setModoHora(id);
-                  if (id === "votar" && !grupoId && grupos.length === 1) setGrupoId(grupos[0].id);
-                }}
-                className={cn(
-                  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  modoHora === id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <Icon size={15} aria-hidden /> {label}
-              </button>
-            ))}
-          </div>
+        <Pregunta titulo="¿Cuándo?">
+          <PresetChips
+            label="Cuándo se juega"
+            activeId={votar ? "votar" : cuando}
+            className="flex-wrap"
+            options={[
+              ...cuandoOptions
+                .filter((o) => !o.hidden)
+                .map((o) => ({
+                  id: o.id as string,
+                  label: o.label,
+                  onClick: () => {
+                    elegirModoHora("fija");
+                    setCuando(o.id);
+                  },
+                })),
+              { id: "votar", label: "Que vote el grupo", onClick: () => elegirModoHora("votar") },
+            ]}
+          />
+
           {votar ? (
-            <div className="space-y-3 pt-1">
-              <p className="text-xs text-muted-foreground">
-                Propón varios horarios; cada miembro marca los que le sirven y gana el más votado.
-              </p>
-              <ul className="space-y-2">
-                {horarios.map((h, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <Input
-                      type="datetime-local"
-                      aria-label={`Horario ${i + 1}`}
-                      value={h}
-                      min={toDateTimeLocalValue(new Date())}
-                      onChange={(e) => setHorarios((hs) => hs.map((x, j) => (j === i ? e.target.value : x)))}
-                      className="h-11 flex-1 sm:max-w-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-11 w-11 shrink-0"
-                      aria-label={`Quitar horario ${i + 1}`}
-                      disabled={horarios.length <= 2}
-                      onClick={() => setHorarios((hs) => hs.filter((_, j) => j !== i))}
-                    >
-                      <X size={16} aria-hidden />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {horarios.length < MAX_HORARIOS && (
-                <div className="flex flex-wrap gap-1.5">
-                  {sugerenciasHorario.slice(0, 4).map((s) => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      onClick={() => addHorario(s.date)}
-                      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs text-foreground hover:bg-muted"
-                    >
-                      <Plus size={12} aria-hidden /> {s.label}
+            <>
+              {grupos.length === 0 ? (
+                <p role="alert" className="callout tone-warning">
+                  <span>
+                    Para votar necesitas un grupo.{" "}
+                    <Link to="/mis-grupos" className="font-semibold underline underline-offset-4">
+                      Crear uno
+                    </Link>
+                  </span>
+                </p>
+              ) : (
+                <ul className="space-y-2" aria-label="Horarios propuestos">
+                  {horarios.map((h, i) => (
+                    <li key={i} className="flex items-center gap-1">
+                      <Input
+                        type="datetime-local"
+                        aria-label={`Horario ${i + 1}`}
+                        value={h}
+                        min={toDateTimeLocalValue(new Date())}
+                        onChange={(e) => setHorarios((hs) => hs.map((x, j) => (j === i ? e.target.value : x)))}
+                        className="flex-1 sm:max-w-xs"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Quitar horario ${i + 1}`}
+                        disabled={horarios.length <= 2}
+                        onClick={() => setHorarios((hs) => hs.filter((_, j) => j !== i))}
+                      >
+                        <X aria-hidden />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {grupos.length > 0 && horarios.length < MAX_HORARIOS && (
+                <div className="flex flex-wrap gap-2">
+                  {sugerenciasHorario.slice(0, 3).map((s) => (
+                    <button key={s.label} type="button" onClick={() => addHorario(s.date)} className={chipClass(false)}>
+                      <Plus size={16} aria-hidden /> {s.label}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    onClick={() => addHorario()}
-                    className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-foreground hover:bg-muted"
-                  >
-                    <Plus size={12} aria-hidden /> Otro horario
+                  <button type="button" onClick={() => addHorario()} className={chipClass(false, "border-dashed")}>
+                    <Plus size={16} aria-hidden /> Otro
                   </button>
                 </div>
               )}
               <FieldError message={horariosError} />
-            </div>
+            </>
           ) : (
-          <>
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            {cuandoOptions.filter((o) => !o.hidden).map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                aria-pressed={cuando === o.id}
-                onClick={() => setCuando(o.id)}
-                className={cn(chip, cuando === o.id ? chipOn : chipOff)}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-          {cuando === "otro" && (
-            <Input
-              type="datetime-local"
-              aria-label="Fecha y hora del partido"
-              value={otraFecha}
-              min={toDateTimeLocalValue(new Date())}
-              onChange={(e) => setOtraFecha(e.target.value)}
-              aria-invalid={!!fechaError}
-              className="h-11 sm:max-w-xs"
-            />
-          )}
-          {fecha && !fechaError && (
-            <p className="text-xs text-muted-foreground">
-              {fecha.toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false })}
-            </p>
-          )}
-          <FieldError message={fechaError} />
-          </>
-          )}
-        </fieldset>
-
-        {votar && (
-          <fieldset className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
-            <legend className="px-1 text-sm font-semibold text-foreground">Cierre de la votación</legend>
-            <div className="space-y-2">
-              <span id="rapido-cierre-modo" className="text-xs font-medium text-muted-foreground">Al cerrar…</span>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="rapido-cierre-modo">
-                {([
-                  ["AUTOMATICO", "Se crea el partido", "Con el horario más votado. Si hay empate, eliges tú."],
-                  ["MANUAL", "Decido yo", "Ves los resultados y eliges el horario."],
-                ] as [ModoCierreVotacion, string, string][]).map(([id, label, hint]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={modoCierre === id}
-                    onClick={() => {
-                      setModoCierre(id);
-                      if (id === "AUTOMATICO" && cierre === "yo") setCierre("6h");
-                    }}
-                    className={cn(
-                      "rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      modoCierre === id ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted"
-                    )}
-                  >
-                    <span className="block text-sm font-medium text-foreground">{label}</span>
-                    <span className="block text-xs text-muted-foreground">{hint}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-2">
-              <span id="rapido-cierre-cuando" className="text-xs font-medium text-muted-foreground">Se cierra</span>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-labelledby="rapido-cierre-cuando">
-                {([
-                  ["2h", "En 2 horas"],
-                  ["6h", "En 6 horas"],
-                  ["manana12", "Mañana 12:00"],
-                  ["otro", "Elegir…"],
-                  ...(modoCierre === "MANUAL" ? [["yo", "Cuando yo diga"]] : []),
-                ] as [CierreId, string][]).map(([id, label]) => (
-                  <button key={id} type="button" aria-pressed={cierre === id} onClick={() => setCierre(id)} className={cn(chip, cierre === id ? chipOn : chipOff)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {cierre === "otro" && (
+            <>
+              {cuando === "otro" && (
                 <Input
                   type="datetime-local"
-                  aria-label="Cierre de la votación"
-                  value={otroCierre}
+                  aria-label="Fecha y hora del partido"
+                  value={otraFecha}
                   min={toDateTimeLocalValue(new Date())}
-                  onChange={(e) => setOtroCierre(e.target.value)}
-                  className="h-11 sm:max-w-xs"
+                  onChange={(e) => setOtraFecha(e.target.value)}
+                  aria-invalid={!!fechaError}
+                  className="sm:max-w-xs"
                 />
               )}
-              {cierreFecha && !cierreError && (
-                <p className="text-xs text-muted-foreground">
-                  Cierra el {cierreFecha.toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false })}
+              {fecha && !fechaError && (
+                <p className="text-sm text-muted-foreground">
+                  {formatDiaLargo(fecha)}, {formatTime(fecha)}
                 </p>
               )}
-              <FieldError message={cierreError} />
-            </div>
-          </fieldset>
-        )}
-
-        <div className="space-y-2">
-          <label htmlFor="rapido-lugar" className="text-sm font-semibold text-foreground">
-            ¿Dónde? <span className="font-normal text-muted-foreground">(opcional)</span>
-          </label>
-          <div className="relative">
-            <MapPin size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="rapido-lugar"
-              list="rapido-lugares"
-              autoComplete="off"
-              maxLength={200}
-              placeholder="Ej: Cancha del parque"
-              value={lugar}
-              onChange={(e) => setLugar(e.target.value)}
-              className="h-11 pl-9"
-            />
-            <datalist id="rapido-lugares">
-              {lugares.map((l) => <option key={l} value={l} />)}
-            </datalist>
-          </div>
-          {lugares.length > 0 && !lugar && (
-            <div className="flex flex-wrap gap-1.5">
-              {lugares.slice(0, 3).map((l) => (
-                <button key={l} type="button" onClick={() => setLugar(l)} className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs text-foreground hover:bg-muted">
-                  {l}
-                </button>
-              ))}
-            </div>
+              <FieldError message={fechaError} />
+            </>
           )}
-        </div>
+        </Pregunta>
 
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div className="space-y-2">
-            <span id="rapido-cupo-label" className="text-sm font-semibold text-foreground">Plazas</span>
-            <div className="flex items-center gap-2" role="group" aria-labelledby="rapido-cupo-label">
-              <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label="Una plaza menos" onClick={() => setCupo((c) => Math.max(0, c - 1))}>
-                <Minus size={16} aria-hidden />
-              </Button>
-              <output aria-live="polite" className="min-w-16 text-center text-lg font-bold tabular-nums">
-                {cupo === 0 ? "Sin límite" : cupo}
-              </output>
-              <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label="Una plaza más" onClick={() => setCupo((c) => Math.min(99, c + 1))}>
-                <Plus size={16} aria-hidden />
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">Si se llena, los siguientes quedan en lista de espera.</p>
-          </div>
-
-          <fieldset className="space-y-2">
-            <legend className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <Hourglass size={14} aria-hidden /> Confirmar hasta
-            </legend>
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                ["none", "Sin límite"],
-                ["1", "1 h antes"],
-                ["3", "3 h antes"],
-              ] as [LimiteId, string][]).map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={limite === id} onClick={() => setLimite(id)} className={cn(chip, "px-2", limite === id ? chipOn : chipOff)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <FieldError message={limiteError} />
-          </fieldset>
-        </div>
-
-        {votar && grupos.length === 0 && (
-          <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground">
-            Para votar el horario necesitas un grupo.{" "}
-            <Link to="/mis-grupos" className="font-medium text-primary underline-offset-2 hover:underline">Crea uno en Mis grupos</Link>.
-          </p>
+        {votar && grupos.length > 0 && (
+          <Pregunta titulo="¿Cuándo termina la votación?">
+            <PresetChips
+              label="Cierre de la votación"
+              activeId={cierre}
+              options={cierreOptions.map((o) => ({ ...o, onClick: () => setCierre(o.id) }))}
+            />
+            {cierre === "otro" && (
+              <Input
+                type="datetime-local"
+                aria-label="Cierre de la votación"
+                value={otroCierre}
+                min={toDateTimeLocalValue(new Date())}
+                onChange={(e) => setOtroCierre(e.target.value)}
+                className="sm:max-w-xs"
+              />
+            )}
+            {cierreFecha && !cierreError && (
+              <p className="text-sm text-muted-foreground">
+                Termina: {formatDia(cierreFecha)}, {formatTime(cierreFecha)}
+              </p>
+            )}
+            <FieldError message={cierreError} />
+            <PresetChips
+              label="Qué pasa al terminar"
+              activeId={modoCierre}
+              options={[
+                {
+                  id: "AUTOMATICO",
+                  label: "Gana el más votado",
+                  onClick: () => {
+                    setModoCierre("AUTOMATICO");
+                    if (cierre === "yo") setCierre("6h");
+                  },
+                },
+                { id: "MANUAL", label: "Elijo yo", onClick: () => setModoCierre("MANUAL") },
+              ]}
+            />
+          </Pregunta>
         )}
+
+        <CampoLugar valor={lugar} onChange={setLugar} sugerencias={lugares} />
+        <CampoPlazas valor={cupo} onChange={setCupo} />
 
         {grupos.length > 0 && (
-          <div className="space-y-2">
-            <label htmlFor="rapido-grupo" className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <Users size={14} aria-hidden /> Grupo{" "}
-              {!votar && <span className="font-normal text-muted-foreground">(opcional)</span>}
-            </label>
+          <Pregunta titulo={votar ? "¿Qué grupo vota?" : "¿Quién puede ir?"}>
             <select
-              id="rapido-grupo"
+              aria-label={votar ? "Grupo que vota" : "Quién puede ir"}
               value={grupoId ?? ""}
               onChange={(e) => setGrupoId(e.target.value ? Number(e.target.value) : null)}
-              className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+              className="select-native h-11 w-full rounded-md border border-input pl-3 text-base"
             >
-              <option value="">{votar ? "Elige el grupo que votará" : "Abierto a cualquiera con el enlace"}</option>
-              {grupos.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+              <option value="">{votar ? "Elige un grupo" : "Cualquiera"}</option>
+              {grupos.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {votar ? g.nombre : `Solo el grupo ${g.nombre}`}
+                </option>
+              ))}
             </select>
             {votar && <FieldError message={grupoError} />}
-            <p className="text-xs text-muted-foreground">
-              {votar
-                ? "Los miembros votan desde la app; también puedes compartir un enlace para votar sin cuenta."
-                : grupoId
-                ? "Lo verán los miembros del grupo, y quien se registre desde tu enlace entrará al grupo."
-                : "Solo lo verá quien reciba el enlace o lo encuentre en la lista de partidos abiertos."}
-            </p>
-          </div>
+          </Pregunta>
         )}
 
-        <details className="rounded-lg border border-border bg-muted/20 px-4 py-3 text-sm">
-          <summary className="cursor-pointer font-medium text-foreground">Nombre del partido</summary>
-          <Input
-            aria-label="Nombre del partido"
-            className="mt-3 h-11"
-            maxLength={150}
-            placeholder={tituloSugerido}
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-          />
+        <details className="group rounded-lg border border-border bg-card">
+          <summary className="flex min-h-13 cursor-pointer items-center px-4 font-semibold">Más opciones</summary>
+          <div className="space-y-6 border-t border-border p-4">
+            <Pregunta titulo="¿Hasta cuándo se confirma?">
+              <PresetChips
+                label="Cierre de confirmaciones"
+                activeId={limite}
+                options={[
+                  { id: "none", label: "Hasta que empiece", onClick: () => setLimite("none") },
+                  { id: "1", label: "1 h antes", onClick: () => setLimite("1") },
+                  { id: "3", label: "3 h antes", onClick: () => setLimite("3") },
+                ]}
+              />
+              <FieldError message={limiteError} />
+            </Pregunta>
+            <CampoTexto id="rapido-titulo" label="Nombre del partido" opcional>
+              <Input id="rapido-titulo" maxLength={150} placeholder={tituloSugerido} value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+            </CampoTexto>
+          </div>
         </details>
 
-        {error && (
-          <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-
-        <div className="sticky bottom-[calc(var(--tabbar-height,0px)+env(safe-area-inset-bottom)+0.5rem)] z-10 lg:static">
-          <Button type="submit" className="h-12 w-full text-base shadow-lg lg:shadow-none" disabled={saving || !deporteId || (votar && grupos.length === 0)}>
-            {saving ? <Spinner size="sm" /> : votar ? <Vote size={18} aria-hidden /> : <Zap size={18} aria-hidden />}
+        <BarraEnviar error={error}>
+          <Button type="submit" size="lg" disabled={saving || !deporteId || (votar && grupos.length === 0)}>
+            {saving ? <Spinner /> : votar ? <Vote aria-hidden /> : <Send aria-hidden />}
             {votar ? "Crear votación" : "Publicar e invitar"}
           </Button>
-        </div>
+        </BarraEnviar>
       </form>
 
       {createdVotacion?.token && (
@@ -611,7 +468,7 @@ export default function PartidoRapidoPage() {
           token={createdVotacion.token}
           titulo={createdVotacion.titulo}
           grupoNombre={createdVotacion.grupoNombre}
-          intro="¡Votación creada! Los miembros del grupo ya pueden votar en la app. Comparte también el enlace en el chat."
+          intro="El grupo ya puede votar en la app. Comparte también el enlace en el chat."
         />
       )}
 
@@ -623,7 +480,7 @@ export default function PartidoRapidoPage() {
           }}
           convocatoriaId={created.id}
           titulo={created.titulo}
-          intro="¡Partido publicado! Comparte el enlace por WhatsApp o enseña el QR. Pueden apuntarse sin cuenta."
+          intro="Tu partido ya está publicado. Comparte el enlace o enseña el QR; no hace falta cuenta para apuntarse."
         />
       )}
     </div>

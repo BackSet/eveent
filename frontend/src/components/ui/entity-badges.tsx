@@ -1,54 +1,35 @@
+import { CalendarX, CheckCircle2, CirclePlay, Hourglass, Pencil, Repeat, XCircle, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { CONVOCATORIA_ESTADO_COLORS, ESTADO_COLORS, ESTADO_LABELS } from "@/lib/constants";
+import { CONVOCATORIA_ESTADO_COLORS, ESTADO_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { formatEventProximity, type ConvocatoriaScheduleLike } from "@/lib/convocatoriaList";
 import { isBorradorConFechaPasada, type BorradorSchedule } from "@/lib/convocatoriaDraft";
-import { Clock, Hourglass, Repeat } from "lucide-react";
 import { deadlineCountdown } from "@/lib/invite";
 
-const badgeXs =
-  "inline-flex items-center whitespace-nowrap shrink-0 text-xs px-1.5 py-0.5 uppercase tracking-wide font-bold rounded-md";
+const ESTADO_ICONS: Record<string, LucideIcon> = {
+  BORRADOR: Pencil,
+  ABIERTA: CheckCircle2,
+  EN_PROGRESO: CirclePlay,
+  FINALIZADA: CheckCircle2,
+  CANCELADA: XCircle,
+};
 
-export function ConvocatoriaEstadoBadge({
-  estado,
-  className,
-}: {
-  estado: string;
-  className?: string;
-}) {
+/** Estado con icono y palabra: el color nunca va solo. */
+export function ConvocatoriaEstadoBadge({ estado, className }: { estado: string; className?: string }) {
+  const Icon = ESTADO_ICONS[estado];
   return (
-    <Badge
-      variant={CONVOCATORIA_ESTADO_COLORS[estado] || "default"}
-      className={cn(badgeXs, className)}
-    >
+    <Badge variant={CONVOCATORIA_ESTADO_COLORS[estado] || "secondary"} className={className}>
+      {Icon && <Icon aria-hidden />}
       {ESTADO_LABELS[estado] || estado}
     </Badge>
   );
 }
 
-export function AsistenciaEstadoBadge({
-  estado,
-  className,
-}: {
-  estado: string;
-  className?: string;
-}) {
-  return (
-    <Badge
-      variant={ESTADO_COLORS[estado] || "default"}
-      className={cn(badgeXs, className)}
-    >
-      {ESTADO_LABELS[estado] || estado}
-    </Badge>
-  );
-}
-
-/** Estado + indicador de vencimiento en una sola línea (evita dos pills apilados). */
+/** Lo que conviene saber del partido: estado, si es fijo y cuándo cierran las confirmaciones. */
 export function ConvocatoriaEstadoCell({
   conv,
   recurrente,
+  ocultarAbierto,
   className,
-  align = "start",
 }: {
   conv: BorradorSchedule & {
     estado: string;
@@ -56,145 +37,48 @@ export function ConvocatoriaEstadoCell({
     fechaLimiteInscripcion?: string | null;
   };
   recurrente?: boolean;
+  /** «Abierto» es lo normal en una lista de próximos: no hace falta repetirlo. */
+  ocultarAbierto?: boolean;
   className?: string;
-  align?: "start" | "end";
 }) {
   const vencido = conv.estado === "BORRADOR" && isBorradorConFechaPasada(conv);
+  const abierta = conv.estado === "ABIERTA";
+  const cierre = abierta && !conv.inscripcionCerrada ? deadlineCountdown(conv.fechaLimiteInscripcion) : null;
+  const cerrada = abierta && conv.inscripcionCerrada;
+  if (abierta && ocultarAbierto && !cierre && !cerrada && !recurrente) return null;
 
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center gap-1 min-w-0 max-w-full",
-        align === "end" ? "justify-end" : "justify-start",
-        className
-      )}
-    >
-      {recurrente && (
-        <Badge variant="info" className="text-xs px-1 py-0 uppercase whitespace-nowrap shrink-0">
-          <Repeat size={8} className="mr-0.5 inline" />
-          Rec.
+    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
+      {!(abierta && ocultarAbierto) && <ConvocatoriaEstadoBadge estado={conv.estado} />}
+      {vencido && (
+        <Badge variant="warning">
+          <CalendarX aria-hidden /> La fecha ya pasó
         </Badge>
       )}
-      {vencido ? (
-        <span
-          className={cn(
-            badgeXs,
-            "normal-case tracking-normal gap-1 border border-warning/30 bg-warning/10 text-warning"
-          )}
-          title="La fecha del evento ya pasó; edita o elimina este borrador"
-        >
-          <Clock size={10} className="shrink-0 opacity-80" aria-hidden />
-          <span className="font-bold uppercase text-xs text-muted-foreground">Borrador</span>
-          <span className="text-muted-foreground/60 font-normal">·</span>
-          <span className="font-semibold">Vencido</span>
-        </span>
-      ) : (
-        <ConvocatoriaEstadoBadge estado={conv.estado} />
+      {cerrada && (
+        <Badge variant="secondary">
+          <Hourglass aria-hidden /> Confirmaciones cerradas
+        </Badge>
       )}
-      {conv.estado === "ABIERTA" && <DeadlinePill conv={conv} />}
+      {cierre && (
+        <Badge variant="warning">
+          <Hourglass aria-hidden /> {cierre}
+        </Badge>
+      )}
+      {recurrente && (
+        <Badge variant="secondary">
+          <Repeat aria-hidden /> Partido fijo
+        </Badge>
+      )}
     </div>
   );
 }
 
-/** "Cierra en 3 h" (o "Confirmaciones cerradas") para convocatorias abiertas con fecha límite. */
-function DeadlinePill({ conv }: { conv: { inscripcionCerrada?: boolean; fechaLimiteInscripcion?: string | null } }) {
-  if (conv.inscripcionCerrada) {
-    return (
-      <span className={cn(badgeXs, "normal-case tracking-normal gap-1 border border-border bg-muted text-muted-foreground")}>
-        <Hourglass size={10} aria-hidden /> Confirmaciones cerradas
-      </span>
-    );
-  }
-  const text = deadlineCountdown(conv.fechaLimiteInscripcion);
-  if (!text) return null;
+export function RecurrenteEstadoBadge({ activo, className }: { activo: boolean; className?: string }) {
   return (
-    <span className={cn(badgeXs, "normal-case tracking-normal gap-1 border border-warning/30 bg-warning/10 text-warning")}>
-      <Hourglass size={10} aria-hidden /> {text}
-    </span>
-  );
-}
-
-export function EventProximityPill({
-  schedule,
-  className,
-}: {
-  schedule: ConvocatoriaScheduleLike;
-  className?: string;
-}) {
-  const text = formatEventProximity(schedule);
-  if (!text) return null;
-  return (
-    <span
-      className={cn(
-        "text-xs font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-primary/25 bg-primary/10 text-primary",
-        className
-      )}
-    >
-      {text}
-    </span>
-  );
-}
-
-export function RecurrenteEstadoBadge({
-  activo,
-  className,
-}: {
-  activo: boolean;
-  className?: string;
-}) {
-  return (
-    <Badge
-      variant={activo ? "success" : "secondary"}
-      className={cn(badgeXs, className)}
-    >
-      {activo ? "Activa" : "Borrador"}
+    <Badge variant={activo ? "success" : "secondary"} className={className}>
+      {activo ? <CheckCircle2 aria-hidden /> : <Hourglass aria-hidden />}
+      {activo ? "Activo" : "En pausa"}
     </Badge>
-  );
-}
-
-export function TipoInvitacionPill({
-  tipo,
-  grupoNombre,
-  className,
-}: {
-  tipo?: string;
-  grupoNombre?: string | null;
-  className?: string;
-}) {
-  if (!tipo) return null;
-  const label =
-    tipo === "GRUPO"
-      ? grupoNombre
-        ? `Grupo: ${grupoNombre}`
-        : "Solo grupo"
-      : tipo === "MANUAL"
-        ? "Invitados"
-        : "Abierta";
-  return (
-    <span
-      className={cn(
-        "text-xs font-semibold text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded border border-border",
-        className
-      )}
-      title={label}
-    >
-      {label}
-    </span>
-  );
-}
-
-export function CupoLabel({
-  cupoMaximo,
-  className,
-}: {
-  cupoMaximo?: number | null;
-  className?: string;
-}) {
-  const text =
-    cupoMaximo != null && cupoMaximo > 0 ? `Máx. ${cupoMaximo}` : "Sin límite";
-  return (
-    <span className={cn("text-xs font-semibold text-foreground", className)}>
-      {text}
-    </span>
   );
 }

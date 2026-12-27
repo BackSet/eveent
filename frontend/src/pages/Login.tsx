@@ -9,12 +9,12 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
-import { useConfirm } from "@/components/ui/confirm-dialog";
 import { SeoHead } from "@/components/SeoHead";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleSignInButton, GOOGLE_CLIENT_ID } from "@/components/auth/GoogleSignInButton";
 import { PlayerProfileFields, type SelectedPosition } from "@/components/auth/PlayerProfileFields";
 import { cn } from "@/lib/utils";
+import { APP_NAME } from "@/lib/brand";
 import { takePendingInvite } from "@/lib/invite";
 
 type Mode = "login" | "register";
@@ -49,7 +49,6 @@ export default function Login() {
   const { login, loginWithGoogle, register, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
-  const confirm = useConfirm();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const from = navState?.from;
@@ -105,7 +104,7 @@ export default function Login() {
     try {
       const user = await loginWithGoogle(credential);
       if (user.perfilCompleto === false) {
-        toast.success("¡Cuenta creada con Google!", "Elige tu usuario y dorsal para terminar.");
+        toast.success("Cuenta creada", "Elige tu usuario y dorsal para terminar.");
       } else {
         toast.success("Sesión iniciada", `Hola de nuevo, ${user.nombre.split(" ")[0]}.`);
       }
@@ -129,7 +128,7 @@ export default function Login() {
           password: password ? null : "Ingresa tu contraseña.",
         })) return;
         await login(email, password);
-        toast.success("Sesión iniciada", "Bienvenido de vuelta.");
+        toast.success("Sesión iniciada", "Qué bueno verte.");
         return;
       }
 
@@ -162,10 +161,10 @@ export default function Login() {
         registerAsOrganizador
       );
       toast.success(
-        "¡Cuenta creada!",
+        "Cuenta creada",
         registerAsOrganizador
-          ? `Bienvenido, ${nombre.split(" ")[0]}. Ya puedes crear convocatorias y grupos.`
-          : `Bienvenido a Event, ${nombre.split(" ")[0]}.`
+          ? `Hola, ${nombre.split(" ")[0]}. Ya puedes crear partidos y grupos.`
+          : `Te damos la bienvenida a ${APP_NAME}, ${nombre.split(" ")[0]}.`
       );
     } catch (err: unknown) {
       const msg =
@@ -175,28 +174,18 @@ export default function Login() {
     }
   }
 
-  const handleBackToStep1 = async () => {
-    const hasStep2Data = username.trim() || numeroCamiseta.trim() || selectedPositions.length > 0;
-    if (hasStep2Data) {
-      const ok = await confirm({
-        title: "Volver al paso anterior",
-        description: "Conservaremos lo que escribiste, pero podrás revisar tus datos de acceso. ¿Continuar?",
-        confirmLabel: "Volver",
-        variant: "warning",
-      });
-      if (!ok) return;
-    }
+  const handleBackToStep1 = () => {
     setStep(1);
     resetMessages();
   };
 
   const busy = isLoading || googleLoading;
-  const title = !isRegister ? "Inicia sesión" : step === 1 ? "Crea tu cuenta" : registerAsOrganizador ? "Tu cuenta de organizador" : "Tu ficha de jugador";
+  const title = !isRegister ? "Inicia sesión" : step === 1 ? "Crea tu cuenta" : "Tu ficha";
   const subtitle = !isRegister
-    ? "Accede para ver tus convocatorias y confirmar asistencia."
+    ? "Mira tus partidos y di si vas."
     : step === 1
-      ? "Paso 1 de 2 · Datos de acceso"
-      : "Paso 2 de 2 · Cómo te verán en los partidos";
+      ? "Paso 1 de 2: cómo entras"
+      : "Paso 2 de 2: cómo te ven en los partidos";
   const submitLabel = !isRegister ? "Iniciar sesión" : step === 1 ? "Continuar" : "Crear cuenta";
 
   return (
@@ -208,7 +197,7 @@ export default function Login() {
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="text-2xl font-bold tracking-tight text-foreground outline-none"
+            className="titulo-pagina outline-none"
           >
             {title}
           </h1>
@@ -222,22 +211,22 @@ export default function Login() {
         </header>
 
             {invite && !formError && (
-              <div role="status" className="flex gap-2.5 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-foreground">
-                <Megaphone size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+              <div role="status" className="callout tone-info">
+                <Megaphone size={18} className="callout-icon" aria-hidden />
                 <span>
-                  {isRegister ? "Crea tu cuenta" : "Inicia sesión"} y vuelves a <strong>«{invite.titulo}»</strong> para confirmar.
+                  {isRegister ? "Crea tu cuenta" : "Inicia sesión"} y vuelves a <strong>{invite.titulo}</strong> para confirmar.
                   {invite.grupoNombre && (
                     <span className="block text-muted-foreground">
                       {invite.unionDirecta
-                        ? `Te unirás al grupo «${invite.grupoNombre}» para sus próximas convocatorias.`
-                        : `Podrás pedir unirte al grupo «${invite.grupoNombre}».`}
+                        ? `Entras también al grupo ${invite.grupoNombre}.`
+                        : `Podrás pedir entrar al grupo ${invite.grupoNombre}.`}
                     </span>
                   )}
                 </span>
               </div>
             )}
 
-        <div className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="space-y-5 rounded-lg border border-border bg-card p-5 sm:p-6">
           {step === 1 && GOOGLE_CLIENT_ID && (
             <>
               <GoogleSignInButton
@@ -250,7 +239,7 @@ export default function Login() {
                   <Spinner size="sm" /> Verificando tu cuenta de Google…
                 </p>
               )}
-              <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 <span className="h-px flex-1 bg-border" />
                 o con tu correo
                 <span className="h-px flex-1 bg-border" />
@@ -261,11 +250,11 @@ export default function Login() {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {isRegister && step === 1 && (
               <fieldset className="space-y-2">
-                <legend className={labelClass}>Tipo de cuenta</legend>
+                <legend className={labelClass}>¿Qué quieres hacer?</legend>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: false, label: "Jugador", icon: Volleyball, text: "Confirmo asistencia" },
-                    { id: true, label: "Organizador", icon: Megaphone, text: "Creo convocatorias" },
+                    { id: false, label: "Jugar", icon: Volleyball, text: "Me apunto a partidos" },
+                    { id: true, label: "Organizar", icon: Megaphone, text: "Creo los partidos" },
                   ].map((opt) => {
                     const active = registerAsOrganizador === opt.id;
                     const Icon = opt.icon;
@@ -274,7 +263,7 @@ export default function Login() {
                         key={opt.label}
                         className={cn(
                           "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                          active ? "border-primary bg-primary/5" : "border-border hover:bg-secondary/60"
+                          active ? "border-primary-text bg-primary-soft" : "border-border hover:bg-secondary"
                         )}
                       >
                         <input
@@ -287,10 +276,10 @@ export default function Login() {
                             if (opt.id) setSelectedPositions([]);
                           }}
                         />
-                        <Icon size={18} className={active ? "text-primary" : "text-muted-foreground"} aria-hidden />
+                        <Icon size={18} className={active ? "text-primary-text" : "text-muted-foreground"} aria-hidden />
                         <span>
                           <span className="block text-sm font-semibold text-foreground">{opt.label}</span>
-                          <span className="block text-xs text-muted-foreground">{opt.text}</span>
+                          <span className="block text-sm text-muted-foreground">{opt.text}</span>
                         </span>
                       </label>
                     );
@@ -372,7 +361,7 @@ export default function Login() {
                     placeholder={isRegister ? "Mínimo 6 caracteres" : "Tu contraseña"}
                   />
                   {isRegister && !fieldErrors.password && (
-                    <p id="login-password-hint" className="text-xs text-muted-foreground">Usa al menos 6 caracteres.</p>
+                    <p id="login-password-hint" className="text-sm text-muted-foreground">Usa al menos 6 caracteres.</p>
                   )}
                   {fieldErrors.password && <FieldMessage id="login-password-error" message={fieldErrors.password} />}
                 </div>
@@ -380,11 +369,11 @@ export default function Login() {
             )}
 
             {isRegister && step === 2 && (
-              <div className="animate-fadeIn space-y-4">
+              <div className="space-y-4">
                 {registerAsOrganizador && (
-                  <p className="flex gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
-                    <Megaphone size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden />
-                    Como organizador podrás publicar convocatorias, gestionar grupos y coordinar asistencias.
+                  <p className="callout tone-info">
+                    <Megaphone size={16} className="callout-icon" aria-hidden />
+                    Podrás crear partidos, votaciones y grupos.
                   </p>
                 )}
                 <PlayerProfileFields
@@ -401,27 +390,27 @@ export default function Login() {
             )}
 
             {sessionExpired && !formError && !isRegister && (
-              <div role="status" className="flex gap-2.5 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
-                <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+              <div role="status" className="callout tone-warning">
+                <ShieldAlert size={18} className="callout-icon" aria-hidden />
                 <span>Tu sesión expiró. Vuelve a iniciar sesión para continuar donde estabas.</span>
               </div>
             )}
 
             {formError && (
-              <div role="alert" className="flex gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                <ShieldAlert size={18} className="mt-0.5 shrink-0" aria-hidden />
+              <div role="alert" className="callout tone-danger">
+                <ShieldAlert size={18} className="callout-icon" aria-hidden />
                 <span>{formError}</span>
               </div>
             )}
 
             <div className="flex gap-2 pt-1">
               {isRegister && step === 2 && (
-                <Button type="button" variant="outline" onClick={handleBackToStep1} className="h-11 gap-1.5 px-4">
+                <Button type="button" size="lg" variant="outline" onClick={handleBackToStep1}>
                   <ArrowLeft size={16} aria-hidden />
                   Atrás
                 </Button>
               )}
-              <Button type="submit" disabled={busy} className="h-11 flex-1 gap-2 text-sm font-semibold">
+              <Button type="submit" size="lg" disabled={busy} className="flex-1">
                 {isLoading && <Spinner size="sm" />}
                 {submitLabel}
                 {!isLoading && step === 1 && <ArrowRight size={16} aria-hidden />}
@@ -438,7 +427,7 @@ export default function Login() {
               onClick={() => switchMode(isRegister ? "login" : "register")}
               className="font-semibold text-foreground underline-offset-4 hover:underline"
             >
-              {isRegister ? "Inicia sesión" : "Regístrate gratis"}
+              {isRegister ? "Inicia sesión" : "Crea una"}
             </button>
           </p>
           {!isRegister && (
@@ -449,7 +438,7 @@ export default function Login() {
                 onClick={() => switchMode("register", true)}
                 className="font-semibold text-foreground underline-offset-4 hover:underline"
               >
-                Crea una cuenta de organizador
+                Crea una cuenta para organizar
               </button>
             </p>
           )}
@@ -461,7 +450,7 @@ export default function Login() {
 
 function FieldMessage({ id, message }: { id: string; message: string }) {
   return (
-    <p id={id} className="text-xs font-medium text-destructive">
+    <p id={id} className="text-sm font-medium text-destructive">
       {message}
     </p>
   );

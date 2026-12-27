@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { AtSign, Check, Hash, Shuffle, Star, X } from "lucide-react";
+import { AtSign, Hash, Shuffle } from "lucide-react";
 import api from "@/services/api";
 import { logError } from "@/lib/utils";
+import { chipClass } from "@/components/ui/preset-chips";
 import { Input } from "@/components/ui/input";
 import { InlineListSkeleton } from "@/components/ui/page-skeletons";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ interface PlayerProfileFieldsProps {
 }
 
 const fieldLabel = "text-sm font-medium text-foreground";
-const hintText = "text-xs text-muted-foreground";
+const hintText = "text-sm text-muted-foreground";
 
 /**
  * Datos de ficha deportiva: usuario, dorsal y posiciones por deporte.
@@ -135,14 +136,14 @@ export function PlayerProfileFields({
               aria-invalid={errors.username ? true : undefined}
               aria-describedby={errors.username ? "profile-username-hint profile-username-error" : "profile-username-hint"}
               className="pl-9"
-              placeholder="messi10"
+              placeholder="ana.perez"
             />
           </div>
           <p id="profile-username-hint" className={hintText}>
             Letras, números, punto, guion o guion bajo.
           </p>
           {errors.username && (
-            <p id="profile-username-error" className="text-xs font-medium text-destructive">
+            <p id="profile-username-error" className="text-sm font-medium text-destructive">
               {errors.username}
             </p>
           )}
@@ -175,13 +176,13 @@ export function PlayerProfileFields({
             <button
               type="button"
               onClick={() => onNumeroCamisetaChange(String(Math.floor(Math.random() * 99) + 1))}
-              className="inline-flex items-center gap-1 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-8 items-center gap-1 rounded-sm text-sm font-semibold text-primary-text hover:underline"
             >
               <Shuffle size={12} aria-hidden /> Aleatorio
             </button>
           )}
           {errors.numeroCamiseta && (
-            <p id="profile-dorsal-error" className="text-xs font-medium text-destructive">
+            <p id="profile-dorsal-error" className="text-sm font-medium text-destructive">
               {errors.numeroCamiseta}
             </p>
           )}
@@ -189,12 +190,12 @@ export function PlayerProfileFields({
       </div>
 
       {!organizer && (
-        <fieldset className="space-y-3 rounded-lg border border-border p-4">
-          <legend className="px-1 text-sm font-medium text-foreground">
-            Posiciones <span className="font-normal text-muted-foreground">(opcional)</span>
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium text-foreground">
+            ¿De qué juegas? <span className="font-normal text-muted-foreground">(opcional)</span>
           </legend>
           <p className={hintText}>
-            El orden importa: la primera que marques en cada deporte será tu posición principal.
+            Toca de qué juegas, empezando por tu favorita.
           </p>
 
           {loadingSports ? (
@@ -212,12 +213,7 @@ export function PlayerProfileFields({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSelectedDeporteId(d.id)}
-                      className={cn(
-                        "min-h-9 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-background text-foreground hover:bg-secondary"
-                      )}
+                      className={chipClass(active)}
                     >
                       {d.nombre}
                     </button>
@@ -231,26 +227,22 @@ export function PlayerProfileFields({
                 ) : posiciones.length === 0 ? (
                   <p className={hintText}>Sin posiciones para {activeSport.nombre}.</p>
                 ) : (
-                  <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" role="group" aria-label={`Posiciones de ${activeSport.nombre}`}>
+                  <div className="flex max-h-60 flex-wrap gap-2 overflow-y-auto p-0.5" role="group" aria-label={`Posiciones de ${activeSport.nombre}`}>
                     {[...posiciones]
                       .sort((a, b) => a.nombre.localeCompare(b.nombre))
                       .map((pos) => {
-                        const isSelected = selectedPositions.some((p) => p.id === pos.id);
+                        const orden =
+                          selectedPositions.filter((p) => p.deporteNombre === activeSport.nombre).findIndex((p) => p.id === pos.id) + 1;
                         return (
                           <button
                             key={pos.id}
                             type="button"
-                            aria-pressed={isSelected}
+                            aria-pressed={orden > 0}
                             onClick={() => togglePosition(pos)}
-                            className={cn(
-                              "flex min-h-10 items-center justify-between gap-2 rounded-md border px-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                              isSelected
-                                ? "border-primary bg-primary/10 font-semibold text-foreground"
-                                : "border-border bg-background text-foreground hover:bg-secondary"
-                            )}
+                            className={chipClass(orden > 0)}
                           >
-                            <span className="truncate">{pos.nombre}</span>
-                            {isSelected && <Check size={14} className="shrink-0 text-primary" aria-hidden />}
+                            {orden > 0 && <span className="marcador">{orden}</span>}
+                            {pos.nombre}
                           </button>
                         );
                       })}
@@ -259,35 +251,10 @@ export function PlayerProfileFields({
             </>
           )}
 
-          {selectedPositions.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label="Posiciones elegidas">
-              {selectedPositions.map((pos) => {
-                const sameSport = selectedPositions.filter((p) => p.deporteNombre === pos.deporteNombre);
-                const rank = sameSport.findIndex((p) => p.id === pos.id) + 1;
-                return (
-                  <li
-                    key={pos.id}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1 text-xs",
-                      rank === 1 ? "border-primary/40 bg-primary/10 font-semibold" : "border-border bg-background"
-                    )}
-                  >
-                    {rank === 1 ? <Star size={12} className="text-primary" aria-label="Principal" /> : <span>{rank}ª</span>}
-                    <span>
-                      {pos.nombre} · {pos.deporteNombre}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onSelectedPositionsChange(selectedPositions.filter((p) => p.id !== pos.id))}
-                      className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
-                      aria-label={`Quitar ${pos.nombre}`}
-                    >
-                      <X size={12} aria-hidden />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+          {selectedPositions.some((p) => p.deporteNombre !== activeSport?.nombre) && (
+            <p className={hintText}>
+              También elegiste: {selectedPositions.filter((p) => p.deporteNombre !== activeSport?.nombre).map((p) => `${p.nombre} (${p.deporteNombre})`).join(", ")}.
+            </p>
           )}
         </fieldset>
       )}

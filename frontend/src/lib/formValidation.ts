@@ -48,14 +48,14 @@ export function validateInscripcionDeadline(
   const limite = new Date(fechaLimite.length === 16 ? fechaLimite + ":00" : fechaLimite);
   const evento = new Date(fechaEvento.length === 16 ? fechaEvento + ":00" : fechaEvento);
 
-  if (Number.isNaN(limite.getTime())) return "Fecha límite de inscripción no válida.";
+  if (Number.isNaN(limite.getTime())) return "Esa fecha no es válida.";
   if (Number.isNaN(evento.getTime())) return null;
 
   if (limite <= now) {
-    return "El cierre de inscripciones debe ser en el futuro.";
+    return "La fecha de cierre ya pasó.";
   }
   if (limite >= evento) {
-    return "El cierre de inscripciones debe ser anterior al inicio del evento.";
+    return "Tiene que cerrar antes de que empiece el partido.";
   }
   return null;
 }

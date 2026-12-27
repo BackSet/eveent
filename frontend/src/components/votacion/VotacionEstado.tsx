@@ -1,36 +1,36 @@
 import { CheckCircle2, Clock, Hourglass, XCircle } from "lucide-react";
 import type { Votacion } from "@/types";
+import { Badge } from "@/components/ui/badge";
 import { deadlineCountdown } from "@/lib/invite";
 
-/** Píldora con el estado de la votación (y cuenta atrás si sigue abierta). */
+/** Estado de la votación, con la cuenta atrás si sigue abierta. */
 export function VotacionEstado({ votacion }: { votacion: Votacion }) {
   if (votacion.estado === "ABIERTA") {
-    const countdown = deadlineCountdown(votacion.cierraEn);
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-        <Clock size={12} aria-hidden />
-        {votacion.cierraEn ? countdown ?? "Cerrando…" : "Abierta"}
-      </span>
+      <Badge variant="info">
+        <Clock aria-hidden />
+        {votacion.cierraEn ? (deadlineCountdown(votacion.cierraEn) ?? "Cerrando") : "Abierta"}
+      </Badge>
     );
   }
   if (votacion.estado === "PENDIENTE_DECISION") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning">
-        <Hourglass size={12} aria-hidden /> Cerrada · falta elegir horario
-      </span>
+      <Badge variant="warning">
+        <Hourglass aria-hidden /> Falta elegir horario
+      </Badge>
     );
   }
   if (votacion.estado === "RESUELTA") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-medium text-success">
-        <CheckCircle2 size={12} aria-hidden /> Partido creado
-      </span>
+      <Badge variant="success">
+        <CheckCircle2 aria-hidden /> Partido creado
+      </Badge>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-      <XCircle size={12} aria-hidden /> Cancelada
-    </span>
+    <Badge variant="secondary">
+      <XCircle aria-hidden /> Cancelada
+    </Badge>
   );
 }
 

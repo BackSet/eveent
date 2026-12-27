@@ -9,7 +9,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Info, HelpCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 type ConfirmVariant = "danger" | "warning" | "info" | "default";
 
@@ -57,43 +56,33 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
           if (!open) handleClose(false);
         }}
       >
-        <DialogContent className="bg-popover border border-border shadow-lg rounded-lg w-[calc(100vw-2rem)] max-w-[min(100%,26.25rem)] sm:max-w-md p-5 space-y-4">
+        <DialogContent className="sm:max-w-md">
           {pending && (
             <>
-              <DialogHeader className="space-y-2.5">
+              <DialogHeader>
                 <div className="flex items-center gap-2.5">
                   <VariantIcon variant={pending.variant || "default"} customIcon={pending.icon} />
-                  <DialogTitle className="text-sm font-bold tracking-tight">
+                  <DialogTitle>
                     {pending.title}
                   </DialogTitle>
                 </div>
                 {pending.description && (
-                  <DialogDescription className="text-xs text-muted-foreground leading-relaxed pl-9">
+                  <DialogDescription>
                     {pending.description}
                   </DialogDescription>
                 )}
               </DialogHeader>
 
-              <DialogFooter className="gap-2 pt-1">
+              <DialogFooter>
                 <Button
                   variant="outline"
-                  size="sm"
                   onClick={() => handleClose(false)}
-                  className="h-8 text-xs font-semibold px-3 border-border hover:bg-secondary shadow-none"
                 >
-                  {pending.cancelLabel ?? "Cancelar"}
+                  {pending.cancelLabel ?? "Volver"}
                 </Button>
                 <Button
-                  size="sm"
                   onClick={() => handleClose(true)}
-                  className={cn(
-                    "h-8 text-xs font-semibold px-3 shadow-none",
-                    pending.variant === "danger"
-                      ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      : pending.variant === "warning"
-                      ? "bg-warning text-white hover:bg-warning/90"
-                      : "bg-primary text-primary-foreground hover:bg-primary/90"
-                  )}
+                  variant={pending.variant === "danger" ? "destructive" : "default"}
                 >
                   {pending.confirmLabel ?? "Confirmar"}
                 </Button>
@@ -108,32 +97,32 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
 
 function VariantIcon({ variant, customIcon }: { variant: ConfirmVariant; customIcon?: ReactNode }) {
   if (customIcon) {
-    return <div className="h-6.5 w-6.5 shrink-0 flex items-center justify-center rounded-md bg-secondary text-foreground">{customIcon}</div>;
+    return <div className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-foreground">{customIcon}</div>;
   }
 
   switch (variant) {
     case "danger":
       return (
-        <div className="h-6.5 w-6.5 shrink-0 flex items-center justify-center rounded-md bg-destructive/10 text-destructive">
-          <AlertTriangle size={14} />
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-destructive-muted text-destructive">
+          <AlertTriangle size={18} aria-hidden />
         </div>
       );
     case "warning":
       return (
-        <div className="h-6.5 w-6.5 shrink-0 flex items-center justify-center rounded-md bg-[hsl(var(--warning-muted))] text-tone-warning">
-          <AlertTriangle size={14} />
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-warning-muted text-warning">
+          <AlertTriangle size={18} aria-hidden />
         </div>
       );
     case "info":
       return (
-        <div className="h-6.5 w-6.5 shrink-0 flex items-center justify-center rounded-md bg-[hsl(var(--info-muted))] text-tone-info">
-          <Info size={14} />
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-info-muted text-info">
+          <Info size={18} aria-hidden />
         </div>
       );
     default:
       return (
-        <div className="h-6.5 w-6.5 shrink-0 flex items-center justify-center rounded-md bg-secondary text-foreground">
-          <HelpCircle size={14} />
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-foreground">
+          <HelpCircle size={18} aria-hidden />
         </div>
       );
   }

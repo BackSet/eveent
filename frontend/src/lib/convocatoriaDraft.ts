@@ -26,9 +26,4 @@ export function puedePublicarBorrador(conv: BorradorSchedule, now = new Date()):
 }
 
 export const MENSAJE_BORRADOR_FECHA_PASADA =
-  "La fecha del evento ya pasó. Edita la convocatoria con una fecha futura o elimina el borrador.";
-
-export const TOOLTIP_PUBLICAR_BORRADOR =
-  "Publicar convocatoria y abrir inscripciones";
-
-export const TOOLTIP_PUBLICAR_BLOQUEADO = MENSAJE_BORRADOR_FECHA_PASADA;
+  "La fecha ya pasó. Edita el partido con una fecha futura o elimina el borrador.";

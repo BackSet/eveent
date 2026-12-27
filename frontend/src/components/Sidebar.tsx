@@ -1,44 +1,34 @@
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, X } from "lucide-react";
+import { LogOut, Menu, Plus, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import {
   NAV_ADMIN,
   NAV_CONFIG,
-  NAV_CONVOCATORIAS,
   NAV_GENERAL,
+  filterNavItems,
+  isNavItemActive,
   type NavItemConfig,
 } from "@/lib/iconography";
-import { NavIcon } from "@/components/ui/page-icon";
+import { canCreateConvocatorias } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { Logo, LogoSymbol } from "@/components/Logo";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { Button } from "@/components/ui/button";
 import { PlayerIdentity } from "@/components/ui/player-identity";
+import { APP_NAME } from "@/lib/brand";
 
-function isItemActive(item: NavItemConfig, path: string) {
-  return item.path === "/dashboard" ? path === item.path : path.startsWith(item.path);
-}
-
-function NavSection({
-  title,
-  items,
-  locationPath,
-  onNavigate,
-}: {
-  title: string;
-  items: NavItemConfig[];
-  locationPath: string;
-  onNavigate?: () => void;
-}) {
+function NavSection({ title, items, onNavigate }: { title?: string; items: NavItemConfig[]; onNavigate?: () => void }) {
+  const { pathname } = useLocation();
   if (items.length === 0) return null;
-  const headingId = `nav-${title.toLowerCase().replace(/\s+/g, "-")}`;
 
   return (
-    <section aria-labelledby={headingId} className="space-y-0.5">
-      <h2 id={headingId} className="px-3 pb-1 text-xs font-semibold text-muted-foreground">
-        {title}
-      </h2>
+    <section aria-label={title}>
+      {title && <h2 className="px-3 pb-1 font-sans text-sm font-semibold tracking-normal text-muted-foreground">{title}</h2>}
       <ul className="space-y-0.5">
         {items.map((item) => {
-          const active = isItemActive(item, locationPath);
+          const active = isNavItemActive(item, pathname);
+          const Icon = item.icon;
           return (
             <li key={item.path}>
               <Link
@@ -46,13 +36,11 @@ function NavSection({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring lg:min-h-9",
-                  active
-                    ? "bg-primary/10 font-semibold text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  "flex min-h-11 items-center gap-3 rounded-md px-3 text-base lg:min-h-10",
+                  active ? "bg-primary-soft font-semibold text-primary-text" : "text-foreground hover:bg-accent"
                 )}
               >
-                <NavIcon icon={item.icon} active={active} size={17} />
+                <Icon size={20} className={cn("shrink-0", !active && "text-muted-foreground")} aria-hidden />
                 <span className="truncate">{item.label}</span>
               </Link>
             </li>
@@ -63,64 +51,50 @@ function NavSection({
   );
 }
 
-/** Contenido de navegación compartido por la barra lateral (escritorio) y el cajón (móvil). */
+/** Navegación completa: barra lateral en computadora y menú «Más» en móvil y tableta. */
 function NavigationContent({ onNavigate, closeButton }: { onNavigate?: () => void; closeButton?: React.ReactNode }) {
-  const location = useLocation();
   const navigate = useNavigate();
   const { hasPermission, user, logout } = useAuth();
 
-  const filterByPermission = useCallback(
-    (items: NavItemConfig[]) =>
-      items.filter((item) => {
-        if (item.permission && !hasPermission(item.permission)) return false;
-        if (item.anyPermissions?.length && !item.anyPermissions.some(hasPermission)) return false;
-        return true;
-      }),
-    [hasPermission]
-  );
-
-  const general = useMemo(() => filterByPermission(NAV_GENERAL), [filterByPermission]);
-  const config = useMemo(() => filterByPermission(NAV_CONFIG), [filterByPermission]);
-  const admin = useMemo(() => filterByPermission(NAV_ADMIN), [filterByPermission]);
-
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <Link to="/dashboard" onClick={onNavigate} className="flex items-center gap-2.5 rounded-md">
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-primary text-sm font-black text-primary-foreground shadow-sm">
-            E
-          </span>
-          <span className="text-base font-bold tracking-tight text-foreground">Event</span>
+      <div className="flex min-h-16 items-center justify-between gap-2 px-5">
+        <Link to="/dashboard" onClick={onNavigate} className="rounded-sm" aria-label={`${APP_NAME}, ir al inicio`}>
+          <Logo className="h-6" />
         </Link>
         {closeButton}
       </div>
 
-      <Link
-        to="/perfil"
-        onClick={onNavigate}
-        className="mx-2 mt-2 rounded-md px-2 py-2 transition-colors hover:bg-secondary"
-        aria-label="Ver mi perfil"
-      >
-        <PlayerIdentity nombre={user?.nombre} username={user?.username} variant="compact" className="w-full min-w-0" />
-      </Link>
+      {canCreateConvocatorias(hasPermission) && (
+        <div className="px-3 pb-3 pt-1">
+          <Button asChild variant="outline" className="w-full">
+            <Link to="/convocatorias/rapido" onClick={onNavigate}>
+              <Plus aria-hidden /> Crear partido
+            </Link>
+          </Button>
+        </div>
+      )}
 
-      <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-2 py-4">
-        <NavSection title="Mi espacio" items={general} locationPath={location.pathname} onNavigate={onNavigate} />
-        <NavSection title="Encuentros" items={NAV_CONVOCATORIAS} locationPath={location.pathname} onNavigate={onNavigate} />
-        <NavSection title="Configuración" items={config} locationPath={location.pathname} onNavigate={onNavigate} />
-        <NavSection title="Administración" items={admin} locationPath={location.pathname} onNavigate={onNavigate} />
+      <nav aria-label="Principal" className="flex-1 space-y-6 overflow-y-auto px-3 py-2">
+        <NavSection items={filterNavItems(NAV_GENERAL, hasPermission)} onNavigate={onNavigate} />
+        <NavSection title="Organizar" items={filterNavItems(NAV_CONFIG, hasPermission)} onNavigate={onNavigate} />
+        <NavSection title="Administrar" items={filterNavItems(NAV_ADMIN, hasPermission)} onNavigate={onNavigate} />
       </nav>
 
-      <div className="border-t border-border p-2">
+      <div className="space-y-1 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <Link to="/perfil" onClick={onNavigate} className="block rounded-md p-2 hover:bg-accent" aria-label="Ver mi perfil">
+          <PlayerIdentity nombre={user?.nombre} username={user?.username} variant="compact" />
+        </Link>
+        <ThemeSwitch />
         <button
           type="button"
           onClick={() => {
             logout();
             navigate("/login");
           }}
-          className="flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive lg:min-h-9"
+          className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-base text-muted-foreground hover:bg-accent hover:text-foreground lg:min-h-10"
         >
-          <LogOut size={16} className="shrink-0" aria-hidden />
+          <LogOut size={20} className="shrink-0" aria-hidden />
           Cerrar sesión
         </button>
       </div>
@@ -128,11 +102,66 @@ function NavigationContent({ onNavigate, closeButton }: { onNavigate?: () => voi
   );
 }
 
-/** Barra lateral fija, visible desde `lg`. */
+/** Barra lateral fija en computadora (desde `lg`). */
 export const Sidebar = memo(function Sidebar() {
   return (
-    <aside className="hidden h-full w-64 shrink-0 border-r border-border bg-muted/40 dark:bg-card/45 lg:block">
+    <aside className="hidden h-full w-64 shrink-0 border-r border-border bg-card lg:block">
       <NavigationContent />
+    </aside>
+  );
+});
+
+const railItem =
+  "flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-md px-1 text-center text-xs font-semibold";
+
+/** Riel lateral para tableta (`md` a `lg`): iconos con nombre, sin quitar alto a la pantalla. */
+export const TabletRail = memo(function TabletRail({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuOpen: boolean }) {
+  const { pathname } = useLocation();
+  const { hasPermission } = useAuth();
+  const items = filterNavItems(NAV_GENERAL, hasPermission);
+
+  return (
+    <aside className="hidden h-full w-24 shrink-0 flex-col items-center gap-2 border-r border-border bg-card px-2 py-4 md:flex lg:hidden">
+      <Link to="/dashboard" aria-label={`${APP_NAME}, ir al inicio`} className="mb-2 grid size-11 place-items-center rounded-md">
+        <LogoSymbol className="h-8" />
+      </Link>
+      <nav aria-label="Principal" className="w-full space-y-1">
+        {canCreateConvocatorias(hasPermission) && (
+          <Link to="/convocatorias/rapido" className={cn(railItem, "text-foreground hover:bg-accent")}>
+            <span className="grid h-7 w-12 place-items-center rounded-md bg-foreground text-background">
+              <Plus size={20} aria-hidden />
+            </span>
+            Crear
+          </Link>
+        )}
+        {items.map((item) => {
+          const active = isNavItemActive(item, pathname);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              aria-current={active ? "page" : undefined}
+              className={cn(railItem, active ? "text-foreground" : "text-muted-foreground hover:bg-accent")}
+            >
+              <span className={cn("grid h-7 w-12 place-items-center rounded-md", active && "bg-primary-soft text-primary-text")}>
+                <Icon size={20} aria-hidden />
+              </span>
+              {item.label.replace("Mis a", "A").replace("Mis g", "G")}
+            </Link>
+          );
+        })}
+      </nav>
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        aria-expanded={menuOpen}
+        aria-controls="mobile-nav"
+        className={cn(railItem, "mt-auto text-muted-foreground hover:bg-accent")}
+      >
+        <Menu size={20} aria-hidden />
+        Más
+      </button>
     </aside>
   );
 });
@@ -228,7 +257,7 @@ export const MobileNavDrawer = forwardRef<MobileNavDrawerHandle, { onOpenChange:
     return (
       <dialog ref={dialogRef} id="mobile-nav" className="nav-drawer lg:hidden" aria-label="Menú de navegación">
         <div ref={scrollerRef} className="nav-drawer-scroller">
-          <div ref={sheetRef} className="nav-drawer-sheet border-r border-border bg-background">
+          <div ref={sheetRef} className="nav-drawer-sheet border-r border-border bg-card">
             <NavigationContent
               onNavigate={close}
               closeButton={
@@ -237,7 +266,7 @@ export const MobileNavDrawer = forwardRef<MobileNavDrawerHandle, { onOpenChange:
                   onClick={close}
                   autoFocus
                   aria-label="Cerrar menú"
-                  className="grid h-10 w-10 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  className="-mr-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <X size={18} aria-hidden />
                 </button>

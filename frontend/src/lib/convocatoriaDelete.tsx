@@ -20,7 +20,7 @@ export function buildConvocatoriaDeleteConfirm(
       title: "Eliminar borrador",
       description: (
         <>
-          Vas a eliminar el borrador <strong>{titulo}</strong>. Esta acción no se puede deshacer.
+          Se borra <strong>{titulo}</strong>. No se puede deshacer.
         </>
       ),
     };
@@ -28,17 +28,15 @@ export function buildConvocatoriaDeleteConfirm(
 
   if (estado === "ABIERTA") {
     return {
-      title: "Eliminar convocatoria abierta",
+      title: "Eliminar partido",
       description: (
         <>
-          Vas a eliminar permanentemente <strong>{titulo}</strong> y todos sus datos (asistencias,
-          bandos, etc.). Esta acción no se puede deshacer.
+          Se borran <strong>{titulo}</strong>, las respuestas y los equipos. No se puede deshacer.
           {inscritosCount > 0 && (
             <>
               {" "}
-              Hay <strong>{inscritosCount}</strong> jugador
-              {inscritosCount === 1 ? "" : "es"} inscrito
-              {inscritosCount === 1 ? "" : "s"}; se perderán sus respuestas.
+              {inscritosCount === 1 ? "Ya hay una persona apuntada." : `Ya hay ${inscritosCount} personas apuntadas.`} Si solo
+              quieres suspenderlo, cancélalo: así todos ven que no se juega.
             </>
           )}
         </>
@@ -47,11 +45,10 @@ export function buildConvocatoriaDeleteConfirm(
   }
 
   return {
-    title: "Eliminar convocatoria cancelada",
+    title: "Eliminar partido cancelado",
     description: (
       <>
-        Vas a eliminar <strong>{titulo}</strong> y sus datos asociados. Esta acción no se puede
-        deshacer.
+        Se borran <strong>{titulo}</strong> y sus respuestas. No se puede deshacer.
       </>
     ),
   };

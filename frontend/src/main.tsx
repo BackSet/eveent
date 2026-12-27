@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import App from './App'
+import { initTheme } from './hooks/useTheme'
 import { initAnalytics } from './lib/analytics'
+
+initTheme()
 
 function markAppReady() {
   document.documentElement.classList.add('app-ready')

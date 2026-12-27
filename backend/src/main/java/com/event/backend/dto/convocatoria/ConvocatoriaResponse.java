@@ -1,5 +1,6 @@
 package com.event.backend.dto.convocatoria;
 
+import com.event.backend.model.EstadoAsistencia;
 import com.event.backend.model.EstadoConvocatoria;
 import com.event.backend.model.ModoFormacion;
 import com.event.backend.model.TipoInvitacion;
@@ -42,4 +43,9 @@ public class ConvocatoriaResponse {
     private Boolean fechaEventoPasada;
     /** true si el borrador puede publicarse (abrir) en este momento */
     private Boolean puedePublicarse;
+    /** Cuántas personas (con o sin cuenta) han dicho que van. */
+    private Long confirmados;
+    /** Respuesta de quien consulta; null si todavía no tiene registro de asistencia. */
+    private EstadoAsistencia miEstado;
+    private Long miAsistenciaId;
 }

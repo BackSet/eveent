@@ -1,34 +1,38 @@
-export const ESTADO_COLORS: Record<string, "default" | "secondary" | "destructive" | "success" | "warning" | "info"> = {
-  ASISTIRE: "success",
-  NO_ASISTIRE: "destructive",
-  PENDIENTE: "warning",
-  LISTA_ESPERA: "info",
-};
-
 export const CONVOCATORIA_ESTADO_COLORS: Record<string, "default" | "secondary" | "destructive" | "success" | "warning" | "info"> = {
   BORRADOR: "secondary",
   ABIERTA: "success",
   EN_PROGRESO: "info",
-  FINALIZADA: "default",
+  FINALIZADA: "secondary",
   CANCELADA: "destructive",
 };
 
 export const ESTADO_LABELS: Record<string, string> = {
-  ASISTIRE: "Asistiré",
-  NO_ASISTIRE: "No Asistiré",
-  PENDIENTE: "Pendiente",
-  LISTA_ESPERA: "Lista de Espera",
+  ASISTIRE: "Va",
+  NO_ASISTIRE: "No va",
+  PENDIENTE: "Sin responder",
+  LISTA_ESPERA: "En espera",
   BORRADOR: "Borrador",
-  ABIERTA: "Abierta",
-  EN_PROGRESO: "En Progreso",
-  FINALIZADA: "Finalizada",
-  CANCELADA: "Cancelada",
+  ABIERTA: "Abierto",
+  EN_PROGRESO: "En juego",
+  FINALIZADA: "Terminado",
+  CANCELADA: "Cancelado",
 };
 
 export const TEAM_COLORS = [
   "#ef4444", "#f97316", "#eab308", "#22c55e",
   "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899",
 ];
+
+export const COLOR_NOMBRES: Record<string, string> = {
+  "#ef4444": "Rojo",
+  "#f97316": "Naranja",
+  "#eab308": "Amarillo",
+  "#22c55e": "Verde",
+  "#06b6d4": "Celeste",
+  "#3b82f6": "Azul",
+  "#8b5cf6": "Morado",
+  "#ec4899": "Rosa",
+};
 
 export function getTeamColorHex(colorName: string): string {
   const c = (colorName || "").toLowerCase();
@@ -92,11 +96,6 @@ export function buildRrule(freq: string, byday: string[], bymonthday: number | n
   }
   return rrule;
 }
-
-export const MONTHLY_OPTIONS = [
-  { value: "bysetpos", label: "El N-ésimo día de la semana" },
-  { value: "bymonthday", label: "El día X del mes" },
-];
 
 export const SETPOS_LABELS: Record<number, string> = {
   1: "Primer",

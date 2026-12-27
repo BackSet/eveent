@@ -98,6 +98,11 @@ export interface Convocatoria {
   puedePublicarse?: boolean;
   /** La fecha límite para confirmar ya pasó */
   inscripcionCerrada?: boolean;
+  /** Cuántas personas han dicho que van */
+  confirmados?: number;
+  /** Mi respuesta; ausente si todavía no tengo registro */
+  miEstado?: EstadoAsistencia | null;
+  miAsistenciaId?: number | null;
 }
 
 export interface ConvocatoriaGrupoEquipo {

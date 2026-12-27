@@ -6,14 +6,10 @@ export function AutoAceptadaBadge({ className }: { className?: string }) {
   return (
     <Tooltip content="Confirmada automáticamente según tu disponibilidad en perfil">
       <Badge
-        variant="outline"
-        className={
-          className ??
-          "text-xs px-1.5 py-0 font-semibold uppercase tracking-wide gap-0.5 bg-info-muted text-info border-info/30 inline-flex items-center"
-        }
+        variant="info" className={className}
       >
-        <Zap size={8} className="opacity-80" />
-        Auto
+        <Zap aria-hidden />
+        Automática
       </Badge>
     </Tooltip>
   );

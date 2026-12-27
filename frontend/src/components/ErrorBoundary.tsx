@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <p className="text-sm text-muted-foreground">Ocurrió un error inesperado</p>
           <button
             onClick={() => this.setState({ hasError: false })}
-            className="text-primary underline text-sm font-medium"
+            className="text-primary-text underline text-sm font-medium"
           >
             Reintentar
           </button>

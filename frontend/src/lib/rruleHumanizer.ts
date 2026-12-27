@@ -9,10 +9,10 @@ const DAY_NAMES: Record<string, string> = {
 };
 
 const FREQ_NAMES: Record<string, string> = {
-  DAILY: "Diariamente",
-  WEEKLY: "Semanalmente",
-  MONTHLY: "Mensualmente",
-  YEARLY: "Anualmente",
+  DAILY: "Todos los días",
+  WEEKLY: "Cada semana",
+  MONTHLY: "Cada mes",
+  YEARLY: "Cada año",
 };
 
 export function humanizeRRule(rruleStr: string): string {
@@ -45,7 +45,8 @@ export function humanizeRRule(rruleStr: string): string {
       if (days.length > 0) {
         const lastDay = days.pop();
         const daysStr = days.length > 0 ? `${days.join(", ")} y ${lastDay}` : lastDay;
-        result += ` los ${daysStr}`;
+        // «Todos los jueves» se lee mejor que «Semanalmente los jueves».
+        result = result === FREQ_NAMES.WEEKLY ? `Todos los ${daysStr}` : `${result} los ${daysStr}`;
       }
     }
 

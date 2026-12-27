@@ -45,7 +45,7 @@ export function FormModal({
 }: FormModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("w-[calc(100vw-2rem)] max-w-[min(100%,28rem)] sm:max-w-md", className)}>
+      <DialogContent className={cn("sm:max-w-md", className)}>
         <form onSubmit={onSubmit}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -54,7 +54,7 @@ export function FormModal({
 
           {error && (
             <Alert variant="destructive" className="mt-3">
-              <AlertDescription className="text-xs">{error}</AlertDescription>
+              <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 

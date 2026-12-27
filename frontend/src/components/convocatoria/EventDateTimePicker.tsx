@@ -1,158 +1,66 @@
-import { Button } from "@/components/ui/button";
+import { useMemo } from "react";
+import { CampoTexto } from "@/components/crear/campos";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PresetChips } from "@/components/ui/preset-chips";
 import {
   combineDateAndTime,
-  formatDateTimeLocal,
   getMinTimeForDate,
-  getMinimumEventDate,
-  getSuggestedDefaultDateTime,
   splitDateTimeLocal,
   toLocalDateValue,
-  toLocalTimeValue,
   validateIndividualEventDateTime,
-  MIN_EVENT_LEAD_MINUTES,
 } from "@/lib/convocatoriaSchedule";
-import { Calendar, Clock, Sparkles, AlertTriangle } from "lucide-react";
-import { useMemo } from "react";
+import { formatDiaLargo } from "@/lib/formatDate";
 
 interface EventDateTimePickerProps {
   value: string;
   onChange: (fechaHora: string) => void;
 }
 
+/** Fecha y hora con atajos. Se avisa si no es válida, pero no se cambia lo que escribiste. */
 export function EventDateTimePicker({ value, onChange }: EventDateTimePickerProps) {
   const now = useMemo(() => new Date(), []);
-  const today = toLocalDateValue(now);
   const { date, time } = splitDateTimeLocal(value);
-  const minTime = getMinTimeForDate(date, now);
-  const validationError = validateIndividualEventDateTime(value, now);
-  const isValid = !validationError && Boolean(value);
-  const summary = formatDateTimeLocal(value);
+  const error = validateIndividualEventDateTime(value, now);
 
-  const applyPreset = (target: Date) => {
-    const d = toLocalDateValue(target);
-    const t = toLocalTimeValue(target);
-    onChange(combineDateAndTime(d, t));
-  };
-
-  const presets = [
-    {
-      label: `+${MIN_EVENT_LEAD_MINUTES} min`,
-      action: () => applyPreset(getMinimumEventDate(now)),
-    },
-    {
-      label: "+2 h",
-      action: () => applyPreset(new Date(now.getTime() + 2 * 60 * 60 * 1000)),
-    },
-    {
-      label: "Hoy 20:00",
-      action: () => {
-        const t = combineDateAndTime(today, "20:00");
-        onChange(clampIfNeeded(t));
-      },
-    },
-    {
-      label: "Mañana 20:00",
-      action: () => {
-        const tomorrow = new Date(now);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        onChange(combineDateAndTime(toLocalDateValue(tomorrow), "20:00"));
-      },
-    },
-  ];
-
-  function clampIfNeeded(fechaHora: string): string {
-    const err = validateIndividualEventDateTime(fechaHora, now);
-    if (err) {
-      return getSuggestedDefaultDateTime(now).fechaHora;
-    }
-    return fechaHora;
-  }
-
-  const handleDateChange = (newDate: string) => {
-    if (!newDate) return;
-    const next = combineDateAndTime(newDate, time || "20:00");
-    onChange(clampIfNeeded(next));
-  };
-
-  const handleTimeChange = (newTime: string) => {
-    const next = combineDateAndTime(date || today, newTime);
-    onChange(clampIfNeeded(next));
-  };
+  const atajos = [0, 1, 2]
+    .map((dias) => {
+      const d = new Date(now);
+      d.setDate(d.getDate() + dias);
+      const fechaHora = combineDateAndTime(toLocalDateValue(d), "20:00");
+      const dia = dias === 0 ? "Hoy" : dias === 1 ? "Mañana" : formatDiaLargo(d).split(" ")[0];
+      return { id: fechaHora, label: `${dia} 20:00`, onClick: () => onChange(fechaHora) };
+    })
+    .filter((a) => !validateIndividualEventDateTime(a.id, now));
 
   return (
-    <div
-      className={`rounded-lg border p-4 space-y-4 transition-colors ${
-        isValid ? "border-[hsl(var(--success)/0.35)] bg-[hsl(var(--success)/0.06)]" : "border-border bg-muted/20"
-      }`}
-    >
-      <div className="flex items-start gap-2">
-        <Calendar className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-        <div className="space-y-0.5 min-w-0">
-          <p className="text-xs font-semibold text-foreground">Cuándo es el evento</p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Solo fechas de hoy en adelante. El evento debe ser al menos{" "}
-            {MIN_EVENT_LEAD_MINUTES} minutos después de ahora.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="event-date" className="text-xs font-medium text-muted-foreground">
-            Fecha
-          </Label>
+    <div className="space-y-3">
+      <PresetChips label="Fechas habituales" options={atajos} activeId={value} />
+      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)] gap-3">
+        <CampoTexto id="event-date" label="Día">
           <Input
             id="event-date"
             type="date"
-            min={today}
+            min={toLocalDateValue(now)}
             value={date}
-            onChange={(e) => handleDateChange(e.target.value)}
+            onChange={(e) => e.target.value && onChange(combineDateAndTime(e.target.value, time || "20:00"))}
+            aria-invalid={!!error}
             required
           />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="event-time" className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-            <Clock size={12} /> Hora del evento
-          </Label>
+        </CampoTexto>
+        <CampoTexto id="event-time" label="Hora">
           <Input
             id="event-time"
             type="time"
-            min={minTime}
+            min={getMinTimeForDate(date, now)}
             value={time}
-            onChange={(e) => handleTimeChange(e.target.value)}
+            onChange={(e) => onChange(combineDateAndTime(date, e.target.value))}
+            aria-invalid={!!error}
             required
           />
-        </div>
+        </CampoTexto>
       </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        {presets.map((p) => (
-          <Button
-            key={p.label}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs font-semibold px-2.5"
-            onClick={p.action}
-          >
-            <Sparkles size={10} className="mr-1 opacity-70" />
-            {p.label}
-          </Button>
-        ))}
-      </div>
-
-      {validationError ? (
-        <p className="text-xs text-destructive font-medium leading-snug flex items-center gap-1">
-          <AlertTriangle size={12} className="shrink-0" />
-          {validationError}
-        </p>
-      ) : summary ? (
-        <p className="text-xs text-tone-success font-medium leading-snug capitalize">
-          ✓ Programado para {summary}
-        </p>
-      ) : null}
+      <FieldError message={error} />
     </div>
   );
 }

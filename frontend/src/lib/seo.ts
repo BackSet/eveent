@@ -1,16 +1,18 @@
+import { APP_NAME } from "@/lib/brand";
+
 const siteUrl = (import.meta.env.VITE_SITE_URL || "http://localhost:5173").replace(/\/$/, "");
 
 export const seoDefaults = {
-  siteName: import.meta.env.VITE_APP_NAME || "Event",
+  siteName: APP_NAME,
   description:
     import.meta.env.VITE_APP_DESCRIPTION ||
-    "Gestiona convocatorias deportivas, confirma asistencias y organiza alineaciones en un solo lugar.",
+    "Convoca el partido, mira quién va y arma los equipos en un solo lugar.",
   siteUrl,
   imageUrl: `${siteUrl}/og-image.png`,
 } as const;
 
 export function buildPageTitle(pageTitle?: string): string {
-  if (!pageTitle?.trim()) return `${seoDefaults.siteName} - Gestión Deportiva`;
+  if (!pageTitle?.trim()) return `${seoDefaults.siteName} · Partidos sin perseguir a nadie`;
   return `${pageTitle.trim()} · ${seoDefaults.siteName}`;
 }
 

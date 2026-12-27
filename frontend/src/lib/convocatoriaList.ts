@@ -1,5 +1,4 @@
 import type { Convocatoria } from "@/types";
-import { isEventScheduleInPast } from "@/lib/convocatoriaSchedule";
 import { isBorradorConFechaPasada } from "@/lib/convocatoriaDraft";
 
 /** Datos mínimos para ordenar/agrupar por fecha de evento. */
@@ -30,25 +29,25 @@ export type ConvocatoriaTimeGroup =
   | "SIN_FECHA";
 
 export const QUICK_FILTER_LABELS: Record<ConvocatoriaQuickFilter, string> = {
-  PROXIMAS: "Próximas",
+  PROXIMAS: "Próximos",
   SEMANA: "Esta semana",
-  ABIERTAS: "Abiertas",
+  ABIERTAS: "Abiertos",
   BORRADORES: "Borradores",
-  TODAS: "Todas",
+  TODAS: "Todos",
   PASADAS: "Historial",
-  VENCIDOS: "Vencidos",
+  VENCIDOS: "Borradores vencidos",
 };
 
 const GROUP_LABELS: Record<ConvocatoriaTimeGroup, string> = {
-  EN_JUEGO: "En juego ahora",
+  EN_JUEGO: "Se está jugando",
   HOY: "Hoy",
   MANANA: "Mañana",
   ESTA_SEMANA: "Esta semana",
   PROXIMAMENTE: "Más adelante",
   BORRADORES: "Borradores",
   BORRADORES_VENCIDOS: "Borradores vencidos",
-  PASADAS: "Pasadas y canceladas",
-  SIN_FECHA: "Sin fecha programada",
+  PASADAS: "Pasados y cancelados",
+  SIN_FECHA: "Sin fecha",
 };
 
 const GROUP_ORDER: ConvocatoriaTimeGroup[] = [
@@ -99,7 +98,8 @@ export function isPastConvocatoria(conv: ConvocatoriaScheduleLike, now = new Dat
   if (conv.estado === "FINALIZADA" || conv.estado === "CANCELADA") return true;
   if (conv.estado === "EN_PROGRESO") return false;
   if (!conv.fechaHora) return false;
-  return isEventScheduleInPast(conv.fechaHora, now);
+  // Uno que empieza en unos minutos sigue siendo próximo: por eso no se usa la antelación mínima para crear.
+  return new Date(conv.fechaHora).getTime() < now.getTime();
 }
 
 export function matchesQuickFilter(
@@ -257,7 +257,7 @@ export function buildConvocatoriaSections(
     }
 
     return sorted.length
-      ? [{ id: "PROXIMAMENTE", label: "Convocatorias", items: sorted }]
+      ? [{ id: "PROXIMAMENTE", label: "Partidos", items: sorted }]
       : [];
   }
 
@@ -279,27 +279,14 @@ export function buildConvocatoriaSections(
   })).filter((s) => s.items.length > 0);
 }
 
-/** Etiqueta temporal junto a la fecha: Hoy, Mañana, En 3 días… (no duplica el badge de estado). */
-export function formatEventProximity(conv: ConvocatoriaScheduleLike, now = new Date()): string | null {
-  if (
-    conv.estado === "BORRADOR" ||
-    conv.estado === "CANCELADA" ||
-    conv.estado === "FINALIZADA" ||
-    conv.estado === "EN_PROGRESO"
-  ) {
-    return null;
-  }
+/** El lugar, o nada si quedó por definir. */
+export function lugarPartido(conv: Pick<Convocatoria, "lugar">): string | null {
+  const lugar = conv.lugar?.trim();
+  return lugar && lugar !== "Por definir" ? lugar : null;
+}
 
-  const eventDate = parseConvocatoriaDate(conv);
-  if (!eventDate) return null;
-
-  const todayStart = startOfDay(now);
-  const diffMs = startOfDay(eventDate).getTime() - todayStart.getTime();
-  const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
-
-  if (diffDays < 0) return "Pasado";
-  if (diffDays === 0) return "Hoy";
-  if (diffDays === 1) return "Mañana";
-  if (diffDays <= 7) return `En ${diffDays} días`;
-  return null;
+/** «Fútbol · Cancha Norte». El deporte se omite si ya sale en el título. */
+export function resumenPartido(conv: Pick<Convocatoria, "titulo" | "deporteNombre" | "lugar">): string {
+  const deporte = conv.titulo.toLowerCase().includes(conv.deporteNombre?.toLowerCase() ?? "") ? null : conv.deporteNombre;
+  return [deporte, lugarPartido(conv)].filter(Boolean).join(" · ");
 }

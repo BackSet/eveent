@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Lock } from "lucide-react";
 import api from "@/services/api";
 import { getApiErrorMessage } from "@/lib/constants";
 import { validatePassword, validatePasswordMatch } from "@/lib/formValidation";
 import { useToast } from "@/components/ui/toast";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -16,7 +16,7 @@ import { ProfileSectionCard } from "@/components/perfil/ProfileSectionCard";
  * guardado) ya que es independiente del resto del perfil: sólo llama a
  * POST /api/usuarios/me/password.
  */
-export function PasswordChangeCard() {
+export function PasswordChangeCard({ className }: { className?: string }) {
   const toast = useToast();
   const { user, updateUser } = useAuth();
   // Cuentas creadas con Google no tienen contraseña: pueden crear una sin la actual.
@@ -27,7 +27,7 @@ export function PasswordChangeCard() {
     confirmPassword: "",
   });
   const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [abierto, setAbierto] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
   const handleSubmitPassword = async (e: React.FormEvent) => {
@@ -35,7 +35,7 @@ export function PasswordChangeCard() {
     const passErr = validatePassword(passwordForm.newPassword);
     const matchErr = validatePasswordMatch(passwordForm.newPassword, passwordForm.confirmPassword);
     if (hasPassword && !passwordForm.currentPassword) {
-      setPasswordError("La contraseña actual es obligatoria.");
+      setPasswordError("Escribe tu contraseña actual.");
       return;
     }
     if (passErr || matchErr) {
@@ -44,59 +44,62 @@ export function PasswordChangeCard() {
     }
     setSavingPassword(true);
     setPasswordError("");
-    setPasswordSuccess("");
     try {
       await api.post("/api/usuarios/me/password", {
         currentPassword: hasPassword ? passwordForm.currentPassword : undefined,
         newPassword: passwordForm.newPassword,
       });
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setPasswordSuccess(hasPassword ? "Contraseña actualizada correctamente." : "Contraseña creada. Ya puedes entrar también con tu correo.");
+      setAbierto(false);
       if (!hasPassword) updateUser({ tienePassword: true });
-      toast.success("Contraseña actualizada", "Usa la nueva contraseña en tu próximo inicio de sesión.");
+      toast.success(hasPassword ? "Contraseña cambiada" : "Contraseña creada");
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err) || "Error al cambiar la contraseña";
       setPasswordError(msg);
-      toast.error(msg);
     } finally {
       setSavingPassword(false);
     }
   };
 
+  if (!abierto) {
+    return (
+      <ProfileSectionCard title="Contraseña" className={className} description={hasPassword ? undefined : "Entras con Google."}>
+        <Button variant="outline" onClick={() => setAbierto(true)}>
+          {hasPassword ? "Cambiar contraseña" : "Crear contraseña"}
+        </Button>
+      </ProfileSectionCard>
+    );
+  }
+
   return (
     <ProfileSectionCard
-      title="Seguridad"
-      description={hasPassword
-        ? "Actualiza tu contraseña de acceso al workspace."
-        : "Entras con Google. Crea una contraseña si también quieres entrar con tu correo."}
-      icon={Lock}
+      title="Contraseña"
+      className={className}
+      description={hasPassword ? undefined : "Entras con Google. Crea una contraseña si también quieres entrar con tu correo."}
     >
       {passwordError && (
-        <div className="notion-callout border-destructive/20 bg-destructive/5 text-destructive p-3 mb-4 text-xs font-medium">
-          {passwordError}
-        </div>
-      )}
-      {passwordSuccess && (
-        <div className="notion-callout tone-success p-3 mb-4 text-xs font-medium">
-          {passwordSuccess}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{passwordError}</AlertDescription>
+        </Alert>
       )}
       <form onSubmit={handleSubmitPassword} className="space-y-4">
-        {hasPassword && <div className="space-y-1.5">
-          <Label htmlFor="currentPassword" className="text-xs font-semibold text-muted-foreground">
+        {hasPassword && (
+          <div className="space-y-1.5">
+          <Label htmlFor="currentPassword">
             Contraseña actual
           </Label>
           <PasswordInput
             id="currentPassword"
+            autoFocus
             value={passwordForm.currentPassword}
             onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
             autoComplete="current-password"
-            className="h-9 text-xs"
             required
           />
-        </div>}
+          </div>
+        )}
         <div className="space-y-1.5">
-          <Label htmlFor="newPassword" className="text-xs font-semibold text-muted-foreground">
+          <Label htmlFor="newPassword">
             Nueva contraseña
           </Label>
           <PasswordInput
@@ -105,28 +108,24 @@ export function PasswordChangeCard() {
             onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
             autoComplete="new-password"
             minLength={6}
-            className="h-9 text-xs"
             required
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="confirmPassword" className="text-xs font-semibold text-muted-foreground">
-            Confirmar nueva
+          <Label htmlFor="confirmPassword">
+            Repite la nueva
           </Label>
           <PasswordInput
             id="confirmPassword"
             value={passwordForm.confirmPassword}
             onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
             autoComplete="new-password"
-            className="h-9 text-xs"
             required
           />
         </div>
-        <div className="flex justify-end pt-1 border-t border-border/60">
-          <Button type="submit" disabled={savingPassword} className="mt-4 h-9 px-5 text-xs font-semibold shadow-none">
-            {savingPassword ? <Spinner size="sm" /> : hasPassword ? "Actualizar contraseña" : "Crear contraseña"}
-          </Button>
-        </div>
+        <Button type="submit" variant="outline" disabled={savingPassword}>
+          {savingPassword && <Spinner size="sm" />} {hasPassword ? "Cambiar contraseña" : "Crear contraseña"}
+        </Button>
       </form>
     </ProfileSectionCard>
   );

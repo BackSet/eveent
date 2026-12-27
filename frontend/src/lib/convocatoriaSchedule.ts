@@ -73,7 +73,7 @@ export function getSuggestedDefaultDateTime(now: Date = new Date()): {
 }
 
 export function formatTimeLocal(d: Date): string {
-  return d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 export function formatDateTimeLocal(fechaHora: string): string | null {
@@ -98,7 +98,7 @@ export function validateIndividualEventDateTime(
   now: Date = new Date()
 ): string | null {
   if (!fechaHora || !fechaHora.includes("T")) {
-    return "Indica la fecha y la hora del evento.";
+    return "Elige el día y la hora.";
   }
 
   const event = new Date(fechaHora);
@@ -111,12 +111,12 @@ export function validateIndividualEventDateTime(
     const today = toLocalDateValue(now);
     const eventDate = fechaHora.split("T")[0];
     if (eventDate < today) {
-      return "No puedes programar el evento en una fecha pasada. Elige hoy o un día futuro.";
+      return "Esa fecha ya pasó.";
     }
     if (eventDate === today) {
-      return `El evento debe empezar al menos ${MIN_EVENT_LEAD_MINUTES} minutos después de ahora (desde las ${formatTimeLocal(minEvent)}).`;
+      return `Hoy puede ser a partir de las ${formatTimeLocal(minEvent)}, con una hora de margen.`;
     }
-    return "La fecha y hora del evento no pueden ser en el pasado.";
+    return "Esa fecha ya pasó.";
   }
 
   return null;
@@ -137,7 +137,7 @@ export function clampDateTimeToMinimum(fechaHora: string, now: Date = new Date()
 
 export function validateHorarioDia(hor: HorarioDia): string | null {
   if (hor.horaApertura && hor.horaEvento && hor.horaApertura >= hor.horaEvento) {
-    return "La hora de apertura debe ser anterior a la hora del evento.";
+    return "Tiene que abrirse antes de que empiece.";
   }
   return null;
 }
@@ -150,7 +150,7 @@ const DAY_LABELS: Record<string, string> = {
   FR: "Viernes",
   SA: "Sábado",
   SU: "Domingo",
-  DEFAULT: "Cada ocurrencia",
+  DEFAULT: "Cada partido",
 };
 
 export function validateRecurrentHorarios(
@@ -162,7 +162,7 @@ export function validateRecurrentHorarios(
     const err = validateHorarioDia(hor);
     if (err) {
       const label = DAY_LABELS[key] ?? key;
-      return `${err} Revisa el horario de «${label}».`;
+      return `${err} Revisa el horario del ${label.toLowerCase()}.`;
     }
   }
   return null;

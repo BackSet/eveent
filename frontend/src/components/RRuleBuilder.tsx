@@ -1,16 +1,14 @@
 import { useState, useEffect } from "react";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RRULE_DAYS, parseRrule, buildRrule, MONTHLY_OPTIONS, SETPOS_LABELS } from "@/lib/constants";
-import { humanizeRRule } from "@/lib/rruleHumanizer";
-import type { HorarioDia } from "@/types";
-import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { Input } from "@/components/ui/input";
+import { PresetChips, chipClass } from "@/components/ui/preset-chips";
+import { RRULE_DAYS, parseRrule, buildRrule, SETPOS_LABELS } from "@/lib/constants";
 import { validateHorarioDia } from "@/lib/convocatoriaSchedule";
-import { CalendarClock, AlertTriangle } from "lucide-react";
-import { PresetChips } from "@/components/ui/preset-chips";
+import { formatDia, formatTime } from "@/lib/formatDate";
+import { humanizeRRule } from "@/lib/rruleHumanizer";
 import { nextOccurrences } from "@/lib/rruleOccurrences";
+import type { HorarioDia } from "@/types";
 
 interface RRuleBuilderProps {
   value: string;
@@ -20,9 +18,9 @@ interface RRuleBuilderProps {
 }
 
 const FREQ_OPTIONS = [
-  { value: "DAILY", label: "Diario" },
-  { value: "WEEKLY", label: "Semanal" },
-  { value: "MONTHLY", label: "Mensual" },
+  { value: "DAILY", label: "Todos los días" },
+  { value: "WEEKLY", label: "Cada semana" },
+  { value: "MONTHLY", label: "Cada mes" },
 ];
 
 const DEFAULT_HORARIO: HorarioDia = { horaApertura: "08:00", horaEvento: "20:00", duracionMinutos: 90 };
@@ -123,14 +121,8 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     return ["DEFAULT"];
   };
 
-  const getDayLabel = (key: string): string => {
-    if (key === "DEFAULT") return "Cada ocurrencia";
-    return RRULE_DAYS.find(d => d.value === key)?.label ?? key;
-  };
-
-  const previewText = humanizeRRule(value || "FREQ=WEEKLY");
   const dayKeys = getDaysForHorarios();
-  const proximas = nextOccurrences(value, horariosPorDia, 5);
+  const proximas = nextOccurrences(value, horariosPorDia, 3);
 
   /** Atajos habituales: fija los días y conserva el horario del primer día configurado. */
   const applyWeeklyPreset = (days: string[]) => {
@@ -148,7 +140,7 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
   const presets = [
     { id: "hoy", days: [todayCode], label: `Cada ${DAY_NAMES[todayCode] ?? "semana"}` },
     { id: "mj", days: ["TU", "TH"], label: "Martes y jueves" },
-    { id: "lmv", days: ["MO", "WE", "FR"], label: "Lun · Mié · Vie" },
+    { id: "lmv", days: ["MO", "WE", "FR"], label: "Lunes, miércoles y viernes" },
     { id: "finde", days: ["SA", "SU"], label: "Fines de semana" },
   ];
 
@@ -162,227 +154,135 @@ export function RRuleBuilder({ value, horariosPorDia, onRruleChange, onHorariosC
     onHorariosChange(newHorarios);
   };
 
-  const applyTypicalEvening = () => {
-    const typical: HorarioDia = {
-      horaApertura: "18:00",
-      horaEvento: "20:00",
-      duracionMinutos: 90,
-    };
-    const newHorarios = { ...horariosPorDia };
-    for (const key of dayKeys) {
-      newHorarios[key] = { ...typical };
-    }
-    onHorariosChange(newHorarios);
-  };
+  const opcionesDia = dayKeys.length;
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1.5">
-        <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-          <span>Frecuencia</span>
-          <InfoHint side="right" maxWidth={300}>
-            Define cada cuánto se generará una convocatoria automáticamente.
-            Combínalo con los <strong>días</strong> y los <strong>horarios por día</strong> para
-            programar tu calendario.
-          </InfoHint>
-        </Label>
-        <div className="flex gap-2">
-          {FREQ_OPTIONS.map((opt) => (
-            <button key={opt.value} type="button" onClick={() => handleFreqChange(opt.value)}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${freq === opt.value ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground hover:bg-muted"}`}>
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="rounded-md border border-primary/15 bg-primary/[0.04] px-3 py-2 text-xs text-foreground/85 flex items-start gap-2">
-        <CalendarClock size={16} className="shrink-0 text-primary mt-0.5" strokeWidth={1.75} />
-        <div>
-          <p className="font-bold text-xs uppercase tracking-wider text-muted-foreground mb-0.5">
-            Vista previa de la regla
-          </p>
-          <p className="leading-snug">{previewText}</p>
-          {proximas.length > 0 && (
-            <>
-              <p className="mt-2 font-bold text-xs uppercase tracking-wider text-muted-foreground">Próximos partidos</p>
-              <ul className="mt-1 flex flex-wrap gap-1.5">
-                {proximas.map((d) => (
-                  <li key={d.toISOString()} className="rounded-full border border-border bg-background px-2 py-0.5 text-xs tabular-nums">
-                    {d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })}{" "}
-                    {d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false })}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      </div>
-
       <PresetChips
+        label="Días habituales"
         options={presets.map((p) => ({ id: p.id, label: p.label, onClick: () => applyWeeklyPreset(p.days) }))}
         activeId={presets.find((p) => sameDays(p.days))?.id}
       />
+      <PresetChips
+        label="Frecuencia"
+        activeId={freq}
+        options={FREQ_OPTIONS.map((o) => ({ id: o.value, label: o.label, onClick: () => handleFreqChange(o.value) }))}
+      />
 
       {freq === "WEEKLY" && (
-        <div className="space-y-1.5">
-          <Label className="text-xs font-medium text-muted-foreground">Días</Label>
-          <div className="flex gap-1.5">
-            {RRULE_DAYS.map((day) => (
-              <button key={day.value} type="button" onClick={() => toggleDay(day.value)}
-                className={`w-9 h-9 rounded-lg border text-xs font-semibold transition-colors ${byday.includes(day.value) ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground hover:bg-muted"}`}>
-                {day.label}
-              </button>
-            ))}
-          </div>
+        <div role="group" aria-label="Días de la semana" className="grid grid-cols-7 gap-1 sm:flex sm:gap-2">
+          {RRULE_DAYS.map((day) => (
+            <button
+              key={day.value}
+              type="button"
+              aria-pressed={byday.includes(day.value)}
+              aria-label={DAY_NAMES[day.value]}
+              onClick={() => toggleDay(day.value)}
+              className={chipClass(byday.includes(day.value), "min-h-11 px-0 sm:w-13")}
+            >
+              {day.label}
+            </button>
+          ))}
         </div>
       )}
 
       {freq === "MONTHLY" && (
-        <div className="space-y-3 border rounded-lg p-3">
-          <Label className="text-xs font-medium text-muted-foreground">Patrón Mensual</Label>
-          <div className="flex gap-2">
-            {MONTHLY_OPTIONS.map((opt) => (
-              <button key={opt.value} type="button" onClick={() => handleMonthlyModeChange(opt.value as "bysetpos" | "bymonthday")}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${monthlyMode === opt.value ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground hover:bg-muted"}`}>
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {monthlyMode === "bysetpos" && (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Posición</Label>
-                <Select value={String(bysetpos)} onValueChange={(v) => { setBysetpos(Number(v)); emitRrule(freq, [monthlyDay], null, Number(v)); }}>
-                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {[1, 2, 3, 4, -1].map(n => (
-                      <SelectItem key={n} value={String(n)}>{SETPOS_LABELS[n]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Día de la semana</Label>
-                <Select value={monthlyDay} onValueChange={(v) => { setMonthlyDay(v); emitRrule(freq, [v], null, bysetpos); }}>
-                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {RRULE_DAYS.map(d => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+        <div className="space-y-3">
+          <PresetChips
+            label="Qué día del mes"
+            activeId={monthlyMode}
+            options={[
+              { id: "bymonthday", label: "Un número de día", onClick: () => handleMonthlyModeChange("bymonthday") },
+              { id: "bysetpos", label: "Un día de la semana", onClick: () => handleMonthlyModeChange("bysetpos") },
+            ]}
+          />
+          {monthlyMode === "bysetpos" ? (
+            <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
+              <select
+                aria-label="Cuál del mes"
+                value={bysetpos}
+                onChange={(e) => { const n = Number(e.target.value); setBysetpos(n); emitRrule(freq, [monthlyDay], null, n); }}
+                className="select-native h-11 rounded-md border border-input pl-3"
+              >
+                {[1, 2, 3, 4, -1].map((n) => <option key={n} value={n}>{SETPOS_LABELS[n]}</option>)}
+              </select>
+              <select
+                aria-label="Día de la semana"
+                value={monthlyDay}
+                onChange={(e) => { setMonthlyDay(e.target.value); emitRrule(freq, [e.target.value], null, bysetpos); }}
+                className="select-native h-11 rounded-md border border-input pl-3"
+              >
+                {RRULE_DAYS.map((d) => <option key={d.value} value={d.value}>{DAY_NAMES[d.value]}</option>)}
+              </select>
             </div>
+          ) : (
+            <label className="flex items-center gap-2 text-sm">
+              Día
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={31}
+                value={bymonthday}
+                onChange={(e) => { const v = Math.min(31, parseInt(e.target.value) || 1); setBymonthday(v); emitRrule(freq, [], v, null); }}
+                className="w-20"
+              />
+              de cada mes
+            </label>
           )}
-
-          {monthlyMode === "bymonthday" && (
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Día del mes</Label>
-              <Input type="number" min={1} max={31} value={bymonthday} onChange={(e) => { const v = parseInt(e.target.value) || 1; setBymonthday(v); emitRrule(freq, [], v, null); }} className="h-8 w-20 text-xs" />
-            </div>
-          )}
-
-          <p className="text-xs text-muted-foreground">
-            {monthlyMode === "bysetpos"
-              ? `Ej: ${SETPOS_LABELS[bysetpos]} ${RRULE_DAYS.find(d => d.value === monthlyDay)?.label ?? ""} de cada mes`
-              : `Ej: Día ${bymonthday} de cada mes`}
-          </p>
         </div>
       )}
 
-      {dayKeys.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-              <span>Horarios por día</span>
-              <InfoHint side="right" maxWidth={300}>
-                <strong>Apertura</strong>: desde cuándo pueden confirmar.
-                <strong> Evento</strong>: inicio del partido. La apertura siempre debe ser{" "}
-                <em>antes</em> que el evento.
-              </InfoHint>
-            </Label>
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs font-semibold"
-                onClick={applyTypicalEvening}
-              >
-                Típico tarde (18→20h)
-              </Button>
-              {dayKeys.length > 1 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs font-semibold"
-                  onClick={copyFirstScheduleToAll}
-                >
-                  Copiar {getDayLabel(dayKeys[0])} a todos
-                </Button>
-              )}
-            </div>
-          </div>
+      {opcionesDia > 0 && (
+        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
           {dayKeys.map((dayKey) => {
             const h = horariosPorDia[dayKey] || DEFAULT_HORARIO;
-            const horarioError = validateHorarioDia(h);
+            const nombre = DAY_NAMES[dayKey];
             return (
-              <div key={dayKey} className="space-y-1 animate-fadeIn">
-                <div
-                  className={`grid grid-cols-[auto_1fr_1fr_1fr] gap-2 items-end border rounded-lg p-2.5 transition-colors ${
-                    horarioError ? "border-destructive/50 bg-destructive/[0.02]" : "border-border bg-card"
-                  }`}
-                >
-                  <span className="text-xs font-bold text-primary min-w-[2.5rem] pb-1">
-                    {getDayLabel(dayKey)}
-                  </span>
-                  <div className="space-y-0.5">
-                    <Label className="text-xs text-muted-foreground">Apertura inscripción</Label>
-                    <Input
-                      type="time"
-                      value={h.horaApertura}
-                      onChange={(e) => updateHorario(dayKey, "horaApertura", e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-0.5">
-                    <Label className="text-xs text-muted-foreground">Inicio evento</Label>
-                    <Input
-                      type="time"
-                      value={h.horaEvento}
-                      onChange={(e) => updateHorario(dayKey, "horaEvento", e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-0.5">
-                    <Label className="text-xs text-muted-foreground">Duración (min)</Label>
+              <fieldset key={dayKey} className="py-4">
+                <legend className="contents">
+                  <span className="mb-2 block text-sm font-semibold first-letter:uppercase">{nombre ?? "Cada partido"}</span>
+                </legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 [&>label]:min-w-0">
+                  <label className="grid gap-1 text-sm text-muted-foreground">
+                    Empieza
+                    <Input type="time" value={h.horaEvento} onChange={(e) => updateHorario(dayKey, "horaEvento", e.target.value)} />
+                  </label>
+                  <label className="grid gap-1 text-sm text-muted-foreground">
+                    Dura (min)
                     <Input
                       type="number"
+                      inputMode="numeric"
                       min={1}
                       step={15}
                       value={h.duracionMinutos}
-                      onChange={(e) =>
-                        updateHorario(dayKey, "duracionMinutos", parseInt(e.target.value, 10) || 60)
-                      }
-                      className="h-8 text-xs w-full min-w-[4rem]"
+                      onChange={(e) => updateHorario(dayKey, "duracionMinutos", parseInt(e.target.value, 10) || 60)}
                     />
-                  </div>
+                  </label>
+                  <label className="grid gap-1 text-sm text-muted-foreground">
+                    Se abre
+                    <Input type="time" value={h.horaApertura} onChange={(e) => updateHorario(dayKey, "horaApertura", e.target.value)} />
+                  </label>
                 </div>
-                {horarioError ? (
-                  <p className="text-xs text-destructive font-medium pl-1.5 flex items-center gap-1">
-                    <AlertTriangle size={11} className="shrink-0" />
-                    {horarioError}
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground pl-1.5">
-                    Inscripciones desde {h.horaApertura} · evento a las {h.horaEvento} ({h.duracionMinutos} min)
-                  </p>
-                )}
-              </div>
+                <FieldError message={validateHorarioDia(h)} />
+              </fieldset>
             );
           })}
         </div>
+      )}
+      {opcionesDia > 1 && (
+        <Button type="button" variant="outline" size="sm" onClick={copyFirstScheduleToAll}>
+          Usar el mismo horario todos los días
+        </Button>
+      )}
+
+      {proximas.length > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">{humanizeRRule(value)}.</span> Próximos:{" "}
+          {proximas.map((d) => `${formatDia(d)}, ${formatTime(d)}`).join("; ")}.
+        </p>
+      ) : (
+        <FieldError message="Elige al menos un día." />
       )}
     </div>
   );
